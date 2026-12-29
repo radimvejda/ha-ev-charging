@@ -35,7 +35,9 @@ async def test_paired_car(hass, world):
     m = await world.setup(car(), charger())
     assert _selected(hass, world) == "auto"
     await world.plug()
-    assert _selected(hass, world) == "A"
+    # The pair is in the sensor, the selection shows only what the user has chosen.
+    assert _selected(hass, world) == "auto"
+    assert hass.states.get(_id(hass, world, "ONE", "sensor", "car_charger")).state == "A"
     await _press(hass, world, "ONE", "start")
     assert world.session() and m.assign_mode(world.id("A")) == "auto"
     await world.charge()
@@ -180,3 +182,42 @@ async def test_charger_is_found_by_started_car(hass, world, caplog, works):
         assert world.session("B").car_id == world.id("ONE")
     await world.wait(400)
     assert ("did not start charging" in caplog.text) is not works
+
+
+async def test_selections_agree(hass, world):
+    m = await world.setup(car(), charger(), allow_guest=False)
+
+    def both():
+        car_side = hass.states.get(_id(hass, world, "ONE", "select", "charger_selection")).state
+        return car_side, hass.states.get(_id(hass, world, "A", "select", "car_selection")).state
+
+    async def select(name, key, option):
+        entity_id = _id(hass, world, name, "select", key)
+        data = {"entity_id": entity_id, "option": option}
+        await hass.services.async_call("select", "select_option", data, blocking=True)
+        await world.settle()
+
+    sides = (("ONE", "charger_selection", "A"), ("A", "car_selection", "ONE"))
+    await world.plug()
+    assert both() == ("auto", "auto") and m.assign_mode(world.id("A")) == "auto"
+    for name, key, option in sides:
+        await select(name, key, option)
+        assert both() == ("A", "ONE")
+        for other, other_key, _ in sides:
+            await select(name, key, option)
+            await select(other, other_key, "auto")
+            # Matched again at once, but the choice stays automatic.
+            assert both() == ("auto", "auto") and m.car_charger(world.id("ONE")) == world.id("A")
+    await world.charge()
+    session = world.session()
+    for name, key, _ in sides:
+        await select(name, key, "auto")
+    assert world.session() is session and session.car_id == world.id("ONE") and both() == ("auto", "auto")
+    await select("ONE", "charger_selection", "A")
+    assert both() == ("A", "ONE")
+    await select("A", "car_selection", "auto")
+    assert both() == ("auto", "auto") and world.session().car_id == world.id("ONE")
+    world.set("binary_sensor.one_plug", "off")
+    world.set("sensor.a_state", "free")
+    await world.wait(30)
+    assert both() == ("auto", "auto") and m.car_charger(world.id("ONE")) is None

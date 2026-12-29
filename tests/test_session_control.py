@@ -75,13 +75,14 @@ async def test_only_unknown_car_can_be_selected(hass, world):
     assert _state(hass, world, "sensor", "session_car") == "Two"
     assert m.session_target(session) == 60 and session.provided.kwh == 2
     assert m.useful_energy(session) == (pytest.approx(1.8), "soc")
-    for option in ("ONE", "guest", "auto"):
+    for option in ("ONE", "guest"):
         with pytest.raises(ServiceValidationError):
             await _select(hass, world, option)
     with pytest.raises(ServiceValidationError):
         m.async_assign_charger(world.id("ONE"), world.id("A"))
-    with pytest.raises(ServiceValidationError):
-        m.async_assign_charger(world.id("Two"), None)
+    # The choice can be cancelled, the car stays.
+    m.async_assign_charger(world.id("Two"), None)
+    assert m.assign_mode(world.id("A")) == "auto" and world.session().car_id == world.id("Two")
     await _select(hass, world, "Two")
     assert world.session().car_id == world.id("Two")
     # Free again once the cable is out

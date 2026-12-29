@@ -6,6 +6,13 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.6.2 (2026-12-30)
+
+### Fixed
+
+- **Charger selection** of the car shows only what you have chosen, the same as **Car selection** of the charger. After an automatic match both show **Automatic**; the present pair is in the sensors **Connected car** and **Charger**. Previously the selection of the car jumped from **Automatic** back to the charger.
+- **Automatic** can be selected while a known car is charging. It cancels your choice and the car stays in the session. Previously it ended with an error.
+
 ## 0.6.1 (2026-12-29)
 
 ### Added

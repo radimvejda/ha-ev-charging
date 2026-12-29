@@ -489,10 +489,11 @@ class ChargingManager:
         if mode is AssignMode.GUEST:
             self._check_guest(self.chargers[charger_id])
         if mode is AssignMode.AUTO:
-            self.store.assignments.pop(charger_id, None)
-            if session := self.sessions.get(charger_id):
-                self._set_session_car(session, None)
-            self._poll_candidates(charger_id, now)
+            if self.sessions.get(charger_id) and self.assigned_car(charger_id):
+                self.store.assignments[charger_id]["mode"] = mode.value
+            else:
+                self.store.assignments.pop(charger_id, None)
+                self._poll_candidates(charger_id, now)
         else:
             if car_id:
                 self._free_car(charger_id, car_id)
@@ -507,6 +508,8 @@ class ChargingManager:
             return
         if mode is AssignMode.GUEST if session.guest else car_id == session.car_id:
             return
+        if mode is AssignMode.AUTO and not session.guest:
+            return  # the choice is cancelled, the car stays
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="car_known",

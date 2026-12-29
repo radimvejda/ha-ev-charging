@@ -70,7 +70,7 @@ class CarSelect(EVEntity, SelectEntity):
 
 
 class ChargerSelect(EVEntity, SelectEntity):
-    """The charger a car is on, whether it was matched or chosen."""
+    """Automatic matching or a particular charger; the present one is in a sensor."""
 
     def __init__(self, manager: ChargingManager, car: Car) -> None:
         """Prepare options."""
@@ -80,8 +80,10 @@ class ChargerSelect(EVEntity, SelectEntity):
 
     @property
     def current_option(self) -> str:
-        """Return the charger of the car."""
+        """Return the user's choice, made at the car or at the charger."""
         charger_id = self.manager.car_charger(self.device_id_key)
+        if charger_id is None or self.manager.assign_mode(charger_id) != AssignMode.MANUAL:
+            return AssignMode.AUTO.value
         for name, option_id in self._chargers.items():
             if option_id == charger_id:
                 return name
