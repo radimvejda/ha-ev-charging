@@ -18,7 +18,13 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 ### Změněno
 
 - Význam stavů ukazuje entitu jen jednou nad skupinou.
+- Omezovač při nabíjení nepřekročí požadovaný proud a po skončení ho do nabíječky vrátí.
 - Když kabel i nabíjení hlásí jedna entita, stavy nabíjení se vybírají jen v části Nabíjení. Připojený kabel si integrace odvodí sama.
+
+### Opraveno
+
+- **Požadovaný proud** se do nabíječky zapíše hned, i když se nenabíjí. Dřív se zapsal až při nabíjení.
+- **Požadovaný proud** ukazuje proud nastavený v nabíječce, dřív ukazoval její maximum. Změna v aplikaci nabíječky se převezme. Když omezovač proud sníží, skutečnou hodnotu ukazuje atribut `charger_current`.
 
 U už nastavených zařízení otevři **Upravit** a potvrď chybové stavy, do té doby se chyby nesledují.
 

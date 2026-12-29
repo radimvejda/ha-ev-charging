@@ -38,6 +38,7 @@ from .const import (
     CONF_LIMIT_MODE,
     CONF_LIMIT_RESERVE_KW,
     CONF_POLL_MINUTES,
+    CURRENT_CONFIRM,
     DEFAULT_IDLE_MINUTES,
     DEFAULT_POLL_MINUTES,
     DISCONNECT_DEBOUNCE,
@@ -101,6 +102,8 @@ class ChargerRuntime:
     failed_stops: int = 0
     limit_sent: float | None = None
     limit_changed: datetime | None = None
+    # Current left by the limiter after a session, until the requested one is back, and when to give up.
+    restoring: tuple[float, datetime] | None = None
     blocked_since: datetime | None = None
     allowed_since: datetime | None = None
     command_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -320,6 +323,9 @@ class ChargingManager:
             self._update_session(charger_id, now)
             self._confirm_stop(charger_id, now)
         self._settle(now)
+        self.limit_budget = self._total_budget(now)
+        for charger_id in self.chargers:
+            self._sync_current(charger_id, now)
         self._apply_limits(now)
         self.notifier.update(now)
         if tick:
@@ -740,8 +746,7 @@ class ChargingManager:
             # Never leave a charger enabled that would later charge without supervision.
             self._stop_charger(charger_id, now)
         if session.original_limit is not None:
-            self._send_limit(charger_id, session.original_limit, now)
-            rt.limit_sent = None
+            self._restore_current(session, now)
         self.store.settling.append(session)
         if session.car_id:
             self._poll(session.car_id, now, force=True)
@@ -956,10 +961,14 @@ class ChargingManager:
 
     @callback
     def async_set_requested_current(self, charger_id: str, current: float) -> None:
-        """Set the current wanted from outside; the limiter may lower it."""
+        """Set the current of the charger; during charging the limiter may lower it."""
+        now = dt_util.utcnow()
         self.store.requested[charger_id] = current
         self.store.save()
-        self._evaluate(dt_util.utcnow())
+        self.charger_rt[charger_id].restoring = None
+        if not self._limiter_controls(charger_id):
+            self._send_limit(charger_id, current, now)
+        self._evaluate(now)
 
     @staticmethod
     def _error(key: str, charger: Charger) -> ServiceValidationError:
@@ -1048,7 +1057,6 @@ class ChargingManager:
 
     def _apply_limits(self, now: datetime) -> None:
         """Set current of running chargers, suspend and resume them."""
-        self.limit_budget = self._total_budget(now)
         active = [s for s in self.sessions.values() if s.state is not SessionState.PREPARING]
         # Chargers that cannot be stopped come first, their load is a given fact.
         active.sort(key=lambda s: (self.chargers[s.charger_id].can_stop, s.created))
@@ -1071,7 +1079,7 @@ class ChargingManager:
         charger, rt = self.chargers[session.charger_id], self.charger_rt[session.charger_id]
         paused = self._paused(charger.id)
         blocked_by = "permission" if paused else ("limit" if limit is None else None)
-        controlled = load.adjustable and (self.limit_budget is not None or charger.id in self.store.requested)
+        controlled = load.adjustable and self.limit_budget is not None
 
         if session.state is SessionState.LIMITED:
             if self._fault(charger.id, session.car_id):
@@ -1100,6 +1108,7 @@ class ChargingManager:
             current = limit if controlled else None
             if current is not None:
                 self._remember_limit(session)
+                rt.restoring = None
                 rt.limit_sent, rt.limit_changed = current, now
             self._run(self._enable(session, current), "enable charger")
             return
@@ -1126,16 +1135,72 @@ class ChargingManager:
             return
         since = now - rt.limit_changed if rt.limit_changed else None
         lowering = present is None or limit < present
-        raise_after = LIMIT_RAISE_AFTER if self.limit_budget is not None else LIMIT_LOWER_HOLDOFF
-        if since is not None and since < (LIMIT_LOWER_HOLDOFF if lowering else raise_after):
+        if since is not None and since < (LIMIT_LOWER_HOLDOFF if lowering else LIMIT_RAISE_AFTER):
             return
         self._remember_limit(session)
         self._send_limit(charger.id, limit, now)
 
     def _remember_limit(self, session: Session) -> None:
+        """Note that the limiter took over the current; the requested one returns after the session."""
         if session.original_limit is None:
-            entity_id = self.chargers[session.charger_id].entities.get("current_limit")
-            session.original_limit = readings.number(self.hass, entity_id)
+            session.original_limit = self.store.requested.get(session.charger_id) or self.charger_current(
+                session.charger_id
+            )
+
+    def charger_current(self, charger_id: str) -> float | None:
+        """Return the current that is now set in the charger."""
+        return readings.number(self.hass, self.chargers[charger_id].entities.get("current_limit"))
+
+    def _limiter_controls(self, charger_id: str) -> bool:
+        return self.limit_budget is not None and charger_id in self.sessions
+
+    def _sync_current(self, charger_id: str, now: datetime) -> None:
+        """Keep the requested current equal to the charger's own, unless the limiter controls it.
+
+        A change made in the charger's application or entity is taken over as the new request.
+        """
+        if not self.chargers[charger_id].has("current_limit"):
+            return
+        rt, session = self.charger_rt[charger_id], self.sessions.get(charger_id)
+        requested = self.store.requested.get(charger_id)
+        if requested is None and session and session.original_limit is not None:
+            requested = self.store.requested[charger_id] = session.original_limit
+        present = self.charger_current(charger_id)
+        if present is None or (requested is not None and self._limiter_controls(charger_id)):
+            return
+        if session and session.original_limit is not None:
+            # The limiter was turned off during charging.
+            self._restore_current(session, now)
+            return
+        step = self.current_range(charger_id)[2]
+        if requested is not None and abs(present - requested) < step / 2:
+            rt.restoring = None
+            return
+        if rt.restoring:
+            left, deadline = rt.restoring
+            if now < deadline and abs(present - left) < step / 2:
+                if rt.limit_changed is None or now - rt.limit_changed >= COMMAND_RETRY:
+                    self._send_limit(charger_id, requested or left, now)
+                return
+            if now >= deadline:
+                _LOGGER.warning("%s did not accept its original current", self.chargers[charger_id].name)
+            rt.restoring = None
+        if requested is not None and rt.limit_changed and now - rt.limit_changed < CURRENT_CONFIRM:
+            return
+        self.store.requested[charger_id] = present
+        self.store.save()
+
+    def _restore_current(self, session: Session, now: datetime) -> None:
+        """Return the current the limiter changed to the requested one."""
+        charger_id, rt = session.charger_id, self.charger_rt[session.charger_id]
+        wanted = self.store.requested.get(charger_id, session.original_limit)
+        session.original_limit = None
+        if wanted is None:
+            return
+        left = rt.limit_sent if rt.limit_sent is not None else self.charger_current(charger_id)
+        if left is not None:
+            rt.restoring = (left, now + CLEAR_TIMEOUT)
+        self._send_limit(charger_id, wanted, now)
 
     # --------------------------------------------------------------- commands
 

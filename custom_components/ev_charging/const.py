@@ -85,6 +85,8 @@ LIMIT_SUSPEND_AFTER: Final = timedelta(seconds=30)
 LIMIT_RESUME_AFTER: Final = timedelta(seconds=120)
 LIMIT_RAISE_AFTER: Final = timedelta(seconds=60)
 LIMIT_LOWER_HOLDOFF: Final = timedelta(seconds=15)
+# The charger has this long to accept a new current; then its own value counts.
+CURRENT_CONFIRM: Final = timedelta(seconds=60)
 LIMIT_ENTITY_GRACE: Final = timedelta(seconds=60)
 
 HISTORY_LIMIT: Final = 2000

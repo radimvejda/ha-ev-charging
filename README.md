@@ -108,6 +108,8 @@ Výsledek vznikne z kombinace obou odpovědí nabíječky:
 | odpojený nebo neznámý | probíhá | vůz se nabíjí, údaj o kabelu se opozdil |
 | neznámý | neprobíhá | neví se, vůz se automaticky nepřiřadí |
 
+Stav, který není v žádném poli, znamená „neznámý“, ne „odpojený“. Probíhající relace ani přiřazení vozu se jím nezruší. Bez stavů pro odpojený kabel proto integrace na straně nabíječky nepozná odpojení.
+
 ### Co se stane, když entita chybí
 
 | Chybí | Důsledek |
@@ -243,7 +245,7 @@ Vlastní pravidla a jinak formulované notifikace patří do packages, příklad
 Pro samostatný modul FVE a spotu. Integrace na něm nijak nezávisí.
 
 - přepínač **Nabíjení povoleno**: vypnutí nabíjení pozastaví, ale relace trvá; po zapnutí pokračuje,
-- číslo **Požadovaný proud**: horní mez proudu v rozsahu řídicí entity.
+- číslo **Požadovaný proud**: proud nastavený v nabíječce, v rozsahu řídicí entity. Zapíše se hned a změna přímo v nabíječce se převezme. Pokud nabíječka hodnotu do minuty nepřijme, vrátí se skutečná. Při nabíjení s omezovačem je to horní mez a skutečný proud je v atributu `charger_current`.
 
 Omezovač příkonu má před požadovaným proudem vždy přednost.
 

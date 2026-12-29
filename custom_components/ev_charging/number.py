@@ -29,7 +29,7 @@ async def async_setup_entry(
 
 
 class RequestedCurrent(EVEntity, NumberEntity):
-    """Upper bound of charging current for automations; the total limit has priority."""
+    """Current of the charger; during charging the total limit may lower it."""
 
     _attr_device_class = NumberDeviceClass.CURRENT
     _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
@@ -50,13 +50,20 @@ class RequestedCurrent(EVEntity, NumberEntity):
         return self.manager.current_range(self.device_id_key)[2]
 
     @property
-    def native_value(self) -> float:
-        """Return the requested current."""
+    def native_value(self) -> float | None:
+        """Return the requested current, None until the charger tells its own."""
+        if (requested := self.manager.store.requested.get(self.device_id_key)) is None:
+            return None
         low, high, _ = self.manager.current_range(self.device_id_key)
-        return max(low, min(high, self.manager.store.requested.get(self.device_id_key, high)))
+        return max(low, min(high, requested))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, float | None]:
+        """Return the current now set in the charger, lower when the total limit applies."""
+        return {"charger_current": self.manager.charger_current(self.device_id_key)}
 
     async def async_set_native_value(self, value: float) -> None:
-        """Store the request."""
+        """Set the current."""
         self.manager.async_set_requested_current(self.device_id_key, value)
 
 

@@ -119,3 +119,64 @@ async def test_outside_control(hass, world):
     m.async_set_allowed(world.id("A"), True)
     await world.settle()
     assert hass.states.get("switch.a").state == "on"
+
+
+def _requested(hass):
+    return next(s for s in hass.states.async_all("number") if "requested" in s.entity_id)
+
+
+async def test_requested_current_is_written_without_session(hass, world):
+    world.set("number.a_limit", 8, min=8, max=16, step=1)
+    m = await world.setup(car(), charger())
+    assert float(_requested(hass).state) == 8
+    m.async_set_requested_current(world.id("A"), 12)
+    await world.settle()
+    assert hass.states.get("number.a_limit").state == "12" and float(_requested(hass).state) == 12
+    # Changed in the application of the charger, at rest and while charging.
+    await world.wait(120)
+    world.set("number.a_limit", 10, min=8, max=16, step=1)
+    await world.settle()
+    assert float(_requested(hass).state) == 10
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    world.calls.clear()
+    world.set("number.a_limit", 9, min=8, max=16, step=1)
+    await world.wait(120)
+    assert float(_requested(hass).state) == 9 and not [c for c in world.calls if c[0] == "set"]
+
+
+async def test_refused_current_shows_reality(hass, world):
+    world.set("number.a_limit", 8, min=8, max=16, step=1)
+    m = await world.setup(car(), charger())
+
+    async def ignore(call):
+        return
+
+    hass.services.async_register("number", "set_value", ignore)
+    m.async_set_requested_current(world.id("A"), 12)
+    await world.wait(30)
+    assert float(_requested(hass).state) == 12
+    await world.wait(60)
+    assert float(_requested(hass).state) == 8
+
+
+async def test_limiter_never_exceeds_and_restores_requested(hass, world):
+    world.set("number.a_limit", 13, min=8, max=16, step=1)
+    world.set("sensor.left", 20, unit_of_measurement="kW")
+    options = {"limit_mode": "entity", "limit_entity": "sensor.left", "limit_reserve_kw": 0}
+    m = await world.setup(car(), charger(), limit_includes_charging=False, **options)
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    await world.wait(120)
+    assert hass.states.get("number.a_limit").state == "13"
+    world.set("sensor.left", 6, unit_of_measurement="kW")
+    await world.wait(60)
+    assert float(hass.states.get("number.a_limit").state) == 8
+    state = _requested(hass)
+    assert float(state.state) == 13 and state.attributes["charger_current"] == 8
+    await world.act("stop_charging", charger="A")
+    await world.pause()
+    await world.wait(120)
+    assert float(hass.states.get("number.a_limit").state) == 13 and m.store.requested[world.id("A")] == 13
