@@ -17,6 +17,7 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 - Nastavení ukazuje jen pole, která mají při dané volbě smysl. Omezovač podle režimu: bez omezení žádná další pole, pevný limit jen příkon, podle entity entitu, rezervu a nepovinný strop.
 - U nabíječky se tlačítka start a stop skryjí, když je vybraný spínač, a pevný proud, když je vybrané řízení proudu.
 - Hodnoty skrytých polí se při uložení odstraní.
+- Stejný stav už nemůže být ve dvou polích, například u připojeného i odpojeného kabelu. Když ho přidáš do druhého pole, z původního se při uložení odebere.
 
 ## 0.4.2 (29. 12. 2026)
 

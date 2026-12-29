@@ -88,7 +88,7 @@
           "sections": {
             "plugged_in": {
               "name": "Kabel: {plugged_in_name}",
-              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech.",
+              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
               "data": {
                 "plugged_in_id": "Entita",
                 "plugged_in_connected": "Připojený",
@@ -115,7 +115,7 @@
       "error": {
         "name_required": "Zadej název.",
         "name_exists": "Tento název už existuje.",
-        "state_overlap": "Jeden stav nemůže mít u stejné entity dva významy.",
+        "state_overlap": "Stejný stav je přidaný do dvou polí téže entity. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
       }
     },
@@ -212,7 +212,7 @@
           "sections": {
             "connection": {
               "name": "Kabel: {connection_name}",
-              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech.",
+              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
               "data": {
                 "connection_id": "Entita",
                 "connection_connected": "Připojený",
@@ -224,7 +224,7 @@
             },
             "state": {
               "name": "Nabíjení: {state_name}",
-              "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
+              "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
               "data": {
                 "state_id": "Entita",
                 "state_charging": "Probíhá",
@@ -241,7 +241,7 @@
       "error": {
         "name_required": "Zadej název.",
         "name_exists": "Tento název už existuje.",
-        "state_overlap": "Jeden stav nemůže mít u stejné entity dva významy.",
+        "state_overlap": "Stejný stav je přidaný do dvou polí téže entity. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
       }
     }

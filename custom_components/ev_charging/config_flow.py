@@ -206,6 +206,7 @@ class DeviceFlow(ConfigSubentryFlow):
         self._name = ""
         self._entities: dict[str, str] = {}
         self._settings: dict[str, Any] = {}
+        self._shown: dict[str, list[str]] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Add a new device."""
@@ -280,10 +281,8 @@ class DeviceFlow(ConfigSubentryFlow):
                 if key in self._entities
                 for meaning in meanings
             }
-            for key, meanings in self.state_keys.items():
-                chosen = [value for m in meanings for value in user_input.get(f"{key}_{m}", [])]
-                if len(chosen) != len(set(chosen)):
-                    errors["base"] = "state_overlap"
+            if not all(self._separate(user_input, key) for key in self.state_keys if key in self._entities):
+                errors["base"] = "state_overlap"
             if not errors:
                 return self._save(user_input)
 
@@ -318,6 +317,7 @@ class DeviceFlow(ConfigSubentryFlow):
                     suggested[meaning] = user_input[field]
                 elif keep and field in stored:
                     suggested[meaning] = list(stored[field])
+                self._shown[field] = suggested[meaning]
                 options = sorted({*options, *suggested[meaning]})
             for meaning in meanings:
                 marker = vol.Optional(
@@ -338,6 +338,23 @@ class DeviceFlow(ConfigSubentryFlow):
             description_placeholders=placeholders,
             errors=errors,
         )
+
+    def _separate(self, states: dict[str, list[str]], key: str) -> bool:
+        """Leave a state only in the field to which it was just added; return False if unclear."""
+        fields = [f"{key}_{meaning}" for meaning in self.state_keys[key]]
+        clear = True
+        for value in {value for field in fields for value in states[field]}:
+            holders = [field for field in fields if value in states[field]]
+            if len(holders) == 1:
+                continue
+            added = [field for field in holders if value not in self._shown.get(field, [])]
+            if len(added) != 1:
+                clear = False
+                continue
+            for field in holders:
+                if field != added[0]:
+                    states[field] = [item for item in states[field] if item != value]
+        return clear
 
     def _state_options(self, entity_id: str, meanings: list[str]) -> tuple[list[str], dict[str, list[str]]]:
         """Return known states of an entity and a guess what they mean."""

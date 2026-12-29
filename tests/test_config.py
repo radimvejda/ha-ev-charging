@@ -143,13 +143,29 @@ async def test_add_devices_over_http(hass, hass_client, world):
             "state_complete": ["charger_end"],
         },
     }
+    # Newly added to both fields: only the user can decide.
     wrong = suggested | {
         "connection": suggested["connection"]
-        | {"connection_connected": ["charger_free"], "connection_disconnected": ["charger_free"]}
+        | {"connection_connected": ["mine"], "connection_disconnected": ["mine"]}
     }
     flow = await post(url, wrong)
     assert flow["errors"] == {"base": "state_overlap"} and _suggested(flow) == wrong
     assert (await post(url, suggested))["type"] == "create_entry"
+    await world.settle()
+
+    # A state added to the other field leaves the original one, in both directions.
+    sub = next(
+        s for s in hass.config_entries.async_get_entry(entry_id).subentries.values() if s.title == "ONE"
+    )
+    for old, new in (("connected", "disconnected"), ("disconnected", "connected")):
+        before = dict(sub.data["states"])
+        flow = await post("subentries/flow", {"handler": [entry_id, "car"], "subentry_id": sub.subentry_id})
+        url = f"subentries/flow/{flow['flow_id']}"
+        await post(url, {"name": "ONE", "phases": "3", "plugged_in": "binary_sensor.one_plug"})
+        both = {**before, f"plugged_in_{new}": ["off", "on"]}
+        assert (await post(url, {"plugged_in": both}))["reason"] == "reconfigure_successful"
+        sub = hass.config_entries.async_get_entry(entry_id).subentries[sub.subentry_id]
+        assert sub.data["states"] == {f"plugged_in_{new}": ["off", "on"], f"plugged_in_{old}": []}
     await world.settle()
 
     entry = hass.config_entries.async_get_entry(entry_id)
