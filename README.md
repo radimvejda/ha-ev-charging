@@ -140,6 +140,10 @@ Entities that would have nothing to show are not created.
 
 **Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device named after the charger, for example **Wallbox charging session**. These devices have their own group **Charging sessions** on the page of the integration, which it creates and maintains itself. Each charger has one permanent device, because entities in Home Assistant cannot appear and disappear with every session. Outside charging its values are unknown. Finished sessions are in the history.
 
+The car shows its own progress on whichever charger it is: **Charging status**, **Charging power**, the state of charge at the start, the start and the expected end. The status changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power is the power to the battery; when the car does not tell it, the power from the charger is used.
+
+The page of the charger shows its session under connected devices. While charging, the pages of the car, the guest and of **EV Charging** itself have the **Visit** button, which opens the running session. When several sessions run, it opens the page of the integration.
+
 **Matching a car with a charger.** A car is assigned automatically in two cases:
 
 1. **Match in time.** The car and the charger both report a connection, or a start of charging, within the longest response time. The match must be unambiguous.
@@ -172,7 +176,7 @@ The start button of the car is optional. It is used in three cases:
 - The car does not start by itself within 45 s after the charger is turned on.
 - It is not clear which charger the car is at, and one of them may already supply power. The charger is then found by the start of charging.
 
-A start from the integration waits at most 30 s for fresh data from the car.
+A start from the integration waits at most 5 s for fresh data from the car.
 
 **End.** Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all.
 
@@ -226,6 +230,21 @@ The limiter does not replace a circuit breaker or the protection in the charger.
 - The action `ev_charging.get_history` returns records and summaries by car and charger for the selected period. The last 2000 sessions are stored, totals are never deleted.
 
 After the end, a record waits at most 3 minutes for the final data of the car.
+
+Progress of a car with [interval-slider-card](https://github.com/radimvejda/interval-slider-card), whichever charger the car is on:
+
+```yaml
+type: custom:interval-slider-card
+min: 0
+start: sensor.my_car_session_start_charge
+current: sensor.car_battery_level          # the entity of the car itself
+target: number.my_car_target_charge
+max: 100
+graph:
+  intensity: sensor.my_car_charging_power
+  start_time: sensor.my_car_session_start
+  end_time: sensor.my_car_expected_end
+```
 
 A card with the last sessions. Check the entity ID in your installation, it depends on the language Home Assistant had when the entity was created:
 

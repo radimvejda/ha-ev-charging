@@ -39,6 +39,21 @@ STATUSES = [
 ]
 
 
+CAR_STATUSES = [
+    "disconnected",
+    "connected",
+    "preparing",
+    "starting",
+    "charging",
+    "paused",
+    "limited",
+    "stopping",
+    "fault",
+]
+# Values of the session shown at the car too, whichever charger it is on.
+CAR_SESSION_KEYS = ("start_soc", "session_start", "expected_end")
+
+
 @dataclass(frozen=True, kw_only=True)
 class SessionSensorDescription(SensorEntityDescription):
     """Sensor whose value comes from the running session."""
@@ -192,9 +207,16 @@ async def async_setup_entry(
 
     for car in manager.cars.values():
         entities = [
+            CarStatusSensor(manager, car, "car_status"),
             CarChargerSensor(manager, car, "car_charger"),
+            CarPowerSensor(manager, car, "car_power"),
             LastSessionSensor(manager, car, "last_session"),
         ]
+        entities.extend(
+            CarSessionSensor(manager, car, description)
+            for description in SESSION_SENSORS
+            if description.key in CAR_SESSION_KEYS and (description.key != "start_soc" or car.has("soc"))
+        )
         entities.extend(
             TotalSensor(manager, car, description)
             for description in TOTAL_SENSORS
@@ -269,6 +291,18 @@ class AssignedCarSensor(EVEntity, SensorEntity):
         return {"mode": self.manager.assign_mode(self.device_id_key)}
 
 
+class CarStatusSensor(EVEntity, SensorEntity):
+    """What the car is doing, from its session or from the car alone while its charger is not known."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = CAR_STATUSES
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the status."""
+        return self.manager.car_status(self.device_id_key)
+
+
 class CarChargerSensor(EVEntity, SensorEntity):
     """Name of the charger a car is connected to."""
 
@@ -314,6 +348,20 @@ class UsefulPowerSensor(SessionEntity, PowerSensor):
     """Power taken by the battery of the car being charged."""
 
 
+class CarPowerSensor(EVEntity, SensorEntity):
+    """Charging power of a car on any charger."""
+
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
+    _attr_suggested_display_precision = 2
+
+    @property
+    def native_value(self) -> float | None:
+        """Return power to the battery, or power from the charger where the car does not tell."""
+        return _rounded(self.manager.car_power(self.device_id_key), 3)
+
+
 class SessionSensor(SessionEntity, SensorEntity):
     """Value of the running session; unknown when nothing runs."""
 
@@ -349,6 +397,23 @@ class SessionSensor(SessionEntity, SensorEntity):
         if self.entity_description.key == "energy_useful":
             return {"source": self.manager.useful_energy(session)[1]}
         return None
+
+
+class CarSessionSensor(EVEntity, SensorEntity):
+    """Value of the running session of a car; unknown when nothing runs."""
+
+    entity_description: SessionSensorDescription
+
+    def __init__(self, manager: ChargingManager, car: Car, description: SessionSensorDescription) -> None:
+        """Set description."""
+        super().__init__(manager, car, description.key)
+        self.entity_description = description
+
+    @property
+    def native_value(self) -> Any:
+        """Return the value."""
+        session = self.manager.car_session(self.device_id_key)
+        return self.entity_description.value(self.manager, session) if session else None
 
 
 class TotalSensor(EVEntity, SensorEntity):

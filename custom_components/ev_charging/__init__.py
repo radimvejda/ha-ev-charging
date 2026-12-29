@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -31,7 +32,8 @@ from .const import (
     SUBENTRY_GUEST,
     SUBENTRY_SESSIONS,
 )
-from .manager import ChargingManager
+from .links import SessionLinks
+from .manager import SIGNAL_UPDATE, ChargingManager
 from .preview import async_texts
 from .services import async_setup_services
 from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED
@@ -58,6 +60,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: EVChargingConfigEntry) -
     manager.guest_subentry_id = await _async_group_guest(hass, manager)
     manager.sessions_subentry_id = await _async_group_sessions(hass, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    links = SessionLinks(hass, manager)
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_UPDATE, links.update))
+    links.attach()
+    links.update()
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

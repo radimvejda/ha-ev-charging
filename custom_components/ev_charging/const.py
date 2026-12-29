@@ -96,7 +96,8 @@ DEFAULT_RESPONSE_SECONDS: Final = 180
 MATCH_WINDOW: Final = timedelta(seconds=DEFAULT_RESPONSE_SECONDS)
 IDENTIFY_WINDOW: Final = timedelta(minutes=5)
 IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
-TELEMETRY_START_WAIT: Final = 30
+# Fresh state of charge is welcome, but a slow car must not delay the start; it is accepted later too.
+TELEMETRY_START_WAIT: Final = 5
 RECENT_TELEMETRY: Final = timedelta(minutes=2)
 TELEMETRY_STALE: Final = timedelta(minutes=30)
 SETTLE_TIMEOUT: Final = timedelta(minutes=3)

@@ -426,11 +426,28 @@
       "assigned_car": {
         "name": "Připojený vůz"
       },
+      "car_status": {
+        "name": "Stav nabíjení",
+        "state": {
+          "disconnected": "Odpojený",
+          "connected": "Připojený, nenabíjí se",
+          "preparing": "Připravuje se",
+          "starting": "Spouští se",
+          "charging": "Nabíjí se",
+          "paused": "Nabíjení přerušil vůz",
+          "limited": "Čeká na výkon nebo povolení",
+          "stopping": "Zastavuje se",
+          "fault": "Chyba"
+        }
+      },
+      "car_power": {
+        "name": "Výkon nabíjení"
+      },
       "car_charger": {
         "name": "Nabíječka"
       },
       "last_session": {
-        "name": "Poslední nabíjení"
+        "name": "Konec posledního nabíjení"
       },
       "power_provided": {
         "name": "Poskytnutý výkon"

@@ -962,6 +962,7 @@ class ChargingManager:
                 # One of them may already offer power: the car starts and its charger is found by that.
                 self.car_rt[car_id].start_sent = dt_util.utcnow()
                 self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
+                async_dispatcher_send(self.hass, SIGNAL_UPDATE)
                 return
         if len(free) != 1:
             raise self._car_not_assigned(car_id)
@@ -1438,6 +1439,37 @@ class ChargingManager:
         if self.charger_rt[charger_id].fault_since:
             return "fault"
         return "connected" if self.charger_rt[charger_id].connected else "idle"
+
+    def car_session(self, car_id: str) -> Session | None:
+        """Return the running session of a car."""
+        return self.sessions.get(self.car_charger(car_id) or "")
+
+    def car_status(self, car_id: str) -> str | None:
+        """Return what a car is doing."""
+        rt, charger_id = self.car_rt[car_id], self.car_charger(car_id)
+        if session := self.car_session(car_id):
+            return session.state.value
+        if rt.fault_since:
+            return "fault"
+        if charger_id:
+            # The charger knows sooner than a slow car that charging has ended.
+            return "stopping" if charger_id in self.store.stopping else "connected"
+        if rt.charging:
+            return "charging"
+        if rt.start_sent:
+            return "starting"
+        return None if rt.plugged is None else "connected" if rt.plugged else "disconnected"
+
+    def car_power(self, car_id: str) -> float | None:
+        """Return charging power of a car in kW, None when it charges on an unknown charger without telling."""
+        charger_id = self.car_charger(car_id)
+        if self.car_session(car_id) is None:
+            if charger_id or not self.car_rt[car_id].charging:
+                return 0.0
+            power = readings.power_kw(self.hass, self.cars[car_id].entities.get("battery_power"))
+            return None if power is None else abs(power)
+        useful = self.useful_power(charger_id)
+        return self.provided_power(charger_id) if useful is None else useful
 
     def provided_power(self, charger_id: str) -> float | None:
         """Return power delivered by the charger in kW, measured or calculated from its counter."""

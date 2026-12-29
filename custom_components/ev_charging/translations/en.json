@@ -426,11 +426,28 @@
       "assigned_car": {
         "name": "Connected car"
       },
+      "car_status": {
+        "name": "Charging status",
+        "state": {
+          "disconnected": "Disconnected",
+          "connected": "Connected, not charging",
+          "preparing": "Preparing",
+          "starting": "Starting",
+          "charging": "Charging",
+          "paused": "Paused by the car",
+          "limited": "Waiting for power or permission",
+          "stopping": "Stopping",
+          "fault": "Fault"
+        }
+      },
+      "car_power": {
+        "name": "Charging power"
+      },
       "car_charger": {
         "name": "Charger"
       },
       "last_session": {
-        "name": "Last charging"
+        "name": "End of the last charging"
       },
       "power_provided": {
         "name": "Provided power"

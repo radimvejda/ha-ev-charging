@@ -3,6 +3,7 @@
     "sensor": {
       "status": {"default": "mdi:ev-station"},
       "assigned_car": {"default": "mdi:car-electric"},
+      "car_status": {"default": "mdi:car-electric"},
       "car_charger": {"default": "mdi:ev-plug-type2"},
       "session_target_soc": {"default": "mdi:battery-charging-high"},
       "start_soc": {"default": "mdi:battery-low"},
