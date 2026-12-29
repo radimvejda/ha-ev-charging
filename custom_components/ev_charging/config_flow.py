@@ -17,7 +17,11 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import Optional as OptionalField
+from homeassistant.data_entry_flow import Required as RequiredField
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
+from homeassistant.helpers.field_visibility import FieldCondition
 import voluptuous as vol
 
 from .const import (
@@ -91,6 +95,14 @@ def _choice(options: list[str], key: str) -> selector.SelectSelector:
     )
 
 
+def _is(field: str, *values: str) -> FieldCondition:
+    return {"field": field, "operator": "in", "value": list(values)}
+
+
+def _unset(field: str) -> FieldCondition:
+    return {"field": field, "operator": "not_exists"}
+
+
 PHASES = _choice(["1", "2", "3"], "phases")
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
 CAR_SETTINGS: dict[Any, Any] = {
@@ -100,7 +112,7 @@ CAR_SETTINGS: dict[Any, Any] = {
 }
 CHARGER_SETTINGS: dict[Any, Any] = {
     vol.Required("phases", default="3"): PHASES,
-    vol.Required("max_current", default=16): _number(6, 80, 1, "A"),
+    RequiredField("max_current", default=16, visible=_unset("current_limit")): _number(6, 80, 1, "A"),
     vol.Required("allow_unknown", default=True): selector.BooleanSelector(),
     vol.Required("zone", default=HOME_ZONE): selector.EntitySelector(
         selector.EntitySelectorConfig(domain="zone")
@@ -152,17 +164,24 @@ class EVChargingOptionsFlow(OptionsFlow):
                 errors[CONF_LIMIT_ENTITY] = "entity_required"
             else:
                 return self.async_create_entry(data=user_input)
+        by_entity = _is(CONF_LIMIT_MODE, LIMIT_ENTITY)
         schema = vol.Schema(
             {
                 vol.Required(CONF_LIMIT_MODE, default=LIMIT_OFF): _choice(
                     [LIMIT_OFF, LIMIT_FIXED, LIMIT_ENTITY], "limit_mode"
                 ),
-                vol.Optional(CONF_LIMIT_MAX_KW): _number(0, 200, 0.1, "kW"),
-                vol.Optional(CONF_LIMIT_ENTITY): selector.EntitySelector(
+                OptionalField(CONF_LIMIT_ENTITY, visible=by_entity): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain=NUMBERS)
                 ),
-                vol.Required(CONF_LIMIT_INCLUDES_CHARGING, default=True): selector.BooleanSelector(),
-                vol.Required(CONF_LIMIT_RESERVE_KW, default=0.5): _number(0, 50, 0.1, "kW"),
+                RequiredField(
+                    CONF_LIMIT_INCLUDES_CHARGING, default=True, visible=by_entity
+                ): selector.BooleanSelector(),
+                RequiredField(CONF_LIMIT_RESERVE_KW, default=0.5, visible=by_entity): _number(
+                    0, 50, 0.1, "kW"
+                ),
+                OptionalField(
+                    CONF_LIMIT_MAX_KW, visible=_is(CONF_LIMIT_MODE, LIMIT_FIXED, LIMIT_ENTITY)
+                ): _number(0, 200, 0.1, "kW"),
                 vol.Required(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES): _number(0, 120, 1, "min"),
             }
         )
@@ -179,6 +198,8 @@ class DeviceFlow(ConfigSubentryFlow):
     entity_domains: Mapping[str, list[str]]
     settings: Mapping[Any, Any]
     state_keys: Mapping[str, list[str]]
+    # Entities that are of no use once another one is selected.
+    replaced_by: Mapping[str, str] = {}
 
     def __init__(self) -> None:
         """Prepare values carried between steps."""
@@ -235,7 +256,9 @@ class DeviceFlow(ConfigSubentryFlow):
         schema = {
             vol.Required(CONF_NAME): selector.TextSelector(),
             **{
-                vol.Optional(key): selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
+                OptionalField(
+                    key, visible=_unset(self.replaced_by[key]) if key in self.replaced_by else None
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
                 for key, domains in self.entity_domains.items()
             },
             **self.settings,
@@ -250,6 +273,13 @@ class DeviceFlow(ConfigSubentryFlow):
         """Choose what the states of the selected entities mean."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            # Every entity has its own section in the form, stored data are flat.
+            user_input = {
+                f"{key}_{meaning}": user_input.get(key, {}).get(f"{key}_{meaning}", [])
+                for key, meanings in self.state_keys.items()
+                if key in self._entities
+                for meaning in meanings
+            }
             for key, meanings in self.state_keys.items():
                 chosen = [value for m in meanings for value in user_input.get(f"{key}_{m}", [])]
                 if len(chosen) != len(set(chosen)):
@@ -265,22 +295,35 @@ class DeviceFlow(ConfigSubentryFlow):
             old_entities = subentry.data.get(CONF_ENTITIES, {})
 
         schema: dict[Any, Any] = {}
-        suggested: dict[str, Any] = {}
-        placeholders = {"current": "–"}
-        present: list[str] = []
+        placeholders: dict[str, str] = {}
         for key, meanings in self.state_keys.items():
             if (entity_id := self._entities.get(key)) is None:
                 continue
             state = self.hass.states.get(entity_id)
-            present.append(f"{entity_id}: {state.state if state else '?'}")
+            placeholders |= {
+                f"{key}_name": state.name if state else entity_id,
+                f"{key}_state": state.state if state else "?",
+            }
             keep = old_entities.get(key) == entity_id
-            options, defaults = self._state_options(entity_id, meanings)
+            options, suggested = self._state_options(entity_id, meanings)
+            # Shown only; the template editor is the one read-only field with a copy button.
+            fields: dict[Any, Any] = {
+                vol.Optional(
+                    f"{key}_id", description={"suggested_value": entity_id}
+                ): selector.TemplateSelector({"read_only": True})
+            }
             for meaning in meanings:
                 field = f"{key}_{meaning}"
-                suggested[field] = list(stored[field]) if keep and field in stored else defaults[meaning]
-                options = sorted({*options, *suggested[field]})
+                if user_input is not None:
+                    suggested[meaning] = user_input[field]
+                elif keep and field in stored:
+                    suggested[meaning] = list(stored[field])
+                options = sorted({*options, *suggested[meaning]})
             for meaning in meanings:
-                schema[vol.Optional(f"{key}_{meaning}", default=[])] = selector.SelectSelector(
+                marker = vol.Optional(
+                    f"{key}_{meaning}", default=[], description={"suggested_value": suggested[meaning]}
+                )
+                fields[marker] = selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=options,
                         multiple=True,
@@ -288,10 +331,10 @@ class DeviceFlow(ConfigSubentryFlow):
                         mode=selector.SelectSelectorMode.DROPDOWN,
                     )
                 )
-        placeholders["current"] = ", ".join(present) or "–"
+            schema[vol.Required(key)] = section(vol.Schema(fields), {"collapsed": False})
         return self.async_show_form(
             step_id="states",
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), user_input or suggested),
+            data_schema=vol.Schema(schema),
             description_placeholders=placeholders,
             errors=errors,
         )
@@ -348,6 +391,7 @@ class ChargerFlow(DeviceFlow):
 
     entity_domains = CHARGER_ENTITIES
     settings = CHARGER_SETTINGS
+    replaced_by = {"start_button": "switch", "stop_button": "switch"}
     state_keys = {
         "connection": [CONNECTED, DISCONNECTED],
         "state": [CHARGING, COMPLETE],

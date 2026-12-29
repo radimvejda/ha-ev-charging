@@ -84,11 +84,31 @@
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Current values: {current}\n\n**Cable:** select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault.\n\n**Charging:** select only the states in which charging is in progress. All others mean that it is not.\n\nA value missing from the list can be typed in.",
-          "data": {
-            "plugged_in_connected": "Cable: connected",
-            "plugged_in_disconnected": "Cable: disconnected",
-            "charging_charging": "Charging: in progress"
+          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in.",
+          "sections": {
+            "plugged_in": {
+              "name": "Cable: {plugged_in_name}",
+              "description": "Select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault.",
+              "data": {
+                "plugged_in_id": "Entity",
+                "plugged_in_connected": "Connected",
+                "plugged_in_disconnected": "Disconnected"
+              },
+              "data_description": {
+                "plugged_in_id": "Current state: {plugged_in_state}"
+              }
+            },
+            "charging": {
+              "name": "Charging: {charging_name}",
+              "description": "Select only the states in which charging is in progress. All others mean that it is not.",
+              "data": {
+                "charging_id": "Entity",
+                "charging_charging": "In progress"
+              },
+              "data_description": {
+                "charging_id": "Current state: {charging_state}"
+              }
+            }
           }
         }
       },
@@ -132,12 +152,12 @@
           "data_description": {
             "connection": "Only decides whether the cable is connected.",
             "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-            "start_button": "Only for chargers without a switch.",
-            "stop_button": "Only for chargers without a switch.",
+            "start_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
+            "stop_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
             "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
             "current_limit": "The range of current is read from this entity.",
             "phases": "How the charger is wired. Used to convert current to power.",
-            "max_current": "Used only without a control entity, for the total power limit.",
+            "max_current": "Used for the total power limit. The field is hidden once a charging current control is selected.",
             "idle_minutes": "0 turns it off.",
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
@@ -172,12 +192,12 @@
           "data_description": {
             "connection": "Only decides whether the cable is connected.",
             "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-            "start_button": "Only for chargers without a switch.",
-            "stop_button": "Only for chargers without a switch.",
+            "start_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
+            "stop_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
             "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
             "current_limit": "The range of current is read from this entity.",
             "phases": "How the charger is wired. Used to convert current to power.",
-            "max_current": "Used only without a control entity, for the total power limit.",
+            "max_current": "Used for the total power limit. The field is hidden once a charging current control is selected.",
             "idle_minutes": "0 turns it off.",
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
@@ -188,15 +208,33 @@
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Current values: {current}\n\n**Cable:** select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault.\n\n**Charging:** select only the states in which charging is in progress. All others mean that it is not.\n\nA value missing from the list can be typed in.",
-          "data": {
-            "connection_connected": "Cable: connected",
-            "connection_disconnected": "Cable: disconnected",
-            "state_charging": "Charging: in progress",
-            "state_complete": "Charging: complete (optional)"
-          },
-          "data_description": {
-            "state_complete": "The state by which the charger announces the end. The session then ends at once, without waiting for the break."
+          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in.",
+          "sections": {
+            "connection": {
+              "name": "Cable: {connection_name}",
+              "description": "Select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault.",
+              "data": {
+                "connection_id": "Entity",
+                "connection_connected": "Connected",
+                "connection_disconnected": "Disconnected"
+              },
+              "data_description": {
+                "connection_id": "Current state: {connection_state}"
+              }
+            },
+            "state": {
+              "name": "Charging: {state_name}",
+              "description": "Select only the states in which charging is in progress. All others mean that it is not.",
+              "data": {
+                "state_id": "Entity",
+                "state_charging": "In progress",
+                "state_complete": "Complete (optional)"
+              },
+              "data_description": {
+                "state_id": "Current state: {state_state}",
+                "state_complete": "The state by which the charger announces the end. The session then ends at once, without waiting for the break."
+              }
+            }
           }
         }
       },
@@ -222,10 +260,10 @@
           "poll_minutes": "Refresh car data while charging every"
         },
         "data_description": {
-          "limit_max_kw": "Required for a fixed limit. With an entity it is an optional upper bound.",
+          "limit_max_kw": "The most power that charging may take. In the entity mode it is an optional upper bound.",
           "limit_entity": "How many kW or W can still be taken. A negative value means that the limit is exceeded.",
           "limit_includes_charging": "On: the value drops when charging runs, for example a limit minus the house meter. Off: the value does not react to charging.",
-          "limit_reserve_kw": "Kept free in the entity mode.",
+          "limit_reserve_kw": "This much power stays free.",
           "poll_minutes": "0 turns it off."
         }
       }

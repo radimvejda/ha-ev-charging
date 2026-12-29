@@ -84,11 +84,31 @@
         },
         "states": {
           "title": "Význam stavů",
-          "description": "Aktuální hodnoty: {current}\n\n**Kabel:** vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech.\n\n**Nabíjení:** vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.\n\nHodnotu, která v nabídce chybí, můžeš napsat ručně.",
-          "data": {
-            "plugged_in_connected": "Kabel: připojený",
-            "plugged_in_disconnected": "Kabel: odpojený",
-            "charging_charging": "Nabíjení: probíhá"
+          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně.",
+          "sections": {
+            "plugged_in": {
+              "name": "Kabel: {plugged_in_name}",
+              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech.",
+              "data": {
+                "plugged_in_id": "Entita",
+                "plugged_in_connected": "Připojený",
+                "plugged_in_disconnected": "Odpojený"
+              },
+              "data_description": {
+                "plugged_in_id": "Aktuální stav: {plugged_in_state}"
+              }
+            },
+            "charging": {
+              "name": "Nabíjení: {charging_name}",
+              "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
+              "data": {
+                "charging_id": "Entita",
+                "charging_charging": "Probíhá"
+              },
+              "data_description": {
+                "charging_id": "Aktuální stav: {charging_state}"
+              }
+            }
           }
         }
       },
@@ -132,12 +152,12 @@
           "data_description": {
             "connection": "Určuje jen to, zda je kabel připojený.",
             "state": "Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
-            "start_button": "Jen pro nabíječky bez spínače.",
-            "stop_button": "Jen pro nabíječky bez spínače.",
+            "start_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+            "stop_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
             "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
             "current_limit": "Rozsah proudu se načte z této entity.",
             "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
-            "max_current": "Použije se jen bez řídicí entity, pro limit celkového příkonu.",
+            "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
@@ -172,12 +192,12 @@
           "data_description": {
             "connection": "Určuje jen to, zda je kabel připojený.",
             "state": "Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
-            "start_button": "Jen pro nabíječky bez spínače.",
-            "stop_button": "Jen pro nabíječky bez spínače.",
+            "start_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+            "stop_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
             "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
             "current_limit": "Rozsah proudu se načte z této entity.",
             "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
-            "max_current": "Použije se jen bez řídicí entity, pro limit celkového příkonu.",
+            "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
@@ -188,15 +208,33 @@
         },
         "states": {
           "title": "Význam stavů",
-          "description": "Aktuální hodnoty: {current}\n\n**Kabel:** vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech.\n\n**Nabíjení:** vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.\n\nHodnotu, která v nabídce chybí, můžeš napsat ručně.",
-          "data": {
-            "connection_connected": "Kabel: připojený",
-            "connection_disconnected": "Kabel: odpojený",
-            "state_charging": "Nabíjení: probíhá",
-            "state_complete": "Nabíjení: dokončeno (nepovinné)"
-          },
-          "data_description": {
-            "state_complete": "Stav, kterým nabíječka oznámí konec. Relace se pak ukončí hned, bez čekání na přestávku."
+          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně.",
+          "sections": {
+            "connection": {
+              "name": "Kabel: {connection_name}",
+              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech.",
+              "data": {
+                "connection_id": "Entita",
+                "connection_connected": "Připojený",
+                "connection_disconnected": "Odpojený"
+              },
+              "data_description": {
+                "connection_id": "Aktuální stav: {connection_state}"
+              }
+            },
+            "state": {
+              "name": "Nabíjení: {state_name}",
+              "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
+              "data": {
+                "state_id": "Entita",
+                "state_charging": "Probíhá",
+                "state_complete": "Dokončeno (nepovinné)"
+              },
+              "data_description": {
+                "state_id": "Aktuální stav: {state_state}",
+                "state_complete": "Stav, kterým nabíječka oznámí konec. Relace se pak ukončí hned, bez čekání na přestávku."
+              }
+            }
           }
         }
       },
@@ -222,10 +260,10 @@
           "poll_minutes": "Při nabíjení aktualizovat data vozu každých"
         },
         "data_description": {
-          "limit_max_kw": "Povinný pro pevný limit. U entity je to nepovinný strop.",
+          "limit_max_kw": "Nejvyšší příkon, který si nabíjení smí vzít. U režimu podle entity je to nepovinný strop.",
           "limit_entity": "Kolik kW nebo W lze ještě odebrat. Záporná hodnota znamená překročení.",
           "limit_includes_charging": "Zapnuto: hodnota při nabíjení klesá, například limit minus měření na přívodu domu. Vypnuto: hodnota na nabíjení nereaguje.",
-          "limit_reserve_kw": "Ponechá se volná v režimu podle entity.",
+          "limit_reserve_kw": "Tolik výkonu zůstane volných.",
           "poll_minutes": "0 funkci vypne."
         }
       }

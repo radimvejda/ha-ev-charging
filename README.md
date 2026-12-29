@@ -31,7 +31,7 @@ Použij jen jeden z obou způsobů.
 1. Pokud integraci ještě nemáš, přidej ji v **Nastavení → Zařízení a služby → Přidat integraci → EV Charging Session Manager**.
 2. Na stránce integrace zvol **Přidat vůz** a **Přidat nabíječku**.
 
-Nastavení i historie z 0.1 a 0.2 se převedou. U každé převedené nabíječky potom otevři **Upravit** a doplň stavy s významem „Kabel: odpojený“, starší verze je neznala. Bez nich integrace nepozná odpojení na straně nabíječky.
+Nastavení i historie z 0.1 a 0.2 se převedou. U každé převedené nabíječky potom otevři **Upravit** a doplň stavy s významem „Odpojený“ v části **Kabel**, starší verze je neznala. Bez nich integrace nepozná odpojení na straně nabíječky.
 
 ## Přiřazení entit
 

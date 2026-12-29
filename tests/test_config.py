@@ -71,6 +71,14 @@ async def _http(hass, hass_client):
     return post
 
 
+def _suggested(flow):
+    """Return what the form of states offers, in the shape in which it is sent back."""
+    return {
+        part["name"]: {f["name"]: f["description"]["suggested_value"] for f in part["schema"]}
+        for part in flow["data_schema"]
+    }
+
+
 async def test_add_devices_over_http(hass, hass_client, world):
     post = await _http(hass, hass_client)
     flow = await post("flow", {"handler": "ev_charging"})
@@ -82,8 +90,15 @@ async def test_add_devices_over_http(hass, hass_client, world):
         url, {"name": "ONE", "phases": "3", "soc": "sensor.one_soc", "plugged_in": "binary_sensor.one_plug"}
     )
     assert flow["step_id"] == "states"
-    suggested = {f["name"]: f["description"]["suggested_value"] for f in flow["data_schema"]}
-    assert suggested == {"plugged_in_connected": ["on"], "plugged_in_disconnected": ["off"]}
+    suggested = _suggested(flow)
+    assert suggested == {
+        "plugged_in": {
+            "plugged_in_id": "binary_sensor.one_plug",
+            "plugged_in_connected": ["on"],
+            "plugged_in_disconnected": ["off"],
+        }
+    }
+    assert flow["description_placeholders"]["plugged_in_state"] == "off"
     assert (await post(url, suggested))["type"] == "create_entry"
 
     world.set("sensor.wb", "charger_free")
@@ -109,26 +124,42 @@ async def test_add_devices_over_http(hass, hass_client, world):
             "current_limit": "number.a_limit",
         },
     )
-    suggested = {f["name"]: f["description"]["suggested_value"] for f in flow["data_schema"]}
+    suggested = _suggested(flow)
     assert suggested == {
-        "connection_connected": [
-            "charger_charging",
-            "charger_end",
-            "charger_insert",
-            "charger_pause",
-            "charger_wait",
-        ],
-        "connection_disconnected": ["charger_free"],
-        "state_charging": ["charger_charging"],
-        "state_complete": ["charger_end"],
+        "connection": {
+            "connection_id": "sensor.wb",
+            "connection_connected": [
+                "charger_charging",
+                "charger_end",
+                "charger_insert",
+                "charger_pause",
+                "charger_wait",
+            ],
+            "connection_disconnected": ["charger_free"],
+        },
+        "state": {
+            "state_id": "sensor.wb",
+            "state_charging": ["charger_charging"],
+            "state_complete": ["charger_end"],
+        },
     }
-    wrong = suggested | {"connection_connected": ["charger_free"]}
-    assert (await post(url, wrong))["errors"] == {"base": "state_overlap"}
+    wrong = suggested | {
+        "connection": suggested["connection"]
+        | {"connection_connected": ["charger_free"], "connection_disconnected": ["charger_free"]}
+    }
+    flow = await post(url, wrong)
+    assert flow["errors"] == {"base": "state_overlap"} and _suggested(flow) == wrong
     assert (await post(url, suggested))["type"] == "create_entry"
     await world.settle()
 
     entry = hass.config_entries.async_get_entry(entry_id)
     assert {c.name for c in entry.runtime_data.cars.values()} == {"ONE"}
+    # Stored flat and without the current, which the control entity replaced.
+    stored = next(s for s in entry.subentries.values() if s.title == "Charger one").data
+    assert stored["states"] == {
+        key: value for part in suggested.values() for key, value in part.items() if not key.endswith("_id")
+    }
+    assert "max_current" not in stored["settings"]
     sub = next(s for s in entry.subentries.values() if s.title == "Charger one")
     result = await hass.config_entries.subentries.async_init(
         (entry_id, "charger"), context={"source": "reconfigure", "subentry_id": sub.subentry_id}
@@ -136,7 +167,8 @@ async def test_add_devices_over_http(hass, hass_client, world):
     values = {str(k): (k.description or {}).get("suggested_value") for k in result["data_schema"].schema}
     assert values["name"] == "Charger one" and values["switch"] == "switch.a" and values["phases"] == "3"
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], base | {"name": "Wallbox", "phases": "1", "switch": "switch.a"}
+        result["flow_id"],
+        base | {"name": "Wallbox", "phases": "1", "switch": "switch.a", "start_button": "button.unused"},
     )
     assert result["reason"] == "reconfigure_successful"
     await world.settle()
@@ -154,6 +186,13 @@ async def test_add_devices_over_http(hass, hass_client, world):
     }
     assert (await post(url, data))["errors"] == {"limit_entity": "entity_required"}
     assert (await post(url, data | {"limit_entity": "sensor.a_power"}))["type"] == "create_entry"
+    await world.settle()
+    # Values of the other modes are neither required nor stored.
+    for mode, kept in (("fixed", {"limit_max_kw": 11}), ("off", {})):
+        flow = await post("options/flow", {"handler": entry_id})
+        sent = data | {"limit_mode": mode, "limit_max_kw": 11, "limit_entity": "sensor.a_power"}
+        assert (await post(f"options/flow/{flow['flow_id']}", sent))["type"] == "create_entry"
+        assert dict(entry.options) == {"limit_mode": mode, "poll_minutes": 5} | kept
     await world.settle()
     assert await hass.config_entries.async_unload(entry_id)
 

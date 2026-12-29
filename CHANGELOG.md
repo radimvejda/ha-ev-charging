@@ -6,7 +6,19 @@ Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části př
 
 Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zařízeních.
 
-## 0.4.2
+## 0.4.3
+
+### Nové
+
+- Význam stavů má pro kabel a pro nabíjení samostatnou část. V nadpisu je název entity, pod ním její ID s ikonou pro zkopírování a aktuální stav.
+
+### Změněno
+
+- Nastavení ukazuje jen pole, která mají při dané volbě smysl. Omezovač podle režimu: bez omezení žádná další pole, pevný limit jen příkon, podle entity entitu, rezervu a nepovinný strop.
+- U nabíječky se tlačítka start a stop skryjí, když je vybraný spínač, a pevný proud, když je vybrané řízení proudu.
+- Hodnoty skrytých polí se při uložení odstraní.
+
+## 0.4.2 (29. 12. 2026)
 
 ### Nové
 
