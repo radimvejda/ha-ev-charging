@@ -1,3 +1,5 @@
+<img src="custom_components/ev_charging/brand/icon.png" width="96" height="96" alt="Ikona integrace">
+
 # EV Charging Session Manager
 
 Integrace pro Home Assistant, která propojí vůz s nabíječkou, spustí a zastaví nabíjení, sleduje jeho průběh a ukládá historii. S vozy ani nabíječkami nekomunikuje přímo. Pracuje jen s entitami, které jí přiřadíš v UI, takže nezáleží na značce.

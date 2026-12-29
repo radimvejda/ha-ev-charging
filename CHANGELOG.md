@@ -10,7 +10,7 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 
 ### Nové
 
-- Integrace má vlastní ikonu, zobrazí se v Home Assistantu i v Marketplace.
+- Integrace má vlastní ikonu, zobrazí se v Home Assistantu, v Marketplace i v README.
 
 ## 0.4.1 (29. 12. 2026)
 
