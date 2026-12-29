@@ -38,11 +38,11 @@ SUBENTRY_GUEST: Final = "guest"
 # Device with entities of the session on a charger
 SESSION_SUFFIX: Final = "_session"
 SESSION_KEYS: Final = (
+    "session_car",
     "session_start",
     "session_duration",
     "start_soc",
     "current_soc",
-    "session_target_soc",
     "energy_provided",
     "energy_useful",
     "power_useful",

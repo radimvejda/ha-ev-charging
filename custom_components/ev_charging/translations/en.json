@@ -386,6 +386,9 @@
       },
       "requested_current": {
         "name": "Requested current"
+      },
+      "session_target_soc": {
+        "name": "Session target charge"
       }
     },
     "select": {
@@ -455,6 +458,9 @@
       "power_useful": {
         "name": "Useful power"
       },
+      "session_car": {
+        "name": "Car"
+      },
       "session_start": {
         "name": "Session start"
       },
@@ -466,9 +472,6 @@
       },
       "current_soc": {
         "name": "Session current charge"
-      },
-      "session_target_soc": {
-        "name": "Session target charge"
       },
       "energy_provided": {
         "name": "Session provided energy"
@@ -546,6 +549,9 @@
     },
     "car_not_assigned": {
       "message": "{car} is not assigned to a charger. Choose it in the Charger selection entity."
+    },
+    "target_too_low": {
+      "message": "The car already has {soc} %. Enter a higher target, or stop charging."
     }
   },
   "issues": {

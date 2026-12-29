@@ -142,6 +142,8 @@ Entities that would have nothing to show are not created.
 
 The car shows its own progress on whichever charger it is: **Charging status**, **Charging power**, the state of charge at the start, the start and the expected end. The status changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power is the power to the battery; when the car does not tell it, the power from the charger is used.
 
+The session shows its car, which is chosen only at the charger or at the car. Its only control is the target: **Session target charge** changes the target of this session only, the target of the car stays; it is available while a car with a known state of charge is charging, and a value the car already has is refused. When you change the car at the charger while charging, the state of charge at the start, the energy in the battery and the target are taken from the new car.
+
 The page of the charger shows its session under connected devices. While charging, the pages of the car, the guest and of **EV Charging** itself have the **Visit** button, which opens the running session. When several sessions run, it opens the page of the integration.
 
 **Matching a car with a charger.** A car is assigned automatically in two cases:
@@ -151,7 +153,7 @@ The page of the charger shows its session under connected devices. While chargin
 
 For the last remaining pair, charging is checked as well. A car that charges while the charger has not been charging for longer than the longest response time is connected elsewhere and is ruled out. The opposite difference may be just a late message from the car, so the assignment waits. The exception is the only configured car, which is assigned at once.
 
-Otherwise nothing is guessed and you select the car in the **Car selection** entity. The choice lasts until the cable is disconnected.
+Otherwise nothing is guessed and you select the car in the **Car selection** entity of the charger, or the charger in **Charger selection** of the car. The choice lasts until the cable is disconnected.
 
 The same can be done from the car. **Charger selection** shows the charger the car is assigned to and lets you select another one. "Automatic" means it is not assigned. A charger that reports a disconnected cable cannot be selected. **Start charging** of the car uses the assigned charger. When the car is not assigned, it uses a charger only if it is the only possible one; otherwise it asks you to select one, apart from the case described under Start.
 

@@ -473,6 +473,10 @@ class ChargingManager:
         session.start_soc = session.snapshots.get(car_id) if car_id else None
         session.start_soc_verified = False
         session.useful = type(session.useful)()
+        if car_id and session.target_soc is not None:
+            if session.target_car not in (None, car_id):
+                session.target_soc = None
+            session.target_car = car_id
         self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
             now = dt_util.utcnow()
@@ -918,6 +922,7 @@ class ChargingManager:
         self.store.stopping.discard(charger_id)
         session = self._new_session(charger_id, ORIGIN_MANUAL, now)
         session.target_soc = target_soc
+        session.target_car = session.car_id
         session.target_energy = target_energy
         async_dispatcher_send(self.hass, SIGNAL_UPDATE)
         if session.car_id:
@@ -1031,10 +1036,24 @@ class ChargingManager:
             raise self._error("no_session", self.chargers[charger_id])
         if target_soc is not None:
             session.target_soc = target_soc
+            session.target_car = session.car_id
         if target_energy is not None:
             session.target_energy = target_energy or None
         self.store.save()
         self._evaluate(dt_util.utcnow())
+
+    @callback
+    def async_set_session_target(self, charger_id: str, target_soc: float) -> None:
+        """Change target of the running session by a slider, where a slip must not end charging."""
+        session = self.sessions.get(charger_id)
+        soc = self.soc(session) if session else None
+        if soc is not None and target_soc <= soc:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="target_too_low",
+                translation_placeholders={"soc": f"{soc:g}"},
+            )
+        self.async_set_target(charger_id, target_soc, None)
 
     @callback
     def async_set_car_target(self, car_id: str, target_soc: float) -> None:
@@ -1439,6 +1458,12 @@ class ChargingManager:
         if self.charger_rt[charger_id].fault_since:
             return "fault"
         return "connected" if self.charger_rt[charger_id].connected else "idle"
+
+    def session_car_name(self, session: Session) -> str | None:
+        """Return the car of a session, or the translated word for a guest."""
+        if car := self.cars.get(session.car_id or ""):
+            return car.name
+        return self.notifier.guest_name if session.guest else None
 
     def car_session(self, car_id: str) -> Session | None:
         """Return the running session of a car."""

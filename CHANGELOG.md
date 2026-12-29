@@ -12,6 +12,8 @@ So far the versions have only passed simulated tests, not operation with real de
 
 - The form of a car and a charger shows the current value of every selected entity below its field, so you can see that it is the right one. The value of a newly selected entity is shown in the next step. No new sensors are created.
 - The car shows its own progress on whichever charger it is: **Charging status**, **Charging power**, the state of charge at the start, the start and the expected end. The status changes right after the start. The README has an example for interval-slider-card.
+- The target can be changed directly at the charging session by **Session target charge**, for this session only. It replaces the sensor of the same name, so check dashboards and automations that used `sensor.…`; the new entity starts with `number.`.
+- The charging session shows its **Car**, or that it is a guest.
 - While charging, the pages of the car, the guest and of EV Charging have the **Visit** button that opens the running session. The page of the charger shows its session under connected devices.
 - The setting **Show in the Notifications panel too** has a description.
 
@@ -26,6 +28,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Fixed
 
+- When the car is changed while charging, the target set for the previous car no longer applies to the new one.
 - **Requested current** takes over a change made elsewhere at once. Previously it waited up to a minute after a change made in the integration, and ignored such changes while charging with the limiter.
 - Notifications follow a change of the system language at once. Previously they kept the old language until the integration was reloaded.
 

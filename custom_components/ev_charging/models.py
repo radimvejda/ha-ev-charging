@@ -242,6 +242,8 @@ class Session:
     car_id: str | None = None
     guest: bool = False
     target_soc: float | None = None
+    # The target was set while this car was charging; another car has its own.
+    target_car: str | None = None
     target_energy: float | None = None
     enabled_at: datetime | None = None
     enabled_seen: bool = False

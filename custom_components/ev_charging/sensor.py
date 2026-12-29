@@ -84,6 +84,10 @@ def _any_useful(manager: ChargingManager, charger: Charger) -> bool:
 
 SESSION_SENSORS = (
     SessionSensorDescription(
+        key="session_car",
+        value=lambda manager, session: manager.session_car_name(session),
+    ),
+    SessionSensorDescription(
         key="session_start",
         device_class=SensorDeviceClass.TIMESTAMP,
         value=lambda manager, session: session.charging_started,
@@ -106,12 +110,6 @@ SESSION_SENSORS = (
         native_unit_of_measurement=PERCENTAGE,
         needs=_any_soc,
         value=lambda manager, session: manager.soc(session),
-    ),
-    SessionSensorDescription(
-        key="session_target_soc",
-        native_unit_of_measurement=PERCENTAGE,
-        needs=_any_soc,
-        value=lambda manager, session: (manager.session_target(session) or 100) if session.car_id else None,
     ),
     SessionSensorDescription(
         key="energy_provided",

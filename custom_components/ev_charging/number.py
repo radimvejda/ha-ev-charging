@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import EVChargingConfigEntry
-from .entity import EVEntity
+from .entity import EVEntity, SessionEntity
 
 
 async def async_setup_entry(
@@ -22,6 +22,11 @@ async def async_setup_entry(
         if car.has("soc"):
             async_add_entities([TargetSoc(manager, car, "target_soc")], config_subentry_id=car.id)
     for charger in manager.chargers.values():
+        if any(car.has("soc") for car in manager.cars.values()):
+            async_add_entities(
+                [SessionTargetSoc(manager, charger, "session_target_soc")],
+                config_subentry_id=manager.sessions_subentry_id,
+            )
         if charger.has("current_limit"):
             async_add_entities(
                 [RequestedCurrent(manager, charger, "requested_current")], config_subentry_id=charger.id
@@ -84,3 +89,27 @@ class TargetSoc(EVEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Store the target."""
         self.manager.async_set_car_target(self.device_id_key, value)
+
+
+class SessionTargetSoc(SessionEntity, NumberEntity):
+    """Target of the running session only; the target of the car stays."""
+
+    _attr_native_min_value = 20
+    _attr_native_max_value = 100
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_mode = NumberMode.SLIDER
+
+    @property
+    def available(self) -> bool:
+        """Return whether a car with a known state of charge is being charged."""
+        return (session := self.session) is not None and self.manager.soc(session) is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the target that applies."""
+        return (self.manager.session_target(session) or 100) if (session := self.session) else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Change the target."""
+        self.manager.async_set_session_target(self.device_id_key, value)

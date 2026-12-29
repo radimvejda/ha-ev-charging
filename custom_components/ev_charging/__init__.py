@@ -95,6 +95,10 @@ async def _async_group_sessions(hass: HomeAssistant, manager: ChargingManager) -
         ]
         for charger_id in manager.chargers
     }
+    for charger_id in manager.chargers:
+        # Until 0.6.0 the target could not be changed; now it is a number.
+        if entity_id := registry.async_get_entity_id("sensor", DOMAIN, f"{charger_id}_session_target_soc"):
+            registry.async_remove(entity_id)
     return await _async_group(hass, manager.entry, SUBENTRY_SESSIONS, "sessions", devices)
 
 

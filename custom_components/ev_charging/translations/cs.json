@@ -386,6 +386,9 @@
       },
       "requested_current": {
         "name": "Požadovaný proud"
+      },
+      "session_target_soc": {
+        "name": "Cílové SOC relace"
       }
     },
     "select": {
@@ -455,6 +458,9 @@
       "power_useful": {
         "name": "Užitečný výkon"
       },
+      "session_car": {
+        "name": "Vůz"
+      },
       "session_start": {
         "name": "Začátek nabíjení"
       },
@@ -466,9 +472,6 @@
       },
       "current_soc": {
         "name": "Aktuální SOC"
-      },
-      "session_target_soc": {
-        "name": "Cílové SOC relace"
       },
       "energy_provided": {
         "name": "Poskytnutá energie relace"
@@ -546,6 +549,9 @@
     },
     "car_not_assigned": {
       "message": "Vůz {car} není přiřazený k nabíječce. Vyber ji v entitě Výběr nabíječky."
+    },
+    "target_too_low": {
+      "message": "Vůz má už {soc} %. Zadej vyšší cíl, nebo nabíjení zastav."
     }
   },
   "issues": {

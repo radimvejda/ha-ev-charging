@@ -61,6 +61,10 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
     # Every entity lives on under the ID it had.
     for entity_id, unique_id, *_ in OLD["entities"]:
         domain, name = entity_id.split(".")
+        if unique_id.endswith("_session_target_soc"):  # replaced by a number
+            assert entities.async_get(f"{domain}.my_{name}") is None
+            assert entities.async_get_entity_id("number", "ev_charging", unique_id)
+            continue
         assert entities.async_get(f"{domain}.my_{name}").unique_id == unique_id
         state = hass.states.get(f"{domain}.my_{name}")
         assert state and not state.attributes.get("restored"), entity_id

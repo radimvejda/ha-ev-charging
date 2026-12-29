@@ -155,6 +155,11 @@ class Notifier:
 
     # ------------------------------------------------------------------ texts
 
+    @property
+    def guest_name(self) -> str:
+        """Return the word for a guest."""
+        return self._text("guest")
+
     def _text(self, key: str, **values: Any) -> str:
         text = self._texts.get(key, key)
         for name, value in values.items():

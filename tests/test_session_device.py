@@ -29,10 +29,12 @@ async def test_entities_move_and_keep_identity(hass, world, caplog, version):
     await world.setup(car(), charger())
     entities, devices = er.async_get(hass), dr.async_get(hass)
     entry_id, box = world.entry.entry_id, world.id("A")
+    count = len(entities.entities)
     old, new = _device(hass, world, box), _device(hass, world, f"{box}_session")
     assert new.name == "A charging session" and new.config_subentry_id == _group(world).subentry_id
     assert _group(world).title == "Charging sessions"
     moved = er.async_entries_for_device(entities, new.id)
+    moved = [entity for entity in moved if entity.domain == "sensor"]
     assert {e.unique_id.removeprefix(f"{box}_") for e in moved} == set(SESSION_KEYS)
 
     garage = ar.async_get(hass).async_create("Garage")
@@ -62,7 +64,6 @@ async def test_entities_move_and_keep_identity(hass, world, caplog, version):
         devices.async_update_device(new.id, area_id=garage.id, name_by_user="Mine")
         for entity_id in ids.values():
             entities.async_update_entity(entity_id, device_id=new.id)
-    count = len(entities.entities)
 
     for _ in range(2):  # the second load changes nothing
         assert await hass.config_entries.async_setup(entry_id)
