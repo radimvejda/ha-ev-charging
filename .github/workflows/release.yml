@@ -3,7 +3,7 @@ name: Release
 # Prepares releases from the version in manifest.json and from CHANGELOG.md.
 #
 # Push to main: a version without a release gets a draft with its tag, name and description. The draft is updated
-# with every further push that changes the changelog or the version. Publishing it, and thereby creating the tag, is
+# with every further push. Publishing it, and thereby creating the tag, is
 # left to a person. A version with a hyphen, such as 0.4.0-beta.1, becomes a pre-release.
 #
 # Release published by hand without a description: its name and description are filled in. A description written by
@@ -15,10 +15,6 @@ name: Release
 on:
   push:
     branches: [main]
-    paths:
-      - CHANGELOG.md
-      - custom_components/ev_charging/manifest.json
-      - .github/workflows/release.yml
   release:
     types: [published]
 
