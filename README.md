@@ -159,12 +159,21 @@ While charging, a car can be selected only when it is unknown; the state of char
 
 The page of the charger shows its session under connected devices. While charging, the pages of the car, the guest and of **EV Charging** itself have the **Visit** button, which opens the running session. When several sessions run, it opens the page of the integration.
 
-**Matching a car with a charger.** A car is assigned automatically in two cases:
+**Matching a car with a charger.** A car is assigned automatically in three cases:
 
 1. **Match in time.** The car and the charger both report a connection, or a start of charging, within the longest response time. The match must be unambiguous.
 2. **Last remaining pair.** One connected car and one occupied charger remain. This is used only for a charger with guests forbidden, and only when the state of all the others is known.
+3. **Match in power.** It is used only while charging and only when the first two do not decide. The power of the charger is compared with the power stored in the battery of each car, which is usually about 90 % of it.
 
 For the last remaining pair, charging is checked as well. A car that charges while the charger has not been charging for longer than the longest response time is connected elsewhere and is ruled out. The opposite difference may be just a late message from the car, so the assignment waits. The exception is the only configured car, which is assigned at once.
+
+For the match in power:
+
+- The car needs an entity with battery power or an energy counter, the charger with power or an energy counter.
+- Readings of the first minute, and of a minute after a change of the current, are left out. At least three readings of power that agree within 10 % are needed, or two minutes of a counter. A counter with coarse steps takes longer.
+- 78 to 102 % of the charger's power is accepted. After three sessions of the same car and charger with at least 10 kWh, their usual efficiency narrows the range to ±5 percentage points.
+- Every other car and charger must be clearly ruled out. Two cars with similar power are not told apart.
+- Where guests are allowed, the car must also be in the zone of the charger according to its location. Without a location a guest could be taken for a car that charges elsewhere with the same power.
 
 Otherwise nothing is guessed and you select the car in the **Car selection** entity of the charger, or the charger in **Charger selection** of the car. The choice lasts until the cable is disconnected and cannot be changed while charging.
 
@@ -179,11 +188,11 @@ Start it with the **Charge a guest** button of the charger, or with the action `
 Guests are allowed in the main settings of the integration, by default they are on. They can be forbidden for a particular charger.
 
 - Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. It is shown among cars on the page of the integration, but it cannot be edited there and comes back when deleted. The progress is on the **charging session** device of the charger. When you forbid guests, the device disappears and the totals stay stored.
-- Guests forbidden: unidentified charging is stopped after 5 minutes, or after the longest response time if it is longer. The guest button and option are not shown.
+- Guests forbidden: unidentified charging is stopped after 5 minutes, or after the longest response time if it is longer. When the power of a car is just being compared, it waits up to 10 minutes. The guest button and option are not shown.
 
-**Location** is not a condition for charging or matching. If you fill it in for a car, a car outside the zone of the charger is not assigned automatically. The zone is selected at the charger, the default is home. Exactly its radius applies, with nothing added. If the GPS in the garage points elsewhere, create a larger zone. It is mainly useful when you also charge the car elsewhere. An outdated location can delay the assignment, so leave it empty to begin with.
+**Location** is not a condition for charging or matching. If you fill it in for a car, a car outside the zone of the charger is not assigned automatically. The zone is selected at the charger, the default is home. Exactly its radius applies, with nothing added. If the GPS in the garage points elsewhere, create a larger zone. It is mainly useful when you also charge the car elsewhere, and for the match in power where guests are allowed. An outdated location can delay the assignment, so leave it empty to begin with.
 
-**Start.** By a button or an action, by turning the charger on outside the integration, or from the car. Charging started by the car itself is recognized from the charger, and the car is assigned to it by the match in time.
+**Start.** By a button or an action, by turning the charger on outside the integration, or from the car. Charging started by the car itself is recognized from the charger, and the car is assigned to it by the match in time or, if that does not decide, in power. Until then the session runs without a car and measures only values of the charger.
 
 The start button of the car is optional. It is used in three cases:
 

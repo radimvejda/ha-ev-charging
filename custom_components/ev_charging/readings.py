@@ -178,6 +178,25 @@ def car_away(hass: HomeAssistant, car: Car, charger: Charger) -> bool:
     return zone is not None and not in_zone(zone, lat, lon)
 
 
+def car_present(hass: HomeAssistant, car: Car, charger: Charger) -> bool:
+    """Return True only when the car is known to be in the charger's zone."""
+    if (state := state_of(hass, car.entities.get("tracker"))) is None:
+        return False
+    lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
+    if lat is None or lon is None:
+        return state.state == "home" and charger.zone == HOME_ZONE
+    zone = hass.states.get(charger.zone)
+    return zone is not None and in_zone(zone, lat, lon)
+
+
+def power_time(hass: HomeAssistant, car: Car) -> datetime | None:
+    """Return when the car delivered its present power."""
+    if car.has("telemetry"):
+        return telemetry_time(hass, car)
+    state = state_of(hass, car.entities.get("battery_power"))
+    return state.last_reported if state else None
+
+
 def telemetry_time(hass: HomeAssistant, car: Car) -> datetime | None:
     """Return when the car last delivered its state of charge."""
     if car.has("telemetry"):

@@ -6,6 +6,20 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.7.0 (unreleased)
+
+### Added
+
+- A car can be recognized by its **power** when the time of events does not decide, for example when two cars start charging at the same moment. Steady power of the charger is compared with the power stored in the battery, with the usual efficiency of the car and the charger taken from history. Cars with similar power are still not guessed, and a manual selection always wins. Where guests are allowed, the location of the car is needed as well.
+
+### Changed
+
+- With guests forbidden, unidentified charging may run up to 10 minutes instead of 5 when the power of a car is just being compared.
+
+### Fixed
+
+- Useful energy of a car with an energy counter includes the time before the car was assigned to a running session.
+
 ## 0.6.2 (2026-12-30)
 
 ### Added

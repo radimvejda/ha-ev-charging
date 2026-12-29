@@ -102,6 +102,8 @@ CAR_LEFT_DELAY: Final = timedelta(seconds=120)
 DEFAULT_RESPONSE_SECONDS: Final = 180
 MATCH_WINDOW: Final = timedelta(seconds=DEFAULT_RESPONSE_SECONDS)
 IDENTIFY_WINDOW: Final = timedelta(minutes=5)
+# With guests forbidden, wait longer when the power of a car is about to decide.
+IDENTIFY_BY_POWER_WINDOW: Final = timedelta(minutes=10)
 IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
 # Fresh state of charge is welcome, but a slow car must not delay the start; it is accepted later too.
 TELEMETRY_START_WAIT: Final = 5

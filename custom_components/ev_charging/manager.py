@@ -48,6 +48,7 @@ from .const import (
     EVENT_SESSION_STARTED,
     EVENT_STOP_REQUIRED,
     FAULT_DELAY,
+    IDENTIFY_BY_POWER_WINDOW,
     IDENTIFY_POLL_INTERVAL,
     IDENTIFY_WINDOW,
     LIMIT_ENTITY,
@@ -75,6 +76,7 @@ from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
 from .models import Car, Charger, CounterPower, Session, guests_allowed
 from .notifications import Notifier
+from .power import SETTLED_AFTER, PowerEvidence, PowerTrace, match_power
 from .storage import SessionStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -116,6 +118,9 @@ class ChargerRuntime:
     # Power calculated from energy counters while charging.
     provided_meter: CounterPower = field(default_factory=CounterPower)
     useful_meter: CounterPower = field(default_factory=CounterPower)
+    # For recognizing the car by power.
+    trace: PowerTrace = field(default_factory=PowerTrace)
+    comparing: bool = False
 
 
 @dataclass(kw_only=True)
@@ -133,6 +138,7 @@ class CarRuntime:
     polling: bool = False
     # The car was asked to start before its charger was known.
     start_sent: datetime | None = None
+    trace: PowerTrace = field(default_factory=PowerTrace)
 
 
 class ChargingManager:
@@ -268,7 +274,10 @@ class ChargingManager:
             rt.charging = charging
         if rt.charging:
             rt.provided_meter.add(self._charger_energy(charger_id), now)
+            rt.trace.add_power(readings.power_kw(self.hass, charger.entities.get("power")), now)
+            rt.trace.add_energy(self._charger_energy(charger_id), now)
         else:
+            rt.trace.clear()
             rt.provided_meter.clear()
             rt.useful_meter.clear()
         if connected is not None:
@@ -304,6 +313,12 @@ class ChargingManager:
             if charging is not rt.charging:
                 rt.charging_since = now
             rt.charging = charging
+        if rt.charging:
+            if (power := readings.power_kw(self.hass, car.entities.get("battery_power"))) is not None:
+                rt.trace.add_power(power, readings.power_time(self.hass, car))
+            rt.trace.add_energy(self._car_energy(car_id), now)
+        else:
+            rt.trace.clear()
 
     # -------------------------------------------------------------- main pass
 
@@ -402,6 +417,8 @@ class ChargingManager:
             self.store.save()
 
     def _identify(self, now: datetime) -> None:
+        for rt in self.charger_rt.values():
+            rt.comparing = False
         chargers = [
             ChargerEvidence(
                 id=charger_id,
@@ -440,20 +457,66 @@ class ChargingManager:
                 charging_since=rt.charging_since,
                 telemetry_at=readings.telemetry_time(self.hass, self.cars[car_id]),
                 has_signals=self.cars[car_id].has("plugged_in", "charging"),
+                present_at=frozenset(
+                    charger.id
+                    for charger in self.chargers.values()
+                    if readings.car_present(self.hass, self.cars[car_id], charger)
+                ),
                 response=self.cars[car_id].response,
             )
             for car_id, rt in self.car_rt.items()
             if car_id not in taken
         ]
-        for charger_id, car_id in match(cars, chargers, only_car=len(self.cars) == 1, now=now).items():
+        found = match(cars, chargers, only_car=len(self.cars) == 1, now=now)
+        found |= self._identify_by_power(
+            [car for car in cars if car.id not in found.values()],
+            [charger for charger in chargers if charger.id not in found],
+            now,
+        )
+        for charger_id, car_id in found.items():
             if self._fault(charger_id, car_id):
                 continue
             _LOGGER.debug("Matched %s to %s", self.cars[car_id].name, self.chargers[charger_id].name)
             self._assign(charger_id, car_id, AssignMode.AUTO)
 
+    def _identify_by_power(
+        self, cars: list[CarEvidence], chargers: list[ChargerEvidence], now: datetime
+    ) -> dict[str, str]:
+        """Compare power of cars and chargers that the time of events did not match."""
+        if not cars or not any(charger.charging for charger in chargers):
+            return {}
+        power = {
+            car.id: PowerEvidence(
+                trace=self.car_rt[car.id].trace
+                if self.cars[car.id].has("battery_power", "energy_total")
+                else None
+            )
+            for car in cars
+        }
+        for charger in chargers:
+            device, rt = self.chargers[charger.id], self.charger_rt[charger.id]
+            limit = readings.state_of(self.hass, device.entities.get("current_limit"))
+            changes = [at for at in (rt.charging_since, limit and limit.last_changed) if at]
+            power[charger.id] = PowerEvidence(
+                trace=rt.trace if device.measures_energy else None,
+                settled_at=max(changes) + SETTLED_AFTER if changes else None,
+            )
+        shares = {
+            (car.id, charger.id): share
+            for car in cars
+            for charger in chargers
+            if (share := self.store.usual_share(car.id, charger.id)) is not None
+        }
+        found, waiting = match_power(cars, chargers, power, shares, now)
+        for charger_id in waiting:
+            self.charger_rt[charger_id].comparing = True
+        return found
+
     def _identify_window(self, charger_id: str) -> timedelta:
         """Return how long to look for the car after something happened at the charger."""
         slowest = [device.response for device in (self.chargers[charger_id], *self.cars.values())]
+        if self.charger_rt[charger_id].comparing:
+            slowest.append(IDENTIFY_BY_POWER_WINDOW)
         return max(IDENTIFY_WINDOW, *slowest)
 
     def _assign(self, charger_id: str, car_id: str | None, mode: AssignMode) -> None:
@@ -477,6 +540,8 @@ class ChargingManager:
         self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
             now = dt_util.utcnow()
+            # A car recognized later has been charging since the start of the session.
+            session.useful.add_counter(session.energy_snapshots.get(car_id), session.created)
             session.useful.add_counter(self._car_energy(car_id), now)
             self._poll(car_id, now)
 
@@ -585,6 +650,9 @@ class ChargingManager:
             car_id: soc
             for car_id, car in self.cars.items()
             if (soc := readings.number(self.hass, car.entities.get("soc"))) is not None
+        }
+        session.energy_snapshots = {
+            car_id: energy for car_id in self.cars if (energy := self._car_energy(car_id)) is not None
         }
         session.provided.add_counter(self._charger_energy(charger_id), now)
         self.sessions[charger_id] = session

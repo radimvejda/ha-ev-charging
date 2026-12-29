@@ -252,6 +252,8 @@ class Session:
     ended: datetime | None = None
     end_reason: str | None = None
     snapshots: dict[str, float] = field(default_factory=dict)
+    # Energy counters of cars, for a car recognized later.
+    energy_snapshots: dict[str, float] = field(default_factory=dict)
     start_soc: float | None = None
     start_soc_verified: bool = False
     end_soc: float | None = None

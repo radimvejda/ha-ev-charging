@@ -21,6 +21,8 @@ class CarEvidence:
     charging: bool | None = None
     # Chargers the car is certainly not at according to its location.
     away_from: frozenset[str] = frozenset()
+    # Chargers whose zone the car is known to be in.
+    present_at: frozenset[str] = frozenset()
     plugged_at: datetime | None = None
     charging_at: datetime | None = None
     # When the present value of ``charging`` appeared.
