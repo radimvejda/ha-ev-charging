@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from . import EVChargingConfigEntry, readings
 from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, AssignMode, SessionState
-from .entity import EVEntity
+from .entity import EVEntity, SessionEntity
 from .manager import ChargingManager, efficiency
 from .models import Car, Charger, Session
 
@@ -174,7 +174,7 @@ async def async_setup_entry(
         if charger.has("power", "energy_total"):
             entities.append(PowerSensor(manager, charger, "power_provided"))
         if any(car.has("battery_power", "energy_total") for car in manager.cars.values()):
-            entities.append(PowerSensor(manager, charger, "power_useful"))
+            entities.append(UsefulPowerSensor(manager, charger, "power_useful"))
         entities.extend(
             SessionSensor(manager, charger, description)
             for description in SESSION_SENSORS
@@ -308,7 +308,11 @@ class PowerSensor(EVEntity, SensorEntity):
         }
 
 
-class SessionSensor(EVEntity, SensorEntity):
+class UsefulPowerSensor(SessionEntity, PowerSensor):
+    """Power taken by the battery of the car being charged."""
+
+
+class SessionSensor(SessionEntity, SensorEntity):
     """Value of the running session; unknown when nothing runs."""
 
     entity_description: SessionSensorDescription

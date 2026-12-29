@@ -44,7 +44,7 @@
             "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vůz nemá vlastní čítač.",
             "force_poll": "Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
             "tracker": "Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "Použije se, jen když se vůz po zapnutí nabíječky nerozjede sám.",
+            "start_button": "Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
             "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
@@ -78,7 +78,7 @@
             "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vůz nemá vlastní čítač.",
             "force_poll": "Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
             "tracker": "Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "Použije se, jen když se vůz po zapnutí nabíječky nerozjede sám.",
+            "start_button": "Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
             "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
@@ -648,6 +648,9 @@
   "device": {
     "guest": {
       "name": "Host"
+    },
+    "session": {
+      "name": "Nabíjení {charger}"
     }
   }
 }

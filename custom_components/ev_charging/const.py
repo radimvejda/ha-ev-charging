@@ -33,6 +33,9 @@ CONF_LEGACY_ID: Final = "legacy_id"
 CONF_ALLOW_GUEST: Final = "allow_guest"
 GUEST_ID: Final = "guest"
 
+# Device with entities of the session on a charger
+SESSION_SUFFIX: Final = "_session"
+
 # Load limiter options
 CONF_LIMIT_MODE: Final = "limit_mode"
 CONF_LIMIT_MAX_KW: Final = "limit_max_kw"

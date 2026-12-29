@@ -5,11 +5,13 @@
 from __future__ import annotations
 
 from homeassistant.core import callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN, GUEST_ID
+from .const import DOMAIN, GUEST_ID, SESSION_SUFFIX
 from .manager import SIGNAL_UPDATE, ChargingManager
 from .models import Car, Charger, Session
 
@@ -53,3 +55,26 @@ class EVEntity(Entity):
     def session(self) -> Session | None:
         """Return the running session of this charger."""
         return self.manager.sessions.get(self.device_id_key)
+
+
+class SessionEntity(EVEntity):
+    """Entity about charging on a charger, whichever car it is and whoever started it.
+
+    Home Assistant keeps entities permanently, so there is one device for all sessions of a charger.
+    """
+
+    def __init__(self, manager: ChargingManager, charger: Charger, key: str) -> None:
+        """Set identity."""
+        super().__init__(manager, charger, key)
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{charger.id}{SESSION_SUFFIX}")},
+            translation_key="session",
+            translation_placeholders={"charger": charger.name},
+            entry_type=DeviceEntryType.SERVICE,
+        )
+        # Used only when the device is created: it belongs to the same place as the charger.
+        device = dr.async_get(manager.hass).async_get_device_by_identifier(
+            (DOMAIN, charger.id), manager.entry.entry_id
+        )
+        if device and device.area_id and (area := ar.async_get(manager.hass).async_get_area(device.area_id)):
+            self._attr_device_info["suggested_area"] = area.name

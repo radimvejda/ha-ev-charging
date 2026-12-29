@@ -129,6 +129,8 @@ Entity, které by neměly z čeho vzniknout, se nevytvoří.
 
 ## Jak to funguje
 
+**Zařízení.** Nabíječka i vůz ukazují své vlastní údaje, ovládání a součty. Údaje o probíhajícím nabíjení, spočítané z obou, má zařízení **Nabíjení**. Každá nabíječka má jedno stálé, entity v Home Assistantu totiž nemohou vznikat a mizet s každým nabíjením. Mimo nabíjení jsou jeho hodnoty neznámé. Skončená nabíjení jsou v historii.
+
 **Propojení vozu a nabíječky.** Vůz se přiřadí automaticky ve dvou případech:
 
 1. **Časová shoda.** Vůz i nabíječka ohlásí připojení, nebo začátek nabíjení, v rozmezí nejdelší odezvy. Shoda musí být jednoznačná.
@@ -148,12 +150,20 @@ Spustíš ho tlačítkem **Nabíjet hosta** u nabíječky, nebo akcí `start_cha
 
 Hosta povolíš v hlavním nastavení integrace, výchozí je zapnuto. U jednotlivé nabíječky ho lze zakázat.
 
-- Host povolený: nerozpoznaný vůz se nabíjí a do historie se zapíše jako host. Vznikne zařízení **Host** s počtem nabíjení, energií z nabíječek, dobou a posledním nabíjením. Průběh ukazuje nabíječka. Když hosta zakážeš, zařízení zmizí, součty zůstanou uložené.
+- Host povolený: nerozpoznaný vůz se nabíjí a do historie se zapíše jako host. Vznikne zařízení **Host** s počtem nabíjení, energií z nabíječek, dobou a posledním nabíjením. Průběh ukazuje zařízení **Nabíjení**. Když hosta zakážeš, zařízení zmizí, součty zůstanou uložené.
 - Host zakázaný: nerozpoznané nabíjení se po 5 minutách zastaví, při delší nastavené odezvě po jejím uplynutí. Tlačítko ani volba hosta se nezobrazí.
 
 **Poloha** není podmínkou nabíjení ani párování. Pokud ji u vozu vyplníš, automaticky se nepřiřadí vůz, který je mimo zónu nabíječky. Zóna se volí u nabíječky, výchozí je domov. Platí přesně její poloměr, bez přídavků. Pokud GPS v garáži ukazuje jinam, vytvoř větší zónu. Smysl má hlavně tehdy, když vůz nabíjíš i jinde. Zastaralá poloha může přiřazení zdržet, proto ji pro začátek nech prázdnou.
 
-**Start.** Tlačítkem, akcí, nebo zapnutím nabíječky mimo integraci. Při startu z integrace se nejvýš 30 s čeká na čerstvé údaje vozu.
+**Start.** Tlačítkem nebo akcí, zapnutím nabíječky mimo integraci, nebo z vozu. Nabíjení, které začal vůz sám, integrace pozná podle nabíječky a vůz k ní přiřadí podle časové shody.
+
+Tlačítko startu vozu je nepovinné. Použije se ve třech případech:
+
+- Nabíječku nejde z Home Assistantu spustit. Když se pak nabíjení nerozběhne do 5 minut, při delší nastavené odezvě po jejím uplynutí, pokus skončí.
+- Vůz se do 45 s po zapnutí nabíječky nerozjede sám.
+- Není jasné, u které nabíječky vůz je, a některá z nich může už dodávat proud. Nabíječka se pak najde podle začátku nabíjení.
+
+Při startu z integrace se nejvýš 30 s čeká na čerstvé údaje vozu.
 
 **Konec.** Dosažený cíl, stop, vypnutí spínače, odpojení kabelu, dokončené nabíjení, nebo přestávka delší než nastavená doba (výchozí 30 minut). Když vůz přestane posílat údaje, SOC se odhadne z dodané energie, aby se nabíjení nezastavilo pozdě nebo vůbec.
 

@@ -44,7 +44,7 @@
             "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
             "force_poll": "Button or script that asks the car for fresh data.",
             "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
-            "start_button": "Used only when the car does not start by itself after the charger is enabled.",
+            "start_button": "Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
             "stop_button": "Used only when the charger cannot be turned off.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
@@ -78,7 +78,7 @@
             "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
             "force_poll": "Button or script that asks the car for fresh data.",
             "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
-            "start_button": "Used only when the car does not start by itself after the charger is enabled.",
+            "start_button": "Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
             "stop_button": "Used only when the charger cannot be turned off.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
@@ -648,6 +648,9 @@
   "device": {
     "guest": {
       "name": "Guest"
+    },
+    "session": {
+      "name": "{charger} charging"
     }
   }
 }

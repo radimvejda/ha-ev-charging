@@ -14,7 +14,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .const import DOMAIN, AssignMode
+from .const import DOMAIN, SESSION_SUFFIX, AssignMode
 from .manager import ChargingManager, efficiency
 
 PERCENT = vol.All(vol.Coerce(float), vol.Range(min=1, max=100))
@@ -38,8 +38,8 @@ def _find(hass: HomeAssistant, devices: dict[str, Any], value: str) -> str:
     """Resolve a device ID or a name given in YAML."""
     if device := dr.async_get(hass).async_get(value):
         for domain, identifier in device.identifiers:
-            if domain == DOMAIN and identifier in devices:
-                return identifier
+            if domain == DOMAIN and (key := identifier.removesuffix(SESSION_SUFFIX)) in devices:
+                return key
     matches = [key for key, item in devices.items() if item.name.casefold() == value.strip().casefold()]
     if len(matches) == 1:
         return matches[0]

@@ -1,0 +1,349 @@
+{
+ "entry": {
+  "entry_id": "01MB1MF9YMG94TSY0Q4KJP5NFT",
+  "version": 2,
+  "minor_version": 2,
+  "options": {
+   "limit_mode": "fixed",
+   "limit_max_kw": 22,
+   "poll_minutes": 5
+  },
+  "subentries": [
+   {
+    "data": {
+     "entities": {
+      "soc": "sensor.one_soc",
+      "plugged_in": "binary_sensor.one_plug",
+      "charging": "binary_sensor.one_charging",
+      "force_poll": "button.one_poll",
+      "telemetry": "sensor.one_time",
+      "battery_power": "sensor.one_power"
+     },
+     "states": {
+      "plugged_in_connected": [
+       "on"
+      ],
+      "plugged_in_disconnected": [
+       "off"
+      ],
+      "charging_charging": [
+       "on"
+      ]
+     },
+     "settings": {
+      "battery_capacity_kwh": 40,
+      "phases": 3
+     }
+    },
+    "subentry_id": "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+    "subentry_type": "car",
+    "title": "ONE",
+    "unique_id": null
+   },
+   {
+    "data": {
+     "entities": {
+      "switch": "switch.a",
+      "connection": "sensor.a_state",
+      "state": "sensor.a_state",
+      "power": "sensor.a_power",
+      "energy_total": "sensor.a_energy",
+      "current_limit": "number.a_limit"
+     },
+     "states": {
+      "connection_disconnected": [
+       "free"
+      ],
+      "connection_connected": [
+       "insert",
+       "pause",
+       "charging",
+       "end"
+      ],
+      "state_charging": [
+       "charging"
+      ],
+      "state_complete": [
+       "end"
+      ]
+     },
+     "settings": {
+      "phases": 3,
+      "max_current": 16
+     }
+    },
+    "subentry_id": "01MB1MF9YMXCZDHVWEE5XDWFXR",
+    "subentry_type": "charger",
+    "title": "A",
+    "unique_id": null
+   }
+  ]
+ },
+ "entities": [
+  [
+   "button.a_start_charging",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_start",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "button.a_charge_a_guest",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_start_guest",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "button.a_stop_charging",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_stop",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "number.one_target_charge",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC_target_soc",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC"
+  ],
+  [
+   "number.a_requested_current",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_requested_current",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "select.a_car_selection",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_car_selection",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_status",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_status",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_connected_car",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_assigned_car",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_last_charging",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_last_session",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_provided_power",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_power_provided",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_useful_power",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_power_useful",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_start",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_session_start",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_charging_time",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_session_duration",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_start_charge",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_start_soc",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_current_charge",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_current_soc",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_target_charge",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_session_target_soc",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_provided_energy",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_energy_provided",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_useful_energy",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_energy_useful",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_session_efficiency",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_efficiency",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_energy_needed_to_target",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_energy_needed",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_expected_end",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_expected_end",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_number_of_sessions",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_total_sessions",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_total_provided_energy",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_total_energy_provided",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_total_useful_energy",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_total_energy_useful",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.a_total_charging_time",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_total_charging_minutes",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ],
+  [
+   "sensor.one_charger",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC_car_charger",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC"
+  ],
+  [
+   "sensor.one_last_charging",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC_last_session",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC"
+  ],
+  [
+   "sensor.one_number_of_sessions",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC_total_sessions",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC"
+  ],
+  [
+   "sensor.one_total_provided_energy",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC_total_energy_provided",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC"
+  ],
+  [
+   "sensor.one_total_useful_energy",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC_total_energy_useful",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC"
+  ],
+  [
+   "sensor.one_total_charging_time",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC_total_charging_minutes",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+   "01MB1MF9YM3BJPZ0NYHERZ5JDC"
+  ],
+  [
+   "sensor.ev_charging_running_sessions",
+   "01MB1MF9YMG94TSY0Q4KJP5NFT_recent_sessions",
+   null,
+   "01MB1MF9YMG94TSY0Q4KJP5NFT"
+  ],
+  [
+   "sensor.ev_charging_power_available_for_charging",
+   "01MB1MF9YMG94TSY0Q4KJP5NFT_limit_budget",
+   null,
+   "01MB1MF9YMG94TSY0Q4KJP5NFT"
+  ],
+  [
+   "switch.a_charging_allowed",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR_charging_allowed",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR",
+   "01MB1MF9YMXCZDHVWEE5XDWFXR"
+  ]
+ ],
+ "storage": {
+  "ev_charging_runtime": {
+   "version": 2,
+   "minor_version": 1,
+   "key": "ev_charging_runtime",
+   "data": {
+    "sessions": {},
+    "settling": [],
+    "assignments": {
+     "01MB1MF9YMXCZDHVWEE5XDWFXR": {
+      "car": "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+      "mode": "auto",
+      "since": "2026-12-29T19:29:42.846097+00:00"
+     }
+    },
+    "targets": {},
+    "requested": {},
+    "paused": [],
+    "owned": [],
+    "stopping": [],
+    "history": [
+     {
+      "session_id": "0e87563c42f546908fc37048b62095c6",
+      "charger_id": "01MB1MF9YMXCZDHVWEE5XDWFXR",
+      "charger": "A",
+      "car_id": "01MB1MF9YM3BJPZ0NYHERZ5JDC",
+      "car": "ONE",
+      "guest": false,
+      "origin": "manual",
+      "start": "2026-12-29T19:29:42.846097+00:00",
+      "end": "2026-12-29T19:39:42.846097+00:00",
+      "end_reason": "stopped",
+      "charging_minutes": 10.0,
+      "start_soc": 50.0,
+      "start_soc_verified": true,
+      "end_soc": 50.0,
+      "end_soc_verified": true,
+      "target_soc": null,
+      "energy_provided": 1.5,
+      "energy_useful": 0.0,
+      "energy_useful_source": "soc",
+      "efficiency": 0.0
+     }
+    ],
+    "totals": {
+     "01MB1MF9YM3BJPZ0NYHERZ5JDC": {
+      "sessions": 1,
+      "energy_provided": 1.5,
+      "energy_useful": 0.0,
+      "charging_minutes": 10.0
+     },
+     "01MB1MF9YMXCZDHVWEE5XDWFXR": {
+      "sessions": 1,
+      "energy_provided": 1.5,
+      "energy_useful": 0.0,
+      "charging_minutes": 10.0
+     }
+    }
+   }
+  }
+ }
+}

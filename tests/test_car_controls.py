@@ -93,3 +93,90 @@ async def test_nothing_to_control(hass, world):
     await world.setup(car(), charger(only=["connection", "state", "power"]))
     assert _id(hass, world, "ONE", "button", "start") is None
     assert _id(hass, world, "ONE", "select", "charger_selection")
+
+
+WATCHED = ["connection", "state", "power", "energy_total"]
+
+
+def _starting_car(name="ONE"):
+    result = car(name)
+    result["data"]["entities"] |= {
+        "start_button": f"button.{name.lower()}_start",
+        "stop_button": f"button.{name.lower()}_stop",
+    }
+    return result
+
+
+async def test_car_starts_by_itself(world):
+    """Nobody touched the integration; the charger is found by the same event."""
+    world.add_charger("b")
+    m = await world.setup(car(), charger(only=WATCHED), charger("B"))
+    world.set("sensor.a_state", "insert")
+    world.set("sensor.b_state", "insert")
+    await world.settle()
+    await world.charge("one", "b")
+    session = world.session("B")
+    assert session.car_id == world.id("ONE") and session.origin == "external"
+    assert not world.session("A") and m.car_charger(world.id("ONE")) == world.id("B")
+
+
+async def test_car_starts_charger_without_control(hass, world):
+    await world.setup(_starting_car(), charger(only=WATCHED))
+    await world.plug()
+    await _press(hass, world, "ONE", "start")
+    assert ("press", "button.one_start") in world.calls  # at once, nothing else can start it
+    await world.charge()
+    assert world.session().state == "charging" and world.session().car_id == world.id("ONE")
+    await _press(hass, world, "ONE", "stop")
+    assert not world.session() and ("press", "button.one_stop") in world.calls
+
+
+async def test_dead_start_button(hass, world):
+    """The button of the car does nothing: the attempt ends and nothing is recorded."""
+    m = await world.setup(_starting_car(), charger(only=WATCHED))
+    await world.plug()
+    await _press(hass, world, "ONE", "start")
+    await world.wait(240)
+    assert world.session()
+    await world.wait(120)
+    assert not world.session()
+    await world.wait(240)
+    assert not m.store.history and world.calls.count(("press", "button.one_start")) == 1
+
+
+async def test_dead_start_button_with_controlled_charger(hass, world):
+    """A charger that can be switched on does not depend on the car's button."""
+    await world.setup(_starting_car(), charger())
+    await world.plug()
+    await _press(hass, world, "ONE", "start")
+    assert ("turn_on", "switch.a") in world.calls
+    assert ("press", "button.one_start") not in world.calls
+    await world.charge()
+    assert world.session().state == "charging"
+
+
+async def test_car_without_button_at_charger_without_control(hass, world):
+    await world.setup(car(), charger(only=WATCHED))
+    await world.plug()
+    with pytest.raises(ServiceValidationError):
+        await world.act("start_charging", charger="A")
+    assert _id(hass, world, "ONE", "button", "start") is None
+
+
+@pytest.mark.parametrize("works", [True, False])
+async def test_charger_is_found_by_started_car(hass, world, caplog, works):
+    caplog.set_level("WARNING")
+    world.add_charger("b")
+    m = await world.setup(_starting_car(), charger(only=WATCHED), charger("B", only=WATCHED))
+    world.set("sensor.a_state", "insert")
+    world.set("sensor.b_state", "insert")
+    world.set("binary_sensor.one_plug", "on")
+    await world.wait(600)
+    m.store.assignments.clear()
+    await _press(hass, world, "ONE", "start")
+    assert ("press", "button.one_start") in world.calls and not m.sessions
+    if works:
+        await world.charge("one", "b")
+        assert world.session("B").car_id == world.id("ONE")
+    await world.wait(400)
+    assert ("did not start charging" in caplog.text) is not works

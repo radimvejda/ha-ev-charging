@@ -20,7 +20,7 @@ async def async_setup_entry(
     chargers = manager.chargers.values()
     for car in manager.cars.values():
         buttons: list[EVEntity] = []
-        if any(charger.can_start for charger in chargers):
+        if any(charger.can_start or car.has("start_button") for charger in chargers):
             buttons.append(StartCarButton(manager, car, "start"))
         if any(charger.can_stop or car.has("stop_button") for charger in chargers):
             buttons.append(StopCarButton(manager, car, "stop"))

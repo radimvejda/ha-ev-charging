@@ -6,22 +6,15 @@ Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části př
 
 Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zařízeních.
 
-## 0.6.0
+## 0.6.0 (29. 12. 2026)
+
+Po aktualizaci otevři u vozu i nabíječky **Upravit** a potvrď chybové stavy, do té doby se chyby nesledují. Ostatní nastavení, ID entit i historie zůstávají.
 
 ### Nové
 
 - Host se povoluje v hlavním nastavení integrace. Po zapnutí vznikne zařízení **Host** s počtem nabíjení, energií, dobou, posledním nabíjením a nabíječkou, na které právě je. Údaje pocházejí z nabíječek, součty se doplní i z dosavadní historie.
 - Vůz má vlastní ovládání: **Spustit nabíjení**, **Zastavit nabíjení** a **Výběr nabíječky**. Výběr ukazuje nabíječku, ke které je vůz právě přiřazený.
-
-### Změněno
-
-- Volba hosta u nabíječky je výjimka pro jednu nabíječku. Zobrazí se, jen když je host povolený v hlavním nastavení. Dosavadní nastavení nabíječek platí dál.
-- Pole **Odpojený** je nepovinné. Když zůstane prázdné, odpojený je každý stav, který není připojený, nabíjení, dokončeno ani chyba.
-
-## 0.5.0
-
-### Nové
-
+- Nabíjení jde spustit i vozem. Když nabíječku nejde z Home Assistantu spustit, použije se tlačítko startu vozu. Když není jasné, u které nabíječky vůz je, a některá z nich může už dodávat proud, spustí se vůz a nabíječka se najde podle začátku nabíjení.
 - Chyba nabíječky podle vybraných stavů. Po 10 sekundách ukončí nabíjení a do odeznění brání novému nabíjení i přiřazení vozu. Stav nabíječky má novou hodnotu „Chyba“.
 - Chyba vozu, která brání nabíjení. Chová se jako chyba nabíječky, ale platí jen pro daný vůz. Obecné chyby vozu integrace nesleduje.
 - Notifikace o chybě, začátku a konci nabíjení a o potřebě zastavit ho ručně. Zapínají se v nastavení integrace, příjemců může být víc a údaje o nabíjení jsou volitelné.
@@ -29,6 +22,9 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 
 ### Změněno
 
+- Údaje o probíhajícím nabíjení mají vlastní zařízení **Nabíjení** u každé nabíječky: začátek, doba, SOC, cíl, energie, účinnost, užitečný výkon a předpokládaný konec. ID entit i historie zůstávají. Automatizace, které míří na celé zařízení nabíječky, uprav.
+- Volba hosta u nabíječky je výjimka pro jednu nabíječku. Zobrazí se, jen když je host povolený v hlavním nastavení. Dosavadní nastavení nabíječek platí dál.
+- Pole **Odpojený** je nepovinné. Když zůstane prázdné, odpojený je každý stav, který není připojený, nabíjení, dokončeno ani chyba.
 - Význam stavů ukazuje entitu jen jednou nad skupinou.
 - Omezovač při nabíjení nepřekročí požadovaný proud a po skončení ho do nabíječky vrátí.
 - Když kabel i nabíjení hlásí jedna entita, stavy nabíjení se vybírají jen v části Nabíjení. Připojený kabel si integrace odvodí sama.
@@ -37,8 +33,6 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 
 - **Požadovaný proud** se do nabíječky zapíše hned, i když se nenabíjí. Dřív se zapsal až při nabíjení.
 - **Požadovaný proud** ukazuje proud nastavený v nabíječce, dřív ukazoval její maximum. Změna v aplikaci nabíječky se převezme. Když omezovač proud sníží, skutečnou hodnotu ukazuje atribut `charger_current`.
-
-U už nastavených zařízení otevři **Upravit** a potvrď chybové stavy, do té doby se chyby nesledují.
 
 ## 0.4.3 (29. 12. 2026)
 

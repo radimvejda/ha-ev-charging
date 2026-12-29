@@ -125,6 +125,8 @@ class CarRuntime:
     fault_since: datetime | None = None
     last_poll: datetime | None = None
     polling: bool = False
+    # The car was asked to start before its charger was known.
+    start_sent: datetime | None = None
 
 
 class ChargingManager:
@@ -268,6 +270,12 @@ class ChargingManager:
 
     def _observe_car(self, car_id: str, now: datetime, first: bool = False) -> None:
         car, rt = self.cars[car_id], self.car_rt[car_id]
+        if rt.start_sent:
+            if rt.charging or self.car_charger(car_id):
+                rt.start_sent = None
+            elif now - rt.start_sent >= max(IDENTIFY_WINDOW, car.response):
+                rt.start_sent = None
+                _LOGGER.warning("%s did not start charging after its start button was pressed", car.name)
         plugged = readings.car_plugged(self.hass, car)
         charging = readings.car_charging(self.hass, car)
         if plugged is True:
@@ -669,7 +677,10 @@ class ChargingManager:
             and session.origin != ORIGIN_EXTERNAL
             and session.charging_started is None
             and session.enabled_at
-            and now - session.enabled_at >= CAR_START_DELAY
+            # A charger that cannot be controlled is started only by the car.
+            and (
+                not self.chargers[session.charger_id].can_start or now - session.enabled_at >= CAR_START_DELAY
+            )
         ):
             session.car_start_sent = True
             self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
@@ -687,6 +698,14 @@ class ChargingManager:
                 return "start_failed"
         if rt.charging:
             return None
+        if (
+            not charger.can_start
+            and session.car_start_sent
+            and session.charging_started is None
+            and session.enabled_at
+            and now - session.enabled_at >= self._identify_window(charger.id)
+        ):
+            return "start_failed"
         if session.charging_started and readings.charger_complete(self.hass, charger):
             return "complete"
         idle = float(charger.settings.get("idle_minutes", DEFAULT_IDLE_MINUTES))
@@ -873,9 +892,10 @@ class ChargingManager:
             return
         if active:
             raise self._error("session_active", charger)
-        if not charger.can_start:
+        starting = car_id or (None if guest else self.assigned_car(charger_id))
+        if not charger.can_start and not (starting and self.cars[starting].has("start_button")):
             raise self._error("cannot_start", charger)
-        self._check_fault(charger_id, car_id or (None if guest else self.assigned_car(charger_id)))
+        self._check_fault(charger_id, starting)
         if readings.charger_connected(self.hass, charger) is False:
             raise self._error("not_connected", charger)
         if car_id:
@@ -911,16 +931,29 @@ class ChargingManager:
         if charger_id := self.car_charger(car_id):
             await self.async_start_charging(charger_id)
             return
+        car = self.cars[car_id]
         free = [key for key in self.chargers if key not in self.store.assignments]
         if len(self.chargers) > 1:
             free = [
                 key
                 for key in free
                 if key not in self.sessions
-                and self.chargers[key].can_start
+                and (self.chargers[key].can_start or car.has("start_button"))
                 and readings.charger_connected(self.hass, self.chargers[key]) is not False
-                and not readings.car_away(self.hass, self.cars[car_id], self.chargers[key])
+                and not readings.car_away(self.hass, car, self.chargers[key])
             ]
+        if len(free) > 1 and car.has("start_button"):
+            if self.car_rt[car_id].fault_since:
+                self._check_fault(free[0], car_id)
+            if any(
+                not self.chargers[key].can_start
+                or readings.charger_enabled(self.hass, self.chargers[key]) is True
+                for key in free
+            ):
+                # One of them may already offer power: the car starts and its charger is found by that.
+                self.car_rt[car_id].start_sent = dt_util.utcnow()
+                self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
+                return
         if len(free) != 1:
             raise self._car_not_assigned(car_id)
         await self.async_start_charging(free[0], car_id)
@@ -1157,7 +1190,8 @@ class ChargingManager:
             session.idle_since = None
             rt.blocked_since = rt.allowed_since = None
             self.store.stopping.discard(charger.id)
-            self.store.owned.add(charger.id)
+            if charger.can_start:
+                self.store.owned.add(charger.id)
             self.store.save()
             current = limit if controlled else None
             if current is not None:
@@ -1165,6 +1199,8 @@ class ChargingManager:
                 rt.restoring = None
                 rt.limit_sent, rt.limit_changed = current, now
             self._run(self._enable(session, current), "enable charger")
+            if not charger.can_start:
+                self._assist_start(session, now)
             return
 
         if blocked_by:
