@@ -8,6 +8,10 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ## 0.6.1 (2026-12-29)
 
+### Added
+
+- The form of a car and a charger shows the current value of every selected entity below its field, so you can see that it is the right one. The value of a newly selected entity is shown in the next step. No new sensors are created.
+
 ### Changed
 
 - The README and the changelog are in English. The example of rules in `packages` is available in both English and Czech.

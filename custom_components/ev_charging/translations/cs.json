@@ -39,17 +39,19 @@
             "response_seconds": "Nejdelší odezva"
           },
           "data_description": {
-            "plugged_in": "Určuje jen to, zda je kabel připojený.",
-            "charging": "Určuje jen to, zda probíhá nabíjení.",
+            "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
+            "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
             "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vůz nemá vlastní čítač.",
-            "force_poll": "Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
-            "tracker": "Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
-            "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
+            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
+            "tracker": "{tracker_value}Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
+            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
+            "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
-            "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří."
+            "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+            "fault": "{fault_value}Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří.",
+            "soc": "{soc_value}",
+            "telemetry": "{telemetry_value}"
           }
         },
         "reconfigure": {
@@ -73,22 +75,24 @@
             "response_seconds": "Nejdelší odezva"
           },
           "data_description": {
-            "plugged_in": "Určuje jen to, zda je kabel připojený.",
-            "charging": "Určuje jen to, zda probíhá nabíjení.",
+            "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
+            "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
             "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vůz nemá vlastní čítač.",
-            "force_poll": "Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
-            "tracker": "Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
-            "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
+            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
+            "tracker": "{tracker_value}Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
+            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
+            "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
-            "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří."
+            "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+            "fault": "{fault_value}Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří.",
+            "soc": "{soc_value}",
+            "telemetry": "{telemetry_value}"
           }
         },
         "states": {
           "title": "Význam stavů",
-          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně. Každý stav může mít jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere.",
+          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně. Každý stav může mít jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere.{values}",
           "sections": {
             "plugged_in": {
               "name": "Kabel: {plugged_in_name}",
@@ -159,12 +163,12 @@
             "zone": "Zóna nabíječky"
           },
           "data_description": {
-            "connection": "Určuje jen to, zda je kabel připojený.",
-            "state": "Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
-            "start_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "stop_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "current_limit": "Rozsah proudu se načte z této entity.",
+            "connection": "{connection_value}Určuje jen to, zda je kabel připojený.",
+            "state": "{state_value}Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
+            "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+            "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+            "current_limit": "{current_limit_value}Rozsah proudu se načte z této entity.",
             "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
             "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
@@ -172,8 +176,11 @@
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozu a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
             "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
-            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "fault": "Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
+            "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
+            "switch": "{switch_value}",
+            "current": "{current_value}",
+            "voltage": "{voltage_value}"
           }
         },
         "reconfigure": {
@@ -201,12 +208,12 @@
             "zone": "Zóna nabíječky"
           },
           "data_description": {
-            "connection": "Určuje jen to, zda je kabel připojený.",
-            "state": "Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
-            "start_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "stop_button": "Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "current_limit": "Rozsah proudu se načte z této entity.",
+            "connection": "{connection_value}Určuje jen to, zda je kabel připojený.",
+            "state": "{state_value}Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
+            "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+            "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+            "current_limit": "{current_limit_value}Rozsah proudu se načte z této entity.",
             "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
             "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
@@ -214,13 +221,16 @@
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozu a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
             "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
-            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "fault": "Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
+            "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
+            "switch": "{switch_value}",
+            "current": "{current_value}",
+            "voltage": "{voltage_value}"
           }
         },
         "states": {
           "title": "Význam stavů",
-          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně. Každý stav může mít jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere.",
+          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně. Každý stav může mít jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere.{values}",
           "sections": {
             "connection": {
               "name": "Kabel: {connection_name}",
@@ -643,7 +653,12 @@
     "reason_stopped": "Zastaveno ručně.",
     "reason_fault": "Nabíječka ohlásila chybu.",
     "interrupted": "Nabíjení bylo ukončeno: {car}.",
-    "reason_car_fault": "Vůz ohlásil chybu nabíjení."
+    "reason_car_fault": "Vůz ohlásil chybu nabíjení.",
+    "value": "Aktuální hodnota: {value}",
+    "value_pressed": "Naposledy stisknuto: {value}",
+    "value_unknown": "Aktuální hodnota není známá.",
+    "value_unavailable": "Entita je teď nedostupná.",
+    "value_missing": "Entita v Home Assistantu není."
   },
   "device": {
     "guest": {

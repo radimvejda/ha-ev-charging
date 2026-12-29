@@ -1,0 +1,56 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Present values of the selected entities in the forms."""
+
+import pytest
+
+from custom_components.ev_charging.config_flow import CAR_ENTITIES, CHARGER_ENTITIES
+
+from .conftest import car, charger
+
+
+async def _open(hass, world, kind, name=None):
+    context = {"source": "user"}
+    if name:
+        context = {"source": "reconfigure", "subentry_id": world.id(name)}
+    return await hass.config_entries.subentries.async_init((world.entry.entry_id, kind), context=context)
+
+
+@pytest.mark.parametrize("language", ["en", "cs"])
+async def test_values_below_fields(hass, world, language):
+    await world.setup(car(), charger())
+    await hass.config.async_update(language=language)
+    world.set("sensor.one_soc", 64.5, unit_of_measurement="%")
+    world.set("sensor.one_time", "2026-12-29T18:05:00+00:00", device_class="timestamp")
+    world.set("binary_sensor.one_charging", "unavailable")
+    world.set("binary_sensor.one_fault", "unknown")
+    world.set("button.one_poll", "unknown")
+    hass.states.async_remove("sensor.one_power")
+    values = (await _open(hass, world, "car", "ONE"))["description_placeholders"]
+    assert set(values) == {f"{key}_value" for key in CAR_ENTITIES}
+    czech = language == "cs"
+    assert values["soc_value"] == ("Aktuální hodnota: 64,5 %\n\n" if czech else "Current value: 64.5%\n\n")
+    assert ("29. 12. 2026" if czech else "2026-12-29") in values["telemetry_value"]
+    assert ("nedostupná" if czech else "unavailable") in values["charging_value"]
+    assert ("není známá" if czech else "not known") in values["fault_value"]
+    assert ("není" if czech else "is not in") in values["battery_power_value"]
+    # Nothing selected, and a button that was never pressed
+    assert values["tracker_value"] == values["force_poll_value"] == ""
+
+    world.set("sensor.a_state", "not_*_known")
+    values = (await _open(hass, world, "charger", "A"))["description_placeholders"]
+    assert set(values) == {f"{key}_value" for key in CHARGER_ENTITIES}
+    assert values["current_limit_value"].strip().endswith(": 16")
+    assert r"not\_\*\_known" in values["connection_value"]
+
+
+async def test_values_of_new_device_are_in_next_step(hass, world):
+    await world.setup()
+    result = await _open(hass, world, "car")
+    assert set(result["description_placeholders"].values()) == {""}
+    world.set("sensor.one_soc", 64, unit_of_measurement="%")
+    data = {"name": "X", "phases": "3", "response_seconds": 180, "soc": "sensor.one_soc"}
+    data["plugged_in"] = "binary_sensor.one_plug"
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], data)
+    assert result["step_id"] == "states"
+    assert result["description_placeholders"]["values"] == "\n\n- **State of charge:** 64%"

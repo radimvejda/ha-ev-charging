@@ -39,17 +39,19 @@
             "response_seconds": "Longest response time"
           },
           "data_description": {
-            "plugged_in": "Only decides whether the cable is connected.",
-            "charging": "Only decides whether charging is in progress.",
+            "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
+            "charging": "{charging_value}Only decides whether charging is in progress.",
             "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
-            "force_poll": "Button or script that asks the car for fresh data.",
-            "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
-            "start_button": "Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
-            "stop_button": "Used only when the charger cannot be turned off.",
+            "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+            "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
+            "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
+            "stop_button": "{stop_button_value}Used only when the charger cannot be turned off.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "fault": "Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
+            "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+            "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
+            "soc": "{soc_value}",
+            "telemetry": "{telemetry_value}"
           }
         },
         "reconfigure": {
@@ -73,22 +75,24 @@
             "response_seconds": "Longest response time"
           },
           "data_description": {
-            "plugged_in": "Only decides whether the cable is connected.",
-            "charging": "Only decides whether charging is in progress.",
+            "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
+            "charging": "{charging_value}Only decides whether charging is in progress.",
             "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
-            "force_poll": "Button or script that asks the car for fresh data.",
-            "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
-            "start_button": "Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
-            "stop_button": "Used only when the charger cannot be turned off.",
+            "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+            "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
+            "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
+            "stop_button": "{stop_button_value}Used only when the charger cannot be turned off.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "fault": "Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
+            "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+            "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
+            "soc": "{soc_value}",
+            "telemetry": "{telemetry_value}"
           }
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.",
+          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.{values}",
           "sections": {
             "plugged_in": {
               "name": "Cable: {plugged_in_name}",
@@ -159,12 +163,12 @@
             "zone": "Zone of the charger"
           },
           "data_description": {
-            "connection": "Only decides whether the cable is connected.",
-            "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-            "start_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "stop_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "current_limit": "The range of current is read from this entity.",
+            "connection": "{connection_value}Only decides whether the cable is connected.",
+            "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
+            "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
+            "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
+            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+            "current_limit": "{current_limit_value}The range of current is read from this entity.",
             "phases": "How the charger is wired. Used to convert current to power.",
             "max_current": "Used for the total power limit. The field is hidden once a charging current control is selected.",
             "idle_minutes": "0 turns it off.",
@@ -172,8 +176,11 @@
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
             "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
-            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "fault": "Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+            "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step.",
+            "switch": "{switch_value}",
+            "current": "{current_value}",
+            "voltage": "{voltage_value}"
           }
         },
         "reconfigure": {
@@ -201,12 +208,12 @@
             "zone": "Zone of the charger"
           },
           "data_description": {
-            "connection": "Only decides whether the cable is connected.",
-            "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-            "start_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "stop_button": "Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "current_limit": "The range of current is read from this entity.",
+            "connection": "{connection_value}Only decides whether the cable is connected.",
+            "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
+            "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
+            "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
+            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+            "current_limit": "{current_limit_value}The range of current is read from this entity.",
             "phases": "How the charger is wired. Used to convert current to power.",
             "max_current": "Used for the total power limit. The field is hidden once a charging current control is selected.",
             "idle_minutes": "0 turns it off.",
@@ -214,13 +221,16 @@
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
             "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
-            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "fault": "Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+            "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step.",
+            "switch": "{switch_value}",
+            "current": "{current_value}",
+            "voltage": "{voltage_value}"
           }
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.",
+          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.{values}",
           "sections": {
             "connection": {
               "name": "Cable: {connection_name}",
@@ -643,7 +653,12 @@
     "reason_stopped": "Stopped by hand.",
     "reason_fault": "The charger reported a fault.",
     "interrupted": "Charging was ended: {car}.",
-    "reason_car_fault": "The car reported a charging fault."
+    "reason_car_fault": "The car reported a charging fault.",
+    "value": "Current value: {value}",
+    "value_pressed": "Last pressed: {value}",
+    "value_unknown": "The current value is not known.",
+    "value_unavailable": "The entity is unavailable now.",
+    "value_missing": "The entity is not in Home Assistant."
   },
   "device": {
     "guest": {

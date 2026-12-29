@@ -59,6 +59,7 @@ from .const import (
     SUBENTRY_CHARGER,
 )
 from .models import guests_allowed
+from .preview import async_texts, async_values
 from .states import (
     CHARGING,
     COMPLETE,
@@ -336,11 +337,29 @@ class DeviceFlow(ConfigSubentryFlow):
                 if str(key) != GUEST_SETTING or guests_allowed(self._get_entry())
             },
         }
+        filled = user_input or current
+        values = await async_values(self.hass, self.entity_domains, filled)
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), user_input or current),
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), filled),
+            # Each stands before the help of its field, as a paragraph of its own.
+            description_placeholders={
+                f"{key}_value": f"{text}\n\n" if text else "" for key, text in values.items()
+            },
             errors=errors,
         )
+
+    async def _other_values(self) -> str:
+        """Return present values of the entities that have no section in the second step."""
+        others = [key for key in self._entities if key not in self.state_keys]
+        values = await async_values(self.hass, others, self._entities, bare=True)
+        labels = await async_texts(self.hass, "config_subentries")
+        lines = [
+            f"- **{labels[f'{self._subentry_type}.step.user.data.{key}']}:** {text}"
+            for key, text in values.items()
+            if text
+        ]
+        return "\n\n" + "\n".join(lines) if lines else ""
 
     async def async_step_states(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose what the states of the selected entities mean."""
@@ -359,7 +378,7 @@ class DeviceFlow(ConfigSubentryFlow):
         self._shown = chosen
 
         schema: dict[Any, Any] = {}
-        placeholders: dict[str, str] = {}
+        placeholders = {"values": await self._other_values()}
         for key in self.state_keys:
             if (entity_id := self._entities.get(key)) is None:
                 continue
