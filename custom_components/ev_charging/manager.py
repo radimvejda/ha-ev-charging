@@ -39,6 +39,7 @@ from .const import (
     CONF_LIMIT_RESERVE_KW,
     CONF_POLL_MINUTES,
     CURRENT_CONFIRM,
+    CURRENT_SETTLE,
     DEFAULT_IDLE_MINUTES,
     DEFAULT_POLL_MINUTES,
     DISCONNECT_DEBOUNCE,
@@ -102,6 +103,10 @@ class ChargerRuntime:
     failed_stops: int = 0
     limit_sent: float | None = None
     limit_changed: datetime | None = None
+    # The charger has shown the current that was sent last.
+    limit_accepted: bool = False
+    # Last known current of the charger; another one means that somebody changed it.
+    current_seen: float | None = None
     # Current left by the limiter after a session, until the requested one is back, and when to give up.
     restoring: tuple[float, datetime] | None = None
     blocked_since: datetime | None = None
@@ -137,6 +142,8 @@ class ChargingManager:
         self.hass = hass
         self.entry = entry
         self.guests = guests_allowed(entry)
+        # Group of the devices with sessions
+        self.sessions_subentry_id: str | None = None
         self.cars: dict[str, Car] = {}
         self.chargers: dict[str, Charger] = {}
         for subentry in entry.subentries.values():
@@ -1198,7 +1205,7 @@ class ChargingManager:
             if current is not None:
                 self._remember_limit(session)
                 rt.restoring = None
-                rt.limit_sent, rt.limit_changed = current, now
+                rt.limit_sent, rt.limit_changed, rt.limit_accepted = current, now, False
             self._run(self._enable(session, current), "enable charger")
             if not charger.can_start:
                 self._assist_start(session, now)
@@ -1246,9 +1253,10 @@ class ChargingManager:
         return self.limit_budget is not None and charger_id in self.sessions
 
     def _sync_current(self, charger_id: str, now: datetime) -> None:
-        """Keep the requested current equal to the charger's own, unless the limiter controls it.
+        """Keep the requested current equal to the charger's own, unless the limiter changed it.
 
-        A change made in the charger's application or entity is taken over as the new request.
+        A change made in the charger's application or entity is taken over as the new request, also
+        during charging with the limiter, which then treats it as the upper bound.
         """
         if not self.chargers[charger_id].has("current_limit"):
             return
@@ -1257,13 +1265,19 @@ class ChargingManager:
         if requested is None and session and session.original_limit is not None:
             requested = self.store.requested[charger_id] = session.original_limit
         present = self.charger_current(charger_id)
-        if present is None or (requested is not None and self._limiter_controls(charger_id)):
+        if present is None:
             return
+        step = self.current_range(charger_id)[2]
+        if rt.limit_sent is not None and abs(present - rt.limit_sent) < step / 2:
+            rt.limit_accepted = True
+        if requested is not None and self._limiter_controls(charger_id):
+            self._notice_change(charger_id, present, step, now)
+            return
+        rt.current_seen = present
         if session and session.original_limit is not None:
             # The limiter was turned off during charging.
             self._restore_current(session, now)
             return
-        step = self.current_range(charger_id)[2]
         if requested is not None and abs(present - requested) < step / 2:
             rt.restoring = None
             return
@@ -1276,10 +1290,27 @@ class ChargingManager:
             if now >= deadline:
                 _LOGGER.warning("%s did not accept its original current", self.chargers[charger_id].name)
             rt.restoring = None
-        if requested is not None and rt.limit_changed and now - rt.limit_changed < CURRENT_CONFIRM:
+        if (
+            requested is not None
+            and not rt.limit_accepted
+            and rt.limit_changed
+            and now - rt.limit_changed < CURRENT_CONFIRM
+        ):
             return
         self.store.requested[charger_id] = present
         self.store.save()
+
+    def _notice_change(self, charger_id: str, present: float, step: float, now: datetime) -> None:
+        """Tell a change made elsewhere from the work of the limiter."""
+        rt = self.charger_rt[charger_id]
+        if rt.current_seen is not None and abs(present - rt.current_seen) >= step / 2:
+            if rt.limit_changed and now - rt.limit_changed < CURRENT_SETTLE and rt.limit_accepted:
+                if abs(present - (rt.limit_sent or 0)) >= step / 2:
+                    return
+            elif rt.limit_sent is None or (rt.limit_accepted and abs(present - rt.limit_sent) >= step / 2):
+                self.store.requested[charger_id] = present
+                self.store.save()
+        rt.current_seen = present
 
     def _restore_current(self, session: Session, now: datetime) -> None:
         """Return the current the limiter changed to the requested one."""
@@ -1335,7 +1366,7 @@ class ChargingManager:
 
     def _send_limit(self, charger_id: str, current: float, now: datetime) -> None:
         rt = self.charger_rt[charger_id]
-        rt.limit_sent, rt.limit_changed = current, now
+        rt.limit_sent, rt.limit_changed, rt.limit_accepted = current, now, False
         self._run(self._set_current(charger_id, current), "set charging current")
 
     async def _set_current(self, charger_id: str, current: float) -> None:

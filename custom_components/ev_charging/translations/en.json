@@ -272,6 +272,13 @@
         "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
         "charger_signal_required": "Select at least a switch, charging detection, power or current."
       }
+    },
+    "sessions": {
+      "entry_type": "Managed by the integration",
+      "initiate_flow": {
+        "user": "The integration creates this group itself"
+      },
+      "step": {}
     }
   },
   "options": {
@@ -658,14 +665,15 @@
     "value_pressed": "Last pressed: {value}",
     "value_unknown": "The current value is not known.",
     "value_unavailable": "The entity is unavailable now.",
-    "value_missing": "The entity is not in Home Assistant."
+    "value_missing": "The entity is not in Home Assistant.",
+    "sessions": "Charging sessions"
   },
   "device": {
     "guest": {
       "name": "Guest"
     },
     "session": {
-      "name": "{charger} charging"
+      "name": "{charger} charging session"
     }
   }
 }

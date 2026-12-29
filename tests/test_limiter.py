@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Total limit and control from outside."""
 
+from homeassistant.helpers import entity_registry as er
+
 from custom_components.ev_charging.limiter import Load, allocate
 
 from .conftest import car, charger
@@ -180,3 +182,49 @@ async def test_limiter_never_exceeds_and_restores_requested(hass, world):
     await world.pause()
     await world.wait(120)
     assert float(hass.states.get("number.a_limit").state) == 13 and m.store.requested[world.id("A")] == 13
+
+
+def _number(hass, world):
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "number", "ev_charging", f"{world.id('A')}_requested_current"
+    )
+    return entity_id, float(hass.states.get(entity_id).state)
+
+
+async def test_current_changed_elsewhere(hass, world):
+    """Also right after a change made here, and back to the previous value."""
+    await world.setup(car(), charger())
+    entity_id, _ = _number(hass, world)
+    await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": 8})
+    world.manager.async_set_requested_current(world.id("A"), 10)
+    await world.settle()
+    for value in (13, 10, 16):
+        world.set("number.a_limit", value, min=8, max=16, step=1)
+        await world.settle()
+        assert _number(hass, world)[1] == value
+    assert [call for call in world.calls if call[0] == "set"][1:] == [("set", 10)]
+
+
+async def test_current_changed_elsewhere_with_limiter(hass, world):
+    await world.setup(car(), charger(), limit_mode="fixed", limit_max_kw=7)
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    assert hass.states.get("number.a_limit").state == "10.0"
+    # The charger shows the old value for a moment, this is not a request.
+    world.set("number.a_limit", 16, min=8, max=16, step=1)
+    await world.settle()
+    world.set("number.a_limit", 10, min=8, max=16, step=1)
+    await world.wait(60)
+    assert _number(hass, world)[1] == 16
+    # Lower than the limiter allows: kept. Higher: a new request, but the limiter has the last word.
+    world.set("number.a_limit", 8, min=8, max=16, step=1)
+    await world.wait(120)
+    assert _number(hass, world)[1] == 8 and hass.states.get("number.a_limit").state == "8"
+    world.set("number.a_limit", 13, min=8, max=16, step=1)
+    await world.wait(120)
+    assert _number(hass, world)[1] == 13 and hass.states.get("number.a_limit").state == "10.0"
+    # A reload in the middle does not turn the limited current into a request.
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    await world.wait(60)
+    assert _number(hass, world)[1] == 13

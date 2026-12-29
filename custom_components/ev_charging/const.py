@@ -35,6 +35,21 @@ GUEST_ID: Final = "guest"
 
 # Device with entities of the session on a charger
 SESSION_SUFFIX: Final = "_session"
+SESSION_KEYS: Final = (
+    "session_start",
+    "session_duration",
+    "start_soc",
+    "current_soc",
+    "session_target_soc",
+    "energy_provided",
+    "energy_useful",
+    "power_useful",
+    "efficiency",
+    "energy_needed",
+    "expected_end",
+)
+# Group of these devices on the page of the integration, created by the integration itself
+SUBENTRY_SESSIONS: Final = "sessions"
 
 # Load limiter options
 CONF_LIMIT_MODE: Final = "limit_mode"
@@ -93,6 +108,8 @@ LIMIT_RESUME_AFTER: Final = timedelta(seconds=120)
 LIMIT_RAISE_AFTER: Final = timedelta(seconds=60)
 LIMIT_LOWER_HOLDOFF: Final = timedelta(seconds=15)
 # The charger has this long to accept a new current; then its own value counts.
+# A charger may show its old current for a moment after it accepted a new one.
+CURRENT_SETTLE: Final = timedelta(seconds=15)
 CURRENT_CONFIRM: Final = timedelta(seconds=60)
 LIMIT_ENTITY_GRACE: Final = timedelta(seconds=60)
 

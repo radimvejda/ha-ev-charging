@@ -14,11 +14,13 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Changed
 
+- Devices with values of the running session are named **charging session** and have their own group **Charging sessions** on the page of the integration. Entity IDs and history are kept.
 - The README and the changelog are in English. The example of rules in `packages` is available in both English and Czech.
 - The README describes how Home Assistant selects the language of the integration.
 
 ### Fixed
 
+- **Requested current** takes over a change made elsewhere at once. Previously it waited up to a minute after a change made in the integration, and ignored such changes while charging with the limiter.
 - Notifications follow a change of the system language at once. Previously they kept the old language until the integration was reloaded.
 
 ## 0.6.0 (2026-12-29)

@@ -136,7 +136,7 @@ Entities that would have nothing to show are not created.
 
 ## How it works
 
-**Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device named after the charger, for example **Wallbox charging**. Each charger has one permanent device, because entities in Home Assistant cannot appear and disappear with every session. Outside charging its values are unknown. Finished sessions are in the history.
+**Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device named after the charger, for example **Wallbox charging session**. These devices have their own group **Charging sessions** on the page of the integration, which it creates and maintains itself. Each charger has one permanent device, because entities in Home Assistant cannot appear and disappear with every session. Outside charging its values are unknown. Finished sessions are in the history.
 
 **Matching a car with a charger.** A car is assigned automatically in two cases:
 
@@ -157,7 +157,7 @@ Start it with the **Charge a guest** button of the charger, or with the action `
 
 Guests are allowed in the main settings of the integration, by default they are on. They can be forbidden for a particular charger.
 
-- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. The progress is on the charging device of the charger. When you forbid guests, the device disappears and the totals stay stored.
+- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. The progress is on the **charging session** device of the charger. When you forbid guests, the device disappears and the totals stay stored.
 - Guests forbidden: unidentified charging is stopped after 5 minutes, or after the longest response time if it is longer. The guest button and option are not shown.
 
 **Location** is not a condition for charging or matching. If you fill it in for a car, a car outside the zone of the charger is not assigned automatically. The zone is selected at the charger, the default is home. Exactly its radius applies, with nothing added. If the GPS in the garage points elsewhere, create a larger zone. It is mainly useful when you also charge the car elsewhere. An outdated location can delay the assignment, so leave it empty to begin with.
@@ -266,7 +266,7 @@ Your own rules and differently worded notifications belong in packages; there is
 For a separate module for solar power and spot prices. The integration does not depend on it in any way.
 
 - the **Charging allowed** switch: turning it off suspends charging, but the session goes on; it continues after turning it on,
-- the **Requested current** number: the current set in the charger, within the range of the control entity. It is written at once, and a change made directly in the charger is taken over. If the charger does not accept the value within a minute, the actual one returns. While charging with the limiter it is an upper bound, and the actual current is in the `charger_current` attribute.
+- the **Requested current** number: the current set in the charger, within the range of the control entity. It is written at once, and a change made directly in the charger is taken over. If the charger does not accept the value within a minute, the actual one returns. While charging with the limiter it is an upper bound, also when the current is changed directly in the charger, and the actual current is in the `charger_current` attribute.
 
 The power limiter always takes precedence over the requested current.
 

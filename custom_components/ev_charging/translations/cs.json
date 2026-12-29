@@ -157,7 +157,7 @@
             "phases": "Zapojené fáze",
             "max_current": "Proud, pokud ho nelze řídit",
             "allow_unknown": "Povolit hosta na této nabíječce",
-            "idle_minutes": "Ukončit relaci po přestávce",
+            "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
             "max_minutes": "Nejdelší doba nabíjení",
             "response_seconds": "Nejdelší odezva",
             "zone": "Zóna nabíječky"
@@ -202,7 +202,7 @@
             "phases": "Zapojené fáze",
             "max_current": "Proud, pokud ho nelze řídit",
             "allow_unknown": "Povolit hosta na této nabíječce",
-            "idle_minutes": "Ukončit relaci po přestávce",
+            "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
             "max_minutes": "Nejdelší doba nabíjení",
             "response_seconds": "Nejdelší odezva",
             "zone": "Zóna nabíječky"
@@ -272,6 +272,13 @@
         "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
       }
+    },
+    "sessions": {
+      "entry_type": "Spravuje integrace",
+      "initiate_flow": {
+        "user": "Integrace tuto skupinu vytváří sama"
+      },
+      "step": {}
     }
   },
   "options": {
@@ -477,7 +484,7 @@
   },
   "exceptions": {
     "session_active": {
-      "message": "Nabíječka {charger} už má spuštěné nabíjení."
+      "message": "Nabíječka {charger} už má spuštěnou nabíjecí relaci."
     },
     "cannot_start": {
       "message": "Nabíječku {charger} nelze z Home Assistantu spustit."
@@ -489,7 +496,7 @@
       "message": "K nabíječce {charger} není připojen vůz."
     },
     "no_session": {
-      "message": "Na nabíječce {charger} neprobíhá nabíjení."
+      "message": "Na nabíječce {charger} neprobíhá nabíjecí relace."
     },
     "car_in_use": {
       "message": "Vůz {car} už se nabíjí na {charger}."
@@ -525,7 +532,7 @@
   "services": {
     "start_charging": {
       "name": "Spustit nabíjení",
-      "description": "Vytvoří relaci a zapne nabíječku.",
+      "description": "Vytvoří nabíjecí relaci a zapne nabíječku.",
       "fields": {
         "charger": {
           "name": "Nabíječka",
@@ -537,7 +544,7 @@
         },
         "target_soc": {
           "name": "Cílové SOC",
-          "description": "Jen pro toto nabíjení."
+          "description": "Jen pro tuto nabíjecí relaci."
         },
         "target_energy": {
           "name": "Cílová energie",
@@ -551,7 +558,7 @@
     },
     "stop_charging": {
       "name": "Zastavit nabíjení",
-      "description": "Vypne nabíječku a ukončí relaci.",
+      "description": "Vypne nabíječku a ukončí nabíjecí relaci.",
       "fields": {
         "charger": {
           "name": "Nabíječka",
@@ -561,7 +568,7 @@
     },
     "set_target": {
       "name": "Nastavit cíl",
-      "description": "Změní cíl probíhajícího nabíjení.",
+      "description": "Změní cíl probíhající nabíjecí relace.",
       "fields": {
         "charger": {
           "name": "Nabíječka",
@@ -569,7 +576,7 @@
         },
         "target_soc": {
           "name": "Cílové SOC",
-          "description": "Jen pro toto nabíjení."
+          "description": "Jen pro tuto nabíjecí relaci."
         },
         "target_energy": {
           "name": "Cílová energie",
@@ -597,7 +604,7 @@
     },
     "get_history": {
       "name": "Načíst historii",
-      "description": "Vrátí dokončená nabíjení a souhrn podle vozů a nabíječek.",
+      "description": "Vrátí dokončené nabíjecí relace a souhrn podle vozů a nabíječek.",
       "fields": {
         "car": {
           "name": "Vůz",
@@ -658,14 +665,15 @@
     "value_pressed": "Naposledy stisknuto: {value}",
     "value_unknown": "Aktuální hodnota není známá.",
     "value_unavailable": "Entita je teď nedostupná.",
-    "value_missing": "Entita v Home Assistantu není."
+    "value_missing": "Entita v Home Assistantu není.",
+    "sessions": "Nabíjecí relace"
   },
   "device": {
     "guest": {
       "name": "Host"
     },
     "session": {
-      "name": "Nabíjení {charger}"
+      "name": "Nabíjecí relace {charger}"
     }
   }
 }

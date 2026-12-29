@@ -171,11 +171,12 @@ async def async_setup_entry(
             AssignedCarSensor(manager, charger, "assigned_car"),
             LastSessionSensor(manager, charger, "last_session"),
         ]
+        session_entities: list[EVEntity] = []
         if charger.has("power", "energy_total"):
             entities.append(PowerSensor(manager, charger, "power_provided"))
         if any(car.has("battery_power", "energy_total") for car in manager.cars.values()):
-            entities.append(UsefulPowerSensor(manager, charger, "power_useful"))
-        entities.extend(
+            session_entities.append(UsefulPowerSensor(manager, charger, "power_useful"))
+        session_entities.extend(
             SessionSensor(manager, charger, description)
             for description in SESSION_SENSORS
             if description.needs(manager, charger)
@@ -187,6 +188,7 @@ async def async_setup_entry(
             and (description.key != "energy_useful" or _any_useful(manager, charger))
         )
         async_add_entities(entities, config_subentry_id=charger.id)
+        async_add_entities(session_entities, config_subentry_id=manager.sessions_subentry_id)
 
     for car in manager.cars.values():
         entities = [
