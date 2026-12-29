@@ -4,7 +4,7 @@
 # kind. A pre-release tag such as v1.2.1-beta.1 uses the section of 1.2.1, and the next beta of 1.2.1 uses only that
 # section again.
 #
-# The subsection "### Od poslední plné verze" of the version is a summary for a full release: it comes first and the
+# The subsection "### Since the last full version" of the version is a summary for a full release: it comes first and the
 # sections of the versions are collapsed below it. A pre-release leaves it out.
 #
 # Usage: release-notes.sh <tag> <pre-release: true or false>. Needs GH_TOKEN and GITHUB_REPOSITORY.
@@ -41,7 +41,7 @@ if ! awk -v version="$version" -v full="$full" -v released="$released" '
   !found { next }
   /^### / {
     flush()
-    summary = (current && $0 == "### Od poslední plné verze")
+    summary = (current && $0 == "### Since the last full version")
     if (summary) { summarized = 1; next }
   }
   current && /[^ ]/ { filled = 1 }
@@ -54,7 +54,7 @@ if ! awk -v version="$version" -v full="$full" -v released="$released" '
   END {
     flush()
     collapsed = full && summarized
-    if (collapsed) print "<details>\n<summary>Všechny změny podle verzí</summary>\n"
+    if (collapsed) print "<details>\n<summary>All changes by version</summary>\n"
     printf "%s", rest
     if (collapsed) print "\n</details>"
     exit !filled

@@ -1,174 +1,174 @@
 # Changelog
 
-Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části připravované verze. Popis vydání na GitHubu se skládá z tohoto souboru: beta obsahuje změny od posledního vydání, plná verze všechny změny od poslední plné verze.
+The newest version is at the top. Every change is written straight to the section of the version being prepared. The description of a release on GitHub is made from this file: a beta contains the changes since the last release, a full version all changes since the last full version.
 
-Část `### Od poslední plné verze` je krátký souhrn pro plné vydání. Zobrazí se nahoře a změny podle verzí se pod ním sbalí. Beta ji vynechá.
+The section `### Since the last full version` is a short summary for a full release. It is shown at the top, with the changes by version collapsed below it. A beta leaves it out.
 
-Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zařízeních.
+So far the versions have only passed simulated tests, not operation with real devices.
 
-## 0.6.0 (29. 12. 2026)
+## 0.6.0 (2026-12-29)
 
-Po aktualizaci otevři u vozu i nabíječky **Upravit** a potvrď chybové stavy, do té doby se chyby nesledují. Ostatní nastavení, ID entit i historie zůstávají.
+After the update, open **Change** at both the car and the charger and confirm the fault states; faults are not watched until then. Other settings, entity IDs and history are kept.
 
-### Nové
+### Added
 
-- Host se povoluje v hlavním nastavení integrace. Po zapnutí vznikne zařízení **Host** s počtem nabíjení, energií, dobou, posledním nabíjením a nabíječkou, na které právě je. Údaje pocházejí z nabíječek, součty se doplní i z dosavadní historie.
-- Vůz má vlastní ovládání: **Spustit nabíjení**, **Zastavit nabíjení** a **Výběr nabíječky**. Výběr ukazuje nabíječku, ke které je vůz právě přiřazený.
-- Nabíjení jde spustit i vozem. Když nabíječku nejde z Home Assistantu spustit, použije se tlačítko startu vozu. Když není jasné, u které nabíječky vůz je, a některá z nich může už dodávat proud, spustí se vůz a nabíječka se najde podle začátku nabíjení.
-- Chyba nabíječky podle vybraných stavů. Po 10 sekundách ukončí nabíjení a do odeznění brání novému nabíjení i přiřazení vozu. Stav nabíječky má novou hodnotu „Chyba“.
-- Chyba vozu, která brání nabíjení. Chová se jako chyba nabíječky, ale platí jen pro daný vůz. Obecné chyby vozu integrace nesleduje.
-- Notifikace o chybě, začátku a konci nabíjení a o potřebě zastavit ho ručně. Zapínají se v nastavení integrace, příjemců může být víc a údaje o nabíjení jsou volitelné.
-- Notifikace v mobilní aplikaci a v panelu Oznámení mají stálé ID. Nahrazují se a zmizí, když přestanou platit.
+- Guests are allowed in the main settings of the integration. Turning this on creates a **Guest** device with the number of sessions, energy, charging time, the last session and the charger the guest is on. The values come from the chargers, and the totals include the existing history.
+- The car has its own controls: **Start charging**, **Stop charging** and **Charger selection**. The selection shows the charger the car is currently assigned to.
+- Charging can also be started by the car. When the charger cannot be started from Home Assistant, the start button of the car is used. When it is not clear which charger the car is at and one of them may already supply power, the car is started and the charger is found by the start of charging.
+- Charger faults based on selected states. After 10 seconds a fault ends charging, and until it clears it prevents new charging and assigning a car. The status of the charger has a new value, "Fault".
+- Car faults that prevent charging. They work like charger faults, but only for the given car. The integration does not watch general faults of the car.
+- Notifications about a fault, the start and end of charging, and the need to stop it manually. They are turned on in the settings of the integration, there can be several recipients, and session details are optional.
+- Notifications in the mobile app and in the Notifications panel have a stable ID. They are replaced, and disappear once they no longer apply.
 
-### Změněno
+### Changed
 
-- Údaje o probíhajícím nabíjení mají vlastní zařízení **Nabíjení** u každé nabíječky: začátek, doba, SOC, cíl, energie, účinnost, užitečný výkon a předpokládaný konec. ID entit i historie zůstávají. Automatizace, které míří na celé zařízení nabíječky, uprav.
-- Volba hosta u nabíječky je výjimka pro jednu nabíječku. Zobrazí se, jen když je host povolený v hlavním nastavení. Dosavadní nastavení nabíječek platí dál.
-- Pole **Odpojený** je nepovinné. Když zůstane prázdné, odpojený je každý stav, který není připojený, nabíjení, dokončeno ani chyba.
-- Význam stavů ukazuje entitu jen jednou nad skupinou.
-- Omezovač při nabíjení nepřekročí požadovaný proud a po skončení ho do nabíječky vrátí.
-- Když kabel i nabíjení hlásí jedna entita, stavy nabíjení se vybírají jen v části Nabíjení. Připojený kabel si integrace odvodí sama.
+- Values of the running session have their own device for each charger, named after it, for example **Garage charging**: start, duration, state of charge, target, energy, efficiency, useful power and expected end. Entity IDs and history are kept. Adjust automations that target the whole charger device.
+- The guest option of a charger is an exception for that one charger. It is shown only when guests are allowed in the main settings. Existing settings of chargers still apply.
+- The **Disconnected** field is optional. When it is left empty, every state other than connected, charging, complete and fault means disconnected.
+- The meaning of states shows the entity only once, above the group.
+- While charging, the limiter does not exceed the requested current, and returns it to the charger afterwards.
+- When one entity reports both the cable and charging, charging states are selected only in the Charging part. The integration works out the connected cable itself.
 
-### Opraveno
+### Fixed
 
-- **Požadovaný proud** se do nabíječky zapíše hned, i když se nenabíjí. Dřív se zapsal až při nabíjení.
-- **Požadovaný proud** ukazuje proud nastavený v nabíječce, dřív ukazoval její maximum. Změna v aplikaci nabíječky se převezme. Když omezovač proud sníží, skutečnou hodnotu ukazuje atribut `charger_current`.
+- **Requested current** is written to the charger immediately, even when nothing is charging. Previously it was written only during charging.
+- **Requested current** shows the current set in the charger; previously it showed the charger's maximum. A change made in the charger's app is taken over. When the limiter lowers the current, the actual value is in the `charger_current` attribute.
 
-## 0.4.3 (29. 12. 2026)
+## 0.4.3 (2026-12-29)
 
-### Nové
+### Added
 
-- Význam stavů má pro kabel a pro nabíjení samostatnou část. Pod každým výběrem stavů je název entity, které se týká, její aktuální stav a ID.
+- The meaning of states has separate parts for the cable and for charging. Below each selection of states is the name of the entity it concerns, its current state and its ID.
 
-### Změněno
+### Changed
 
-- Nastavení ukazuje jen pole, která mají při dané volbě smysl. Omezovač podle režimu: bez omezení žádná další pole, pevný limit jen příkon, podle entity entitu, rezervu a nepovinný strop.
-- U nabíječky se tlačítka start a stop skryjí, když je vybraný spínač, a pevný proud, když je vybrané řízení proudu.
-- Hodnoty skrytých polí se při uložení odstraní.
-- Stejný stav už nemůže být ve dvou polích, například u připojeného i odpojeného kabelu. Když ho přidáš do druhého pole, z původního se při uložení odebere.
+- The settings show only the fields that make sense for the selected option. The limiter follows its mode: no limit has no other fields, a fixed limit only the power, and a limit by an entity the entity, a reserve and an optional maximum.
+- For a charger, the start and stop buttons are hidden when a switch is selected, and the fixed current when current control is selected.
+- Values of hidden fields are removed on saving.
+- The same state can no longer be in two fields, for example both connected and disconnected cable. When you add it to the second field, it is removed from the original one on saving.
 
-## 0.4.2 (29. 12. 2026)
+## 0.4.2 (2026-12-29)
 
-### Nové
+### Added
 
-- Integrace má vlastní ikonu, zobrazí se v Home Assistantu, v Marketplace i v README.
-- Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá, u nabíječky i u vozu. Nastavení a README to uvádějí.
-- Výkon vypočítaný z čítače se použije i pro odhad konce. Atribut `source` u entity výkonu říká, zda je hodnota měřená (`power`), nebo vypočítaná (`counter`).
+- The integration has its own icon, shown in Home Assistant, in the Marketplace and in the README.
+- One value is enough for power and energy: instantaneous power, total kWh, or kWh per session. The rest is calculated, for both the charger and the car. The settings and the README say so.
+- Power calculated from a counter is also used to estimate the end. The `source` attribute of the power entity tells whether the value is measured (`power`) or calculated (`counter`).
 
-### Opraveno
+### Fixed
 
-- Zastavení pozastaveného nabíjení se mohlo zapsat do historie a součtů dvakrát.
+- Stopping a paused session could be written to the history and totals twice.
 
-## 0.4.1 (29. 12. 2026)
+## 0.4.1 (2026-12-29)
 
-### Repozitář
+### Repository
 
-- Verze se vydávají workflow **Prepare release**: beta z větve `dev`, plná verze z `main`. Před zveřejněním proběhnou všechny kontroly.
-- Každá změna se kontroluje automaticky: formát, testy a pravidla Home Assistantu a HACS.
-- Číslo verze integrace je u bety i plné verze stejné, liší se jen značka vydání.
+- Versions are released by the **Prepare release** workflow: a beta from the `dev` branch, a full version from `main`. All checks run before publishing.
+- Every change is checked automatically: formatting, tests, and the rules of Home Assistant and HACS.
+- The version number of the integration is the same for a beta and a full version; only the release tag differs.
 
-## 0.4.0 (28. 12. 2026)
+## 0.4.0 (2026-12-28)
 
-### Změněno
+### Changed
 
-- Detekce kabelu a detekce nabíjení jsou oddělené, u vozu i nabíječky. Entita pro kabel určuje jen kabel, entita pro nabíjení jen nabíjení. Připojení a nabíjení se vyhodnotí z kombinace obou.
-- Pokud nabíječka hlásí obojí jednou entitou, vybere se v obou polích.
-- Stav, který není označený jako nabíjení, znamená, že nabíjení neprobíhá.
-- Při automatickém přiřazení zbývající dvojice se ověřuje, zda si údaje o nabíjení vozu a nabíječky neodporují.
+- Cable detection and charging detection are separate, for both the car and the charger. The cable entity determines only the cable, the charging entity only charging. Connection and charging are evaluated from the combination of both.
+- If the charger reports both with one entity, select it in both fields.
+- A state that is not marked as charging means that charging is not running.
+- When the last remaining pair is assigned automatically, the charging data of the car and the charger are checked for contradictions.
 
-### Repozitář
+### Repository
 
-- Release notes se přejmenovaly na `CHANGELOG.md`.
-- Pro novou verzi se automaticky připraví koncept vydání se značkou, názvem a popisem z tohoto souboru.
+- The release notes were renamed to `CHANGELOG.md`.
+- A draft release with a tag, a title and a description from this file is prepared automatically for a new version.
 
-**Po aktualizaci:** nastavení se převede samo. U nabíječky otevři **Upravit** a na druhé stránce zkontroluj, že u kabelu jsou i stavy, při kterých se nabíjí.
+**After the update:** the settings are converted automatically. At the charger, open **Change** and check on the second page that the cable states also include those reported while charging.
 
-## 0.3.5 (28. 12. 2026)
+## 0.3.5 (2026-12-28)
 
-První veřejná testovací verze.
+First public test version.
 
-### Nové
+### Added
 
-- Veřejný repozitář pod licencí GPL-3.0-or-later, instalace přes Marketplace.
+- Public repository under the GPL-3.0-or-later licence, installation through the Marketplace.
 
-### Změněno
+### Changed
 
-- README používá obecné příklady entit.
+- The README uses generic examples of entities.
 
-Nabíjení a párování se proti 0.3.3 nezměnily.
+Charging and matching have not changed since 0.3.3.
 
-## 0.3.4 (28. 12. 2026)
+## 0.3.4 (2026-12-28)
 
-### Nové
+### Added
 
-- Soubor `hacs.json` pro instalaci přes Marketplace.
+- The `hacs.json` file for installation through the Marketplace.
 
-### Opraveno
+### Fixed
 
-- Odkaz na dokumentaci v integraci vede na její repozitář místo obecné stránky Home Assistantu.
+- The documentation link in the integration leads to its repository instead of a general Home Assistant page.
 
-## 0.3.3 (28. 12. 2026)
+## 0.3.3 (2026-12-28)
 
-### Změněno
+### Changed
 
-- Kontrola polohy používá přesně vybranou zónu. Přídavek 500 m a přičítání nepřesnosti GPS se zrušily.
+- The location check uses exactly the selected zone. The extra 500 m and the added GPS inaccuracy were removed.
 
-**Po aktualizaci:** pokud u vozu používáš polohu, ověř, že zóna pokrývá i to, kam vůz v garáži ukazuje.
+**After the update:** if you use the location of a car, check that the zone also covers the place where the car appears to be when it is in the garage.
 
-## 0.3.2 (28. 12. 2026)
+## 0.3.2 (2026-12-28)
 
-### Nové
+### Added
 
-- Tlačítko **Nabíjet hosta** u každé nabíječky, která má hosta povoleného a jde spustit.
-- Akce `start_charging` má volbu `guest`.
-- U nabíječky lze zvolit zónu pro kontrolu polohy vozu, výchozí je domov.
+- A **Charge a guest** button for every charger that allows guests and can be started.
+- The `start_charging` action has a `guest` option.
+- A zone for checking the location of the car can be selected for the charger; the default is home.
 
-### Změněno
+### Changed
 
-- Poloha se posuzuje vůči zóně nabíječky a počítá s nepřesností GPS. Bez vyplněné polohy se nic nekontroluje.
-- Při zakázaném hostu se volba Host nenabízí a akce ji odmítne.
+- The location is compared with the zone of the charger and takes GPS inaccuracy into account. Nothing is checked when no location is set.
+- When guests are forbidden, the Guest option is not offered and the action rejects it.
 
-### Opraveno
+### Fixed
 
-- U nabíječky bez informace o připojení zůstávalo označení hosta i pro další nabíjení.
+- At a charger without connection information, the guest mark also stayed for the next charging.
 
-**Po aktualizaci:** nic není nutné měnit. Pokud máš u vozu vyplněnou polohu a nepotřebuješ ji, můžeš ji odebrat.
+**After the update:** nothing has to be changed. If a car has a location set and you do not need it, you can remove it.
 
-## 0.3.1 (28. 12. 2026)
+## 0.3.1 (2026-12-28)
 
-### Nové
+### Added
 
-- Nejdelší odezva se nastavuje u vozu i nabíječky (10 až 1800 s, výchozí 180 s).
+- The longest response time is set for both the car and the charger (10 to 1800 s, default 180 s).
 
-### Změněno
+### Changed
 
-- Když je host povolený, zbývající dvojice se nepřiřazuje automaticky.
-- Nerozpoznané nabíjení se při povoleném hostu zapíše do historie jako host.
+- When guests are allowed, the last remaining pair is not assigned automatically.
+- When guests are allowed, unidentified charging is written to the history as a guest.
 
-## 0.3.0 (28. 12. 2026)
+## 0.3.0 (2026-12-28)
 
-### Nové
+### Added
 
-- Vozy a nabíječky jsou samostatná zařízení s vlastními entitami, přidávají se a upravují v UI.
-- Chybějící entity vypnou jen funkce, které je potřebují.
-- Poskytnutý a užitečný výkon a energie, účinnost, odhad konce.
-- Historie a statistiky podle vozu i nabíječky, akce `get_history`.
-- Volitelný omezovač celkového příkonu, pevný nebo podle entity.
-- Přepínač **Nabíjení povoleno** a číslo **Požadovaný proud** pro řízení zvenku.
+- Cars and chargers are separate devices with their own entities, added and edited in the UI.
+- Missing entities turn off only the features that need them.
+- Provided and useful power and energy, efficiency, estimated end.
+- History and statistics by car and by charger, the `get_history` action.
+- Optional limiter of total power, fixed or based on an entity.
+- The **Charging allowed** switch and the **Requested current** number for control from outside.
 
-### Opraveno
+### Fixed
 
-- Všechny kritické chyby z prověrky 0.2.0, například zapnutí nabíječky po stopu, ztracený cíl SOC a nabíjení druhého vozu pod prvním.
+- All critical bugs from the review of 0.2.0, for example turning the charger on after a stop, a lost target state of charge, and charging a second car under the first one.
 
-### Nekompatibilní změny
+### Breaking changes
 
-- Akce používají `charger` a `car` místo `charger_id` a `car_id`.
-- `pair` a `unpair` nahrazuje `assign_car`, `set_target_soc` nahrazuje `set_target`, `start_from_vehicle` se zrušila.
-- Senzory `ev_pairs`, `ev_sessions` a `ev_statistics` se odstraní.
-- Zámek vozu a indikátor klimatizace se už nepoužívají.
+- Actions use `charger` and `car` instead of `charger_id` and `car_id`.
+- `pair` and `unpair` are replaced by `assign_car`, `set_target_soc` is replaced by `set_target`, and `start_from_vehicle` was removed.
+- The sensors `ev_pairs`, `ev_sessions` and `ev_statistics` are removed.
+- The car lock and the climate indicator are no longer used.
 
-**Po aktualizaci z 0.2.0:** nastavení a historie se převedou. U každé nabíječky otevři **Upravit** a doplň stavy s významem „bez vozu“.
+**After updating from 0.2.0:** settings and history are converted. At each charger, open **Change** and fill in the states that mean "no car".
 
 ## 0.2.0
 
-Původní prototyp.
+The original prototype.
