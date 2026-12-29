@@ -170,7 +170,7 @@ async def test_limiter_never_exceeds_and_restores_requested(hass, world):
     await world.act("start_charging", charger="A")
     await world.charge()
     await world.wait(120)
-    assert hass.states.get("number.a_limit").state == "13"
+    assert float(hass.states.get("number.a_limit").state) == 13
     world.set("sensor.left", 6, unit_of_measurement="kW")
     await world.wait(60)
     assert float(hass.states.get("number.a_limit").state) == 8
