@@ -95,7 +95,7 @@
                 "plugged_in_disconnected": "Disconnected"
               },
               "data_description": {
-                "plugged_in_id": "Current state: {plugged_in_state}"
+                "plugged_in_id": "`{plugged_in_entity}`\n\nCurrent state: {plugged_in_state}"
               }
             },
             "charging": {
@@ -106,7 +106,7 @@
                 "charging_charging": "In progress"
               },
               "data_description": {
-                "charging_id": "Current state: {charging_state}"
+                "charging_id": "`{charging_entity}`\n\nCurrent state: {charging_state}"
               }
             }
           }
@@ -219,7 +219,7 @@
                 "connection_disconnected": "Disconnected"
               },
               "data_description": {
-                "connection_id": "Current state: {connection_state}"
+                "connection_id": "`{connection_entity}`\n\nCurrent state: {connection_state}"
               }
             },
             "state": {
@@ -231,7 +231,7 @@
                 "state_complete": "Complete (optional)"
               },
               "data_description": {
-                "state_id": "Current state: {state_state}",
+                "state_id": "`{state_entity}`\n\nCurrent state: {state_state}",
                 "state_complete": "The state by which the charger announces the end. The session then ends at once, without waiting for the break."
               }
             }

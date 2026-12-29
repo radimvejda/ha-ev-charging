@@ -301,15 +301,16 @@ class DeviceFlow(ConfigSubentryFlow):
             state = self.hass.states.get(entity_id)
             placeholders |= {
                 f"{key}_name": state.name if state else entity_id,
+                f"{key}_entity": entity_id,
                 f"{key}_state": state.state if state else "?",
             }
             keep = old_entities.get(key) == entity_id
             options, suggested = self._state_options(entity_id, meanings)
-            # Shown only; the template editor is the one read-only field with a copy button.
+            # Shown only, never stored.
             fields: dict[Any, Any] = {
                 vol.Optional(
                     f"{key}_id", description={"suggested_value": entity_id}
-                ): selector.TemplateSelector({"read_only": True})
+                ): selector.EntitySelector({"read_only": True})
             }
             for meaning in meanings:
                 field = f"{key}_{meaning}"

@@ -10,7 +10,7 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 
 ### Nové
 
-- Význam stavů má pro kabel a pro nabíjení samostatnou část. V nadpisu je název entity, pod ním její ID s ikonou pro zkopírování a aktuální stav.
+- Význam stavů má pro kabel a pro nabíjení samostatnou část. U každé je vidět vybraná entita, její ID jako text a aktuální stav.
 
 ### Změněno
 

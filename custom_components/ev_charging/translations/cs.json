@@ -95,7 +95,7 @@
                 "plugged_in_disconnected": "Odpojený"
               },
               "data_description": {
-                "plugged_in_id": "Aktuální stav: {plugged_in_state}"
+                "plugged_in_id": "`{plugged_in_entity}`\n\nAktuální stav: {plugged_in_state}"
               }
             },
             "charging": {
@@ -106,7 +106,7 @@
                 "charging_charging": "Probíhá"
               },
               "data_description": {
-                "charging_id": "Aktuální stav: {charging_state}"
+                "charging_id": "`{charging_entity}`\n\nAktuální stav: {charging_state}"
               }
             }
           }
@@ -219,7 +219,7 @@
                 "connection_disconnected": "Odpojený"
               },
               "data_description": {
-                "connection_id": "Aktuální stav: {connection_state}"
+                "connection_id": "`{connection_entity}`\n\nAktuální stav: {connection_state}"
               }
             },
             "state": {
@@ -231,7 +231,7 @@
                 "state_complete": "Dokončeno (nepovinné)"
               },
               "data_description": {
-                "state_id": "Aktuální stav: {state_state}",
+                "state_id": "`{state_entity}`\n\nAktuální stav: {state_state}",
                 "state_complete": "Stav, kterým nabíječka oznámí konec. Relace se pak ukončí hned, bez čekání na přestávku."
               }
             }
