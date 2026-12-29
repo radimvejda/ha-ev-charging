@@ -316,3 +316,17 @@ async def test_outage_of_everything_keeps_session(world):
         world.set(entity, "unavailable")
     await world.wait(300)
     assert world.session() is session and session.state == "charging"
+
+
+async def test_stop_of_paused_session_is_recorded_once(world):
+    """The switch may turn off while the stop is still being processed."""
+    m = await world.setup(car(), charger())
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    await world.wait(60)
+    await world.pause()
+    await world.act("stop_charging", charger="A")
+    await world.wait(200)
+    assert [record["end_reason"] for record in m.store.history] == ["stopped"]
+    assert m.store.totals[world.id("A")]["sessions"] == 1

@@ -20,7 +20,7 @@
       "step": {
         "user": {
           "title": "Přidat vůz",
-          "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají.",
+          "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají. Na výkon a energii do baterie stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
           "data": {
             "name": "Název",
             "soc": "Stav baterie (SOC)",
@@ -45,12 +45,14 @@
             "tracker": "Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
             "start_button": "Použije se, jen když se vůz po zapnutí nabíječky nerozjede sám.",
             "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky."
+            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
+            "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná."
           }
         },
         "reconfigure": {
           "title": "Upravit",
-          "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají.",
+          "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají. Na výkon a energii do baterie stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
           "data": {
             "name": "Název",
             "soc": "Stav baterie (SOC)",
@@ -75,7 +77,9 @@
             "tracker": "Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
             "start_button": "Použije se, jen když se vůz po zapnutí nabíječky nerozjede sám.",
             "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky."
+            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
+            "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná."
           }
         },
         "states": {
@@ -104,7 +108,7 @@
       "step": {
         "user": {
           "title": "Přidat nabíječku",
-          "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud.",
+          "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud. Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá.",
           "data": {
             "name": "Název",
             "switch": "Spínač nabíječky",
@@ -113,7 +117,7 @@
             "connection": "Detekce kabelu",
             "state": "Detekce nabíjení",
             "power": "Výkon",
-            "energy_total": "Čítač energie",
+            "energy_total": "Čítač energie (celkový nebo za relaci)",
             "current": "Proud",
             "voltage": "Napětí",
             "current_limit": "Řízení nabíjecího proudu",
@@ -130,7 +134,7 @@
             "state": "Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
             "start_button": "Jen pro nabíječky bez spínače.",
             "stop_button": "Jen pro nabíječky bez spínače.",
-            "energy_total": "Celkový čítač i čítač jedné relace; vynulování se rozpozná.",
+            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
             "current_limit": "Rozsah proudu se načte z této entity.",
             "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
             "max_current": "Použije se jen bez řídicí entity, pro limit celkového příkonu.",
@@ -138,12 +142,13 @@
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "allow_unknown": "Host je vůz, který tu není nastavený. Zapnuto: zbývající dvojice se automaticky nepřiřadí a nerozpoznaný vůz se nabíjí jako host. Vypnuto: nerozpoznané nabíjení se zastaví.",
-            "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí."
+            "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
+            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné."
           }
         },
         "reconfigure": {
           "title": "Upravit",
-          "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud.",
+          "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud. Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá.",
           "data": {
             "name": "Název",
             "switch": "Spínač nabíječky",
@@ -152,7 +157,7 @@
             "connection": "Detekce kabelu",
             "state": "Detekce nabíjení",
             "power": "Výkon",
-            "energy_total": "Čítač energie",
+            "energy_total": "Čítač energie (celkový nebo za relaci)",
             "current": "Proud",
             "voltage": "Napětí",
             "current_limit": "Řízení nabíjecího proudu",
@@ -169,7 +174,7 @@
             "state": "Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
             "start_button": "Jen pro nabíječky bez spínače.",
             "stop_button": "Jen pro nabíječky bez spínače.",
-            "energy_total": "Celkový čítač i čítač jedné relace; vynulování se rozpozná.",
+            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
             "current_limit": "Rozsah proudu se načte z této entity.",
             "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
             "max_current": "Použije se jen bez řídicí entity, pro limit celkového příkonu.",
@@ -177,7 +182,8 @@
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "allow_unknown": "Host je vůz, který tu není nastavený. Zapnuto: zbývající dvojice se automaticky nepřiřadí a nerozpoznaný vůz se nabíjí jako host. Vypnuto: nerozpoznané nabíjení se zastaví.",
-            "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí."
+            "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
+            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné."
           }
         },
         "states": {

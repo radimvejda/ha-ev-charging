@@ -11,6 +11,12 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 ### Nové
 
 - Integrace má vlastní ikonu, zobrazí se v Home Assistantu, v Marketplace i v README.
+- Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá, u nabíječky i u vozu. Nastavení a README to uvádějí.
+- Výkon vypočítaný z čítače se použije i pro odhad konce. Atribut `source` u entity výkonu říká, zda je hodnota měřená (`power`), nebo vypočítaná (`counter`).
+
+### Opraveno
+
+- Zastavení pozastaveného nabíjení se mohlo zapsat do historie a součtů dvakrát.
 
 ## 0.4.1 (29. 12. 2026)
 

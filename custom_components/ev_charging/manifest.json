@@ -1,6 +1,9 @@
 {
   "domain": "ev_charging",
   "name": "EV Charging Session Manager",
+  "categories": [
+    "energy.ev_charging"
+  ],
   "codeowners": [
     "@radimvejda"
   ],

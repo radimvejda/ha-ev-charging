@@ -20,7 +20,7 @@
       "step": {
         "user": {
           "title": "Add car",
-          "description": "Only the name is required. Functions without the needed entity are left out.",
+          "description": "Only the name is required. Functions without the needed entity are left out. Power or an energy counter is enough for power and energy stored to the battery. The other one is calculated.",
           "data": {
             "name": "Name",
             "soc": "State of charge",
@@ -45,12 +45,14 @@
             "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
             "start_button": "Used only when the car does not start by itself after the charger is enabled.",
             "stop_button": "Used only when the charger cannot be turned off.",
-            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
+            "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
           }
         },
         "reconfigure": {
           "title": "Change",
-          "description": "Only the name is required. Functions without the needed entity are left out.",
+          "description": "Only the name is required. Functions without the needed entity are left out. Power or an energy counter is enough for power and energy stored to the battery. The other one is calculated.",
           "data": {
             "name": "Name",
             "soc": "State of charge",
@@ -75,7 +77,9 @@
             "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
             "start_button": "Used only when the car does not start by itself after the charger is enabled.",
             "stop_button": "Used only when the charger cannot be turned off.",
-            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
+            "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
           }
         },
         "states": {
@@ -104,7 +108,7 @@
       "step": {
         "user": {
           "title": "Add charger",
-          "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed.",
+          "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed. One value is enough for power and energy: current power, total kWh or kWh of the session. The others are calculated.",
           "data": {
             "name": "Name",
             "switch": "Charger switch",
@@ -113,7 +117,7 @@
             "connection": "Cable detection",
             "state": "Charging detection",
             "power": "Power",
-            "energy_total": "Energy counter",
+            "energy_total": "Energy counter (total or per session)",
             "current": "Current",
             "voltage": "Voltage",
             "current_limit": "Charging current control",
@@ -130,7 +134,7 @@
             "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
             "start_button": "Only for chargers without a switch.",
             "stop_button": "Only for chargers without a switch.",
-            "energy_total": "Total or per-session counter; resets are handled.",
+            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
             "current_limit": "The range of current is read from this entity.",
             "phases": "How the charger is wired. Used to convert current to power.",
             "max_current": "Used only without a control entity, for the total power limit.",
@@ -138,12 +142,13 @@
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
-            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically."
+            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
+            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense."
           }
         },
         "reconfigure": {
           "title": "Change",
-          "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed.",
+          "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed. One value is enough for power and energy: current power, total kWh or kWh of the session. The others are calculated.",
           "data": {
             "name": "Name",
             "switch": "Charger switch",
@@ -152,7 +157,7 @@
             "connection": "Cable detection",
             "state": "Charging detection",
             "power": "Power",
-            "energy_total": "Energy counter",
+            "energy_total": "Energy counter (total or per session)",
             "current": "Current",
             "voltage": "Voltage",
             "current_limit": "Charging current control",
@@ -169,7 +174,7 @@
             "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
             "start_button": "Only for chargers without a switch.",
             "stop_button": "Only for chargers without a switch.",
-            "energy_total": "Total or per-session counter; resets are handled.",
+            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
             "current_limit": "The range of current is read from this entity.",
             "phases": "How the charger is wired. Used to convert current to power.",
             "max_current": "Used only without a control entity, for the total power limit.",
@@ -177,7 +182,8 @@
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
-            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically."
+            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
+            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense."
           }
         },
         "states": {

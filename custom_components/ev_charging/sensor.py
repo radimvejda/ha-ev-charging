@@ -170,9 +170,9 @@ async def async_setup_entry(
             AssignedCarSensor(manager, charger, "assigned_car"),
             LastSessionSensor(manager, charger, "last_session"),
         ]
-        if charger.has("power"):
+        if charger.has("power", "energy_total"):
             entities.append(PowerSensor(manager, charger, "power_provided"))
-        if any(car.has("battery_power") for car in manager.cars.values()):
+        if any(car.has("battery_power", "energy_total") for car in manager.cars.values()):
             entities.append(PowerSensor(manager, charger, "power_useful"))
         entities.extend(
             SessionSensor(manager, charger, description)
@@ -276,6 +276,13 @@ class PowerSensor(EVEntity, SensorEntity):
         if self.translation_key == "power_provided":
             return _rounded(self.manager.provided_power(self.device_id_key), 3)
         return _rounded(self.manager.useful_power(self.device_id_key), 3)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Tell whether the value is measured or calculated."""
+        return {
+            "source": self.manager.power_source(self.device_id_key, self.translation_key == "power_useful")
+        }
 
 
 class SessionSensor(EVEntity, SensorEntity):

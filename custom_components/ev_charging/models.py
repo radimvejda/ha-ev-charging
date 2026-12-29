@@ -7,7 +7,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timedelta
-from typing import Any, Self
+from itertools import pairwise
+from typing import Any, ClassVar, Self
 from uuid import uuid4
 
 from homeassistant.config_entries import ConfigSubentry
@@ -160,6 +161,54 @@ class Energy:
         if self.integral > 0:
             return self.integral
         return None
+
+
+@dataclass
+class CounterPower:
+    """Average power derived from a counter of energy, total or per session."""
+
+    WINDOW: ClassVar[timedelta] = timedelta(minutes=5)
+    SHORTEST: ClassVar[timedelta] = timedelta(seconds=60)
+
+    last_value: float | None = None
+    # Moments when the counter moved and its value since then.
+    steps: list[tuple[datetime, float]] = field(default_factory=list)
+
+    def clear(self) -> None:
+        """Forget everything, charging stopped."""
+        self.last_value = None
+        self.steps.clear()
+
+    def add(self, value: float | None, now: datetime) -> None:
+        """Process a reading. The first one only sets the base, its age is not known."""
+        if value is None or value == self.last_value:
+            return
+        if self.last_value is not None:
+            if value < self.last_value:
+                if value >= self.last_value / 2:
+                    return  # only rounding
+                self.steps.clear()
+            self.steps.append((now, value))
+            del self.steps[:-60]
+        self.last_value = value
+
+    def kw(self, now: datetime) -> float | None:
+        """Return power in kW, None until the counter moved twice in a reasonable time."""
+        if len(self.steps) < 2:
+            return None
+        end, value = self.steps[-1]
+        older = [step for step in self.steps[:-1] if end - step[0] >= self.SHORTEST]
+        if not older:
+            return None
+        recent = [step for step in older if end - step[0] <= self.WINDOW]
+        start, base = recent[0] if recent else older[-1]
+        power = (value - base) / ((end - start).total_seconds() / 3600)
+        # A counter that stopped moving means that power has dropped.
+        used = [step[1] for step in self.steps if step[0] >= start]
+        largest = max(after - before for before, after in pairwise(used))
+        if (quiet := (now - end).total_seconds() / 3600) > 0:
+            power = min(power, largest / quiet)
+        return power
 
 
 @dataclass(kw_only=True)

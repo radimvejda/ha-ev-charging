@@ -69,7 +69,7 @@ from .const import (
 )
 from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
-from .models import Car, Charger, Session
+from .models import Car, Charger, CounterPower, Session
 from .storage import SessionStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -100,6 +100,9 @@ class ChargerRuntime:
     blocked_since: datetime | None = None
     allowed_since: datetime | None = None
     command_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # Power calculated from energy counters while charging.
+    provided_meter: CounterPower = field(default_factory=CounterPower)
+    useful_meter: CounterPower = field(default_factory=CounterPower)
 
 
 @dataclass(kw_only=True)
@@ -237,6 +240,11 @@ class ChargingManager:
             if charging is not rt.charging:
                 rt.charging_since = now
             rt.charging = charging
+        if rt.charging:
+            rt.provided_meter.add(self._charger_energy(charger_id), now)
+        else:
+            rt.provided_meter.clear()
+            rt.useful_meter.clear()
         if connected is not None:
             rt.connected = connected
         if enabled is not None:
@@ -420,6 +428,7 @@ class ChargingManager:
         session.start_soc = session.snapshots.get(car_id) if car_id else None
         session.start_soc_verified = False
         session.useful = type(session.useful)()
+        self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
             now = dt_util.utcnow()
             session.useful.add_counter(self._car_energy(car_id), now)
@@ -552,6 +561,8 @@ class ChargingManager:
             return
         session.useful.add_counter(self._car_energy(car.id), now)
         if session.ended is None:
+            if rt.charging:
+                rt.useful_meter.add(self._car_energy(car.id), now)
             session.useful.add_power(
                 readings.power_kw(self.hass, car.entities.get("battery_power")) if rt.charging else None,
                 now,
@@ -651,6 +662,8 @@ class ChargingManager:
         charger = self.chargers[session.charger_id]
         car = self.cars.get(session.car_id or "")
         if charger.can_stop:
+            # An entity may change at once, before this method ends the session.
+            session.end_reason = reason
             self._stop_charger(charger.id, now)
         elif car and car.has("stop_button"):
             self._run(self._press(car.entities["stop_button"]), f"stop charging of {car.name}")
@@ -664,11 +677,13 @@ class ChargingManager:
 
     def _end(self, session: Session, reason: str, now: datetime) -> None:
         charger_id = session.charger_id
+        if self.sessions.get(charger_id) is not session:
+            return  # the command that stops the charger already ended it
         self._account(session, now)
-        self.sessions.pop(charger_id, None)
+        self.sessions.pop(charger_id)
         session.state = SessionState.SETTLING
         session.ended = now
-        session.end_reason = reason
+        session.end_reason = session.end_reason or reason
         rt = self.charger_rt[charger_id]
         rt.clear_until = now + CLEAR_TIMEOUT if rt.charging else None
         rt.blocked_since = rt.allowed_since = None
@@ -845,6 +860,7 @@ class ChargingManager:
         now = dt_util.utcnow()
         if session := self.sessions.get(charger_id):
             if session.state is SessionState.PREPARING:
+                session.end_reason = reason
                 self._stop_charger(charger_id, now)
                 self._end(session, reason, now)
             elif not self._request_stop(session, reason, now):
@@ -1181,8 +1197,17 @@ class ChargingManager:
         return "connected" if self.charger_rt[charger_id].connected else "idle"
 
     def provided_power(self, charger_id: str) -> float | None:
-        """Return power delivered by the charger in kW."""
-        return readings.power_kw(self.hass, self.chargers[charger_id].entities.get("power"))
+        """Return power delivered by the charger in kW, measured or calculated from its counter."""
+        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        power = readings.power_kw(self.hass, charger.entities.get("power"))
+        if power is not None or not charger.has("energy_total") or rt.charging is None:
+            return power
+        return self._calculated(rt.provided_meter) if rt.charging else 0.0
+
+    @staticmethod
+    def _calculated(meter: CounterPower) -> float | None:
+        power = meter.kw(dt_util.utcnow())
+        return None if power is None else round(power, 1)
 
     def useful_power(self, charger_id: str) -> float | None:
         """Return power stored to the battery in kW."""
@@ -1190,9 +1215,19 @@ class ChargingManager:
         if car is None or charger_id not in self.sessions:
             return None
         power = readings.power_kw(self.hass, car.entities.get("battery_power"))
-        if power is None:
+        if power is None and not car.has("energy_total"):
             return None
-        return abs(power) if self.charger_rt[charger_id].charging else 0.0
+        if not (rt := self.charger_rt[charger_id]).charging:
+            return 0.0
+        return self._calculated(rt.useful_meter) if power is None else abs(power)
+
+    def power_source(self, charger_id: str, useful: bool) -> str:
+        """Return whether power is measured or calculated from a counter."""
+        car = self.cars.get(self.assigned_car(charger_id) or "")
+        device, key = (car, "battery_power") if useful else (self.chargers[charger_id], "power")
+        if device is None or readings.power_kw(self.hass, device.entities.get(key)) is not None:
+            return "power"
+        return "counter" if device.has("energy_total") else "power"
 
     def soc(self, session: Session) -> float | None:
         """Return state of charge of the session's car."""

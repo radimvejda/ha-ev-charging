@@ -35,7 +35,7 @@ Nastavení i historie z 0.1 a 0.2 se převedou. U každé převedené nabíječk
 
 ## Přiřazení entit
 
-Povinný je u vozu jen název. U nabíječky je potřeba aspoň jeden údaj z těchto: spínač, stav, výkon nebo proud.
+Povinný je u vozu jen název. U nabíječky je potřeba aspoň jeden údaj z těchto: spínač, detekce nabíjení, výkon nebo proud.
 
 ### Vůz
 
@@ -60,13 +60,29 @@ Povinný je u vozu jen název. U nabíječky je potřeba aspoň jeden údaj z t�
 | Spínač | start a stop; místo něj lze použít tlačítka | `switch.wallbox` |
 | Detekce kabelu | jen zda je kabel připojený | `sensor.wallbox_connection` |
 | Detekce nabíjení | jen zda nabíjení probíhá | `sensor.wallbox_state` |
-| Výkon | poskytnutý výkon | `sensor.wallbox_power` |
-| Čítač energie | poskytnutá energie | `sensor.wallbox_energy` |
+| Výkon | poskytnutý výkon; lze vynechat, když máš čítač energie | `sensor.wallbox_power` |
+| Čítač energie | celkové kWh nebo kWh za relaci; lze vynechat, když máš výkon | `sensor.wallbox_energy` |
 | Proud, napětí | jen zobrazení | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
 | Řízení nabíjecího proudu | omezovač; rozsah proudu se načte z entity | `number.wallbox_current_limit` |
 | Zapojené fáze | přepočet proudu na výkon | 3 |
 
 W a Wh se převádějí na kW a kWh. Entita bez jednotky se čte jako kW, respektive kWh.
+
+### Výkon a energie
+
+Stačí jedna z těchto hodnot, ostatní integrace dopočítá:
+
+| Máš | Dopočítá se |
+|---|---|
+| okamžitý výkon | kWh za relaci i celkem |
+| celkové kWh | kWh za relaci a výkon |
+| kWh za relaci, po které se čítač vynuluje | kWh celkem a výkon |
+
+Měřená hodnota má vždy přednost. Výkon z čítače je průměr zhruba za posledních 5 minut. Objeví se, až se čítač po začátku nabíjení aspoň dvakrát změní, a čím hrubší kroky čítač má, tím později a méně přesně. Pokud senzor výkonu ukazuje nesmysly, nech jeho pole prázdné.
+
+Začátek a konec nabíjení se z čítače nepoznají. K tomu slouží detekce nabíjení, výkon nebo proud, a pokud chybí, spínač.
+
+Stejně to funguje u vozu pro výkon a energii do baterie.
 
 ### Kabel a nabíjení
 
@@ -97,6 +113,7 @@ Výsledek vznikne z kombinace obou odpovědí nabíječky:
 | detekce kabelu nabíječky | vůz se rozpozná až při nabíjení |
 | tlačítko pro aktualizaci | použijí se údaje, které vůz pošle sám |
 | čítač energie nabíječky | energie se počítá z výkonu |
+| výkon nabíječky | výkon se počítá z čítače energie |
 | čítač i výkon nabíječky | bez poskytnuté energie |
 | spínač i tlačítka nabíječky | integrace jen sleduje; při dosažení cíle pošle událost `ev_charging_stop_required` |
 | řízení proudu | omezovač umí jen zapnout a vypnout |
