@@ -12,6 +12,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
@@ -21,6 +22,7 @@ from .const import (
     CONF_SETTINGS,
     CONF_STATES,
     DOMAIN,
+    GUEST_ID,
     PLATFORMS,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
@@ -47,9 +49,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: EVChargingConfigEntry) -
     manager = ChargingManager(hass, entry)
     await manager.async_start()
     entry.runtime_data = manager
+    _remove_guest(hass, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _remove_guest(hass: HomeAssistant, manager: ChargingManager) -> None:
+    """Remove what belongs to guests where they are not allowed. Their totals stay stored."""
+    entities = er.async_get(hass)
+    for charger in manager.chargers.values():
+        if not charger.guest_allowed and (
+            entity_id := entities.async_get_entity_id("button", DOMAIN, f"{charger.id}_start_guest")
+        ):
+            entities.async_remove(entity_id)
+    devices = dr.async_get(hass)
+    if not manager.guests and (
+        device := devices.async_get_device_by_identifier((DOMAIN, GUEST_ID), manager.entry.entry_id)
+    ):
+        devices.async_remove_device(device.id)
 
 
 async def _async_reload(hass: HomeAssistant, entry: EVChargingConfigEntry) -> None:

@@ -9,7 +9,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN
+from .const import DOMAIN, GUEST_ID
 from .manager import SIGNAL_UPDATE, ChargingManager
 from .models import Car, Charger, Session
 
@@ -20,10 +20,12 @@ class EVEntity(Entity):
     _attr_has_entity_name = True
     _attr_should_poll = False
 
-    def __init__(self, manager: ChargingManager, device: Car | Charger | None, key: str) -> None:
+    def __init__(
+        self, manager: ChargingManager, device: Car | Charger | None, key: str, guest: bool = False
+    ) -> None:
         """Set identity."""
         self.manager = manager
-        identifier = device.id if device else manager.entry.entry_id
+        identifier = device.id if device else GUEST_ID if guest else manager.entry.entry_id
         self._attr_translation_key = key
         self._attr_unique_id = f"{identifier}_{key}"
         self._attr_device_info = DeviceInfo(
@@ -31,6 +33,12 @@ class EVEntity(Entity):
             name=device.name if device else "EV Charging",
             entry_type=DeviceEntryType.SERVICE,
         )
+        if guest:
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, identifier)},
+                translation_key="guest",
+                entry_type=DeviceEntryType.SERVICE,
+            )
         self.device_id_key = identifier
 
     async def async_added_to_hass(self) -> None:

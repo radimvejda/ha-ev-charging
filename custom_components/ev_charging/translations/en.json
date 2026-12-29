@@ -95,8 +95,11 @@
               "description": "Current state: {plugged_in_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging and faults out here and select them only in the Charging part. Leave out states that say nothing about the cable.",
               "data": {
                 "plugged_in_connected": "Connected",
-                "plugged_in_disconnected": "Disconnected",
+                "plugged_in_disconnected": "Disconnected (optional)",
                 "plugged_in_fault": "Fault that prevents charging (optional)"
+              },
+              "data_description": {
+                "plugged_in_disconnected": "Empty means that every state other than connected, charging, complete and fault is disconnected. When you fill it in, all others mean unknown and end nothing."
               }
             },
             "charging": {
@@ -149,7 +152,7 @@
             "current_limit": "Charging current control",
             "phases": "Connected phases",
             "max_current": "Current when it cannot be controlled",
-            "allow_unknown": "Allow a guest",
+            "allow_unknown": "Allow a guest at this charger",
             "idle_minutes": "End the session after a pause of",
             "max_minutes": "Longest charging time",
             "response_seconds": "Longest response time",
@@ -167,7 +170,7 @@
             "idle_minutes": "0 turns it off.",
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
+            "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
             "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
             "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
             "fault": "Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
@@ -191,7 +194,7 @@
             "current_limit": "Charging current control",
             "phases": "Connected phases",
             "max_current": "Current when it cannot be controlled",
-            "allow_unknown": "Allow a guest",
+            "allow_unknown": "Allow a guest at this charger",
             "idle_minutes": "End the session after a pause of",
             "max_minutes": "Longest charging time",
             "response_seconds": "Longest response time",
@@ -209,7 +212,7 @@
             "idle_minutes": "0 turns it off.",
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
+            "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
             "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
             "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
             "fault": "Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
@@ -224,8 +227,11 @@
               "description": "Current state: {connection_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging and faults out here and select them only in the Charging part. Leave out states that say nothing about the cable.",
               "data": {
                 "connection_connected": "Connected",
-                "connection_disconnected": "Disconnected",
+                "connection_disconnected": "Disconnected (optional)",
                 "connection_fault": "Fault (optional)"
+              },
+              "data_description": {
+                "connection_disconnected": "Empty means that every state other than connected, charging, complete and fault is disconnected. When you fill it in, all others mean unknown and end nothing."
               }
             },
             "state": {
@@ -269,14 +275,16 @@
           "limit_entity": "Entity with remaining power",
           "limit_includes_charging": "The remaining power already accounts for charging",
           "limit_reserve_kw": "Reserve",
-          "poll_minutes": "Refresh car data while charging every"
+          "poll_minutes": "Refresh car data while charging every",
+          "allow_guest": "Allow a guest"
         },
         "data_description": {
           "limit_max_kw": "The most power that charging may take. In the entity mode it is an optional upper bound.",
           "limit_entity": "How many kW or W can still be taken. A negative value means that the limit is exceeded.",
           "limit_includes_charging": "On: the value drops when charging runs, for example a limit minus the house meter. Off: the value does not react to charging.",
           "limit_reserve_kw": "This much power stays free.",
-          "poll_minutes": "0 turns it off."
+          "poll_minutes": "0 turns it off.",
+          "allow_guest": "A guest is a car that is not configured here. On: an unidentified car charges as a guest and a Guest device with totals and the last session is created. Off: unidentified charging is stopped."
         },
         "sections": {
           "notify": {
@@ -627,5 +635,10 @@
     "reason_fault": "The charger reported a fault.",
     "interrupted": "Charging was ended: {car}.",
     "reason_car_fault": "The car reported a charging fault."
+  },
+  "device": {
+    "guest": {
+      "name": "Guest"
+    }
   }
 }

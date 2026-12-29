@@ -6,6 +6,17 @@ Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části př
 
 Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zařízeních.
 
+## 0.6.0
+
+### Nové
+
+- Host se povoluje v hlavním nastavení integrace. Po zapnutí vznikne zařízení **Host** s počtem nabíjení, energií, dobou, posledním nabíjením a nabíječkou, na které právě je. Údaje pocházejí z nabíječek, součty se doplní i z dosavadní historie.
+
+### Změněno
+
+- Volba hosta u nabíječky je výjimka pro jednu nabíječku. Zobrazí se, jen když je host povolený v hlavním nastavení. Dosavadní nastavení nabíječek platí dál.
+- Pole **Odpojený** je nepovinné. Když zůstane prázdné, odpojený je každý stav, který není připojený, nabíjení, dokončeno ani chyba.
+
 ## 0.5.0
 
 ### Nové

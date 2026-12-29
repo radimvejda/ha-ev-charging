@@ -29,6 +29,10 @@ CONF_STATES: Final = "states"
 CONF_SETTINGS: Final = "settings"
 CONF_LEGACY_ID: Final = "legacy_id"
 
+# Guest: a car that is not configured
+CONF_ALLOW_GUEST: Final = "allow_guest"
+GUEST_ID: Final = "guest"
+
 # Load limiter options
 CONF_LIMIT_MODE: Final = "limit_mode"
 CONF_LIMIT_MAX_KW: Final = "limit_max_kw"

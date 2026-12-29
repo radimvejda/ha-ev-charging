@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_LEGACY_ID, HISTORY_LIMIT, STORAGE_KEY, STORAGE_VERSION
+from .const import CONF_LEGACY_ID, GUEST_ID, HISTORY_LIMIT, STORAGE_KEY, STORAGE_VERSION
 from .models import Session
 
 EMPTY_TOTALS = {"sessions": 0, "energy_provided": 0.0, "energy_useful": 0.0, "charging_minutes": 0.0}
@@ -63,6 +63,12 @@ class SessionStore:
         self.stopping = set(data.get("stopping", []))
         self.history = data.get("history", [])
         self.totals = data.get("totals", {})
+        if GUEST_ID not in self.totals:
+            # Guests charged before they had totals of their own.
+            self.totals[GUEST_ID] = dict(EMPTY_TOTALS)
+            for record in self.history:
+                if record.get("guest") and record["car_id"] is None:
+                    self._add_totals(GUEST_ID, record)
         self.notified = data.get("notified", {})
 
     def _import_legacy(self, legacy: dict[str, Any]) -> None:
@@ -124,14 +130,20 @@ class SessionStore:
         """Store a finished session and add it to lifetime totals."""
         self.history.append(record)
         del self.history[:-HISTORY_LIMIT]
-        for key in (record["car_id"], record["charger_id"]):
-            if key is None:
-                continue
-            totals = self.totals.setdefault(key, dict(EMPTY_TOTALS))
-            totals["sessions"] += 1
-            for name in ("energy_provided", "energy_useful", "charging_minutes"):
-                totals[name] += record.get(name) or 0
+        for key in (record["car_id"] or (GUEST_ID if record["guest"] else None), record["charger_id"]):
+            if key is not None:
+                self._add_totals(key, record)
         self.save()
+
+    def _add_totals(self, key: str, record: dict[str, Any]) -> None:
+        totals = self.totals.setdefault(key, dict(EMPTY_TOTALS))
+        totals["sessions"] += 1
+        for name in ("energy_provided", "energy_useful", "charging_minutes"):
+            totals[name] += record.get(name) or 0
+
+    def last_guest(self) -> dict[str, Any] | None:
+        """Return the last session of a guest."""
+        return next((r for r in reversed(self.history) if r["guest"] and r["car_id"] is None), None)
 
     def last(self, key: str, device_id: str) -> dict[str, Any] | None:
         """Return the last session of a car or charger."""

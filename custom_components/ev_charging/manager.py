@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 import logging
 from typing import Any
@@ -71,7 +71,7 @@ from .const import (
 )
 from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
-from .models import Car, Charger, CounterPower, Session
+from .models import Car, Charger, CounterPower, Session, guests_allowed
 from .notifications import Notifier
 from .storage import SessionStore
 
@@ -134,13 +134,17 @@ class ChargingManager:
         """Read configured devices."""
         self.hass = hass
         self.entry = entry
+        self.guests = guests_allowed(entry)
         self.cars: dict[str, Car] = {}
         self.chargers: dict[str, Charger] = {}
         for subentry in entry.subentries.values():
             if subentry.subentry_type == SUBENTRY_CAR:
                 self.cars[subentry.subentry_id] = Car.from_subentry(subentry)
             elif subentry.subentry_type == SUBENTRY_CHARGER:
-                self.chargers[subentry.subentry_id] = Charger.from_subentry(subentry)
+                charger = Charger.from_subentry(subentry)
+                if not self.guests:
+                    charger = replace(charger, settings={**charger.settings, "allow_unknown": False})
+                self.chargers[charger.id] = charger
         self.store = SessionStore(hass, entry)
         self.charger_rt = {charger_id: ChargerRuntime() for charger_id in self.chargers}
         self.car_rt = {car_id: CarRuntime() for car_id in self.cars}

@@ -26,6 +26,7 @@ from homeassistant.helpers.field_visibility import FieldCondition
 import voluptuous as vol
 
 from .const import (
+    CONF_ALLOW_GUEST,
     CONF_ENTITIES,
     CONF_LEGACY_ID,
     CONF_LIMIT_ENTITY,
@@ -57,6 +58,7 @@ from .const import (
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
 )
+from .models import guests_allowed
 from .states import (
     CHARGING,
     COMPLETE,
@@ -69,6 +71,7 @@ from .states import (
 )
 
 CONF_NAME = "name"
+GUEST_SETTING = "allow_unknown"
 # Meanings that one state of a shared entity may have at once.
 COMPATIBLE = ({CONNECTED, CHARGING}, {CONNECTED, COMPLETE}, {DISCONNECTED, COMPLETE})
 BUTTONS = ["button", "input_button", "script"]
@@ -137,7 +140,7 @@ CAR_SETTINGS: dict[Any, Any] = {
 CHARGER_SETTINGS: dict[Any, Any] = {
     vol.Required("phases", default="3"): PHASES,
     RequiredField("max_current", default=16, visible=_unset("current_limit")): _number(6, 80, 1, "A"),
-    vol.Required("allow_unknown", default=True): selector.BooleanSelector(),
+    vol.Required(GUEST_SETTING, default=True): selector.BooleanSelector(),
     vol.Required("zone", default=HOME_ZONE): selector.EntitySelector(
         selector.EntitySelectorConfig(domain="zone")
     ),
@@ -235,6 +238,9 @@ class EVChargingOptionsFlow(OptionsFlow):
                     CONF_LIMIT_MAX_KW, visible=_is(CONF_LIMIT_MODE, LIMIT_FIXED, LIMIT_ENTITY)
                 ): _number(0, 200, 0.1, "kW"),
                 vol.Required(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES): _number(0, 120, 1, "min"),
+                vol.Required(CONF_ALLOW_GUEST, default=guests_allowed(self.config_entry)): (
+                    selector.BooleanSelector()
+                ),
                 vol.Required(CONF_NOTIFY): section(notify_schema, {"collapsed": False}),
             }
         )
@@ -308,6 +314,10 @@ class DeviceFlow(ConfigSubentryFlow):
                 self._settings = {
                     str(key): user_input[str(key)] for key in self.settings if str(key) in user_input
                 }
+                if self.source == SOURCE_RECONFIGURE and not guests_allowed(self._get_entry()):
+                    # The field is hidden, but the choice comes back together with guests.
+                    old = self._get_reconfigure_subentry().data.get(CONF_SETTINGS, {})
+                    self._settings |= {k: v for k, v in old.items() if k == GUEST_SETTING}
                 self._settings["phases"] = int(self._settings["phases"])
                 if any(key in self._entities for key in self.state_keys):
                     return await self.async_step_states()
@@ -320,7 +330,11 @@ class DeviceFlow(ConfigSubentryFlow):
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
                 for key, domains in self.entity_domains.items()
             },
-            **self.settings,
+            **{
+                key: value
+                for key, value in self.settings.items()
+                if str(key) != GUEST_SETTING or guests_allowed(self._get_entry())
+            },
         }
         return self.async_show_form(
             step_id=step_id,

@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EVChargingConfigEntry, readings
-from .const import CONF_LIMIT_MODE, LIMIT_OFF, SessionState
+from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, AssignMode, SessionState
 from .entity import EVEntity
 from .manager import ChargingManager, efficiency
 from .models import Car, Charger, Session
@@ -204,6 +204,22 @@ async def async_setup_entry(
         )
         async_add_entities(entities, config_subentry_id=car.id)
 
+    if manager.guests:
+        guest: list[EVEntity] = [
+            CarChargerSensor(manager, None, "car_charger", guest=True),
+            LastSessionSensor(manager, None, "last_session", guest=True),
+        ]
+        guest.extend(
+            TotalSensor(manager, None, description, guest=True)
+            for description in TOTAL_SENSORS
+            if description.key != "energy_useful"
+            and (
+                description.key != "energy_provided"
+                or any(charger.measures_energy for charger in manager.chargers.values())
+            )
+        )
+        async_add_entities(guest)
+
     common: list[EVEntity] = [RecentSessionsSensor(manager, None, "recent_sessions")]
     if entry.options.get(CONF_LIMIT_MODE, LIMIT_OFF) != LIMIT_OFF:
         common.append(BudgetSensor(manager, None, "limit_budget"))
@@ -257,6 +273,14 @@ class CarChargerSensor(EVEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         """Return the name."""
+        if self.device_id_key == GUEST_ID:
+            # More guests may charge at once.
+            names = [
+                self.manager.chargers[charger_id].name
+                for charger_id in self.manager.chargers
+                if self.manager.assign_mode(charger_id) == AssignMode.GUEST
+            ]
+            return ", ".join(names) or None
         for charger_id, charger in self.manager.chargers.items():
             if self.manager.assigned_car(charger_id) == self.device_id_key:
                 return charger.name
@@ -327,10 +351,14 @@ class TotalSensor(EVEntity, SensorEntity):
     """Lifetime total of a car or charger."""
 
     def __init__(
-        self, manager: ChargingManager, device: Car | Charger, description: SensorEntityDescription
+        self,
+        manager: ChargingManager,
+        device: Car | Charger | None,
+        description: SensorEntityDescription,
+        guest: bool = False,
     ) -> None:
         """Set description."""
-        super().__init__(manager, device, f"total_{description.key}")
+        super().__init__(manager, device, f"total_{description.key}", guest)
         self.entity_description = description
 
     @property
@@ -347,6 +375,8 @@ class LastSessionSensor(EVEntity, SensorEntity):
 
     @property
     def _record(self) -> dict[str, Any] | None:
+        if self.device_id_key == GUEST_ID:
+            return self.manager.store.last_guest()
         key = "charger_id" if self.device_id_key in self.manager.chargers else "car_id"
         return self.manager.store.last(key, self.device_id_key)
 

@@ -11,15 +11,17 @@ from itertools import pairwise
 from typing import Any, ClassVar, Self
 from uuid import uuid4
 
-from homeassistant.config_entries import ConfigSubentry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ALLOW_GUEST,
     CONF_ENTITIES,
     CONF_SETTINGS,
     CONF_STATES,
     DEFAULT_RESPONSE_SECONDS,
     HOME_ZONE,
+    SUBENTRY_CHARGER,
     SessionState,
 )
 
@@ -122,6 +124,18 @@ class Charger(Device):
     def measures_energy(self) -> bool:
         """Return whether provided energy can be determined."""
         return self.has("energy_total", "power")
+
+
+def guests_allowed(entry: ConfigEntry) -> bool:
+    """Return the common setting; until it is saved, any charger that accepts guests turns it on."""
+    if (allowed := entry.options.get(CONF_ALLOW_GUEST)) is not None:
+        return bool(allowed)
+    settings = [
+        sub.data.get(CONF_SETTINGS, {})
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_CHARGER
+    ]
+    return not settings or any(item.get("allow_unknown", True) for item in settings)
 
 
 @dataclass(kw_only=True)

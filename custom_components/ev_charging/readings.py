@@ -104,8 +104,8 @@ def charger_connected(hass: HomeAssistant, charger: Charger) -> bool | None:
     """
     if _reports_charging(hass, charger, "state"):
         return True
-    if (cable := _meaning(hass, charger, "connection")) is not None:
-        return cable == CONNECTED
+    if (cable := _cable(hass, charger, "connection")) is not None:
+        return cable
     if _shared(charger, "connection", "state") and charger_complete(hass, charger):
         return True
     return True if charger_charging(hass, charger) else None
@@ -114,6 +114,29 @@ def charger_connected(hass: HomeAssistant, charger: Charger) -> bool | None:
 def _shared(device: Device, key: str, other: str) -> bool:
     """Return whether one entity answers both questions."""
     return device.has(key) and device.entities.get(key) == device.entities.get(other)
+
+
+def _cable(hass: HomeAssistant, device: Device, key: str) -> bool | None:
+    """Return whether the cable entity reports a connected cable.
+
+    Without states chosen as disconnected every other state means it, except those of charging and faults.
+    """
+    if (state := state_of(hass, device.entities.get(key))) is None:
+        return None
+    if state.state in device.states.get(f"{key}_{CONNECTED}", []):
+        return True
+    if disconnected := device.states.get(f"{key}_{DISCONNECTED}"):
+        return False if state.state in disconnected else None
+    if not device.states.get(f"{key}_{CONNECTED}"):
+        return None
+    keys = [other for other, entity_id in device.entities.items() if entity_id == device.entities[key]]
+    explained = {
+        value
+        for other in keys
+        for meaning in (CHARGING, COMPLETE, FAULT)
+        for value in device.states.get(f"{other}_{meaning}", [])
+    }
+    return None if state.state in explained else False
 
 
 def fault_states(hass: HomeAssistant, device: Device) -> list[State] | None:
@@ -133,8 +156,7 @@ def car_plugged(hass: HomeAssistant, car: Car) -> bool | None:
     """Return whether the car reports a connected cable."""
     if _shared(car, "plugged_in", "charging") and car_charging(hass, car):
         return True
-    meaning = _meaning(hass, car, "plugged_in")
-    return None if meaning is None else meaning == CONNECTED
+    return _cable(hass, car, "plugged_in")
 
 
 def car_charging(hass: HomeAssistant, car: Car) -> bool | None:

@@ -203,6 +203,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
         "limit_includes_charging": True,
         "limit_reserve_kw": 0.5,
         "poll_minutes": 5,
+        "allow_guest": True,
         "notify": {"notify_enabled": False},
     }
     assert (await post(url, data))["errors"] == {"limit_entity": "entity_required"}
@@ -218,6 +219,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
             == {
                 "limit_mode": mode,
                 "poll_minutes": 5,
+                "allow_guest": True,
                 "notify": {"notify_enabled": False},
             }
             | kept
@@ -231,7 +233,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
     }
     flow = await post("options/flow", {"handler": entry_id})
     url = f"options/flow/{flow['flow_id']}"
-    off = {"limit_mode": "off", "poll_minutes": 5}
+    off = {"limit_mode": "off", "poll_minutes": 5, "allow_guest": True}
     assert (await post(url, off | {"notify": group}))["errors"] == {"base": "recipient_required"}
     group["notify_targets"] = ["notify.phone"]
     assert (await post(url, off | {"notify": group}))["type"] == "create_entry"

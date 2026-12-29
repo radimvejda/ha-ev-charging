@@ -31,7 +31,7 @@ Použij jen jeden z obou způsobů.
 1. Pokud integraci ještě nemáš, přidej ji v **Nastavení → Zařízení a služby → Přidat integraci → EV Charging Session Manager**.
 2. Na stránce integrace zvol **Přidat vůz** a **Přidat nabíječku**.
 
-Nastavení i historie z 0.1 a 0.2 se převedou. U každé převedené nabíječky potom otevři **Upravit** a doplň stavy s významem „Odpojený“ v části **Kabel**, starší verze je neznala. Bez nich integrace nepozná odpojení na straně nabíječky.
+Nastavení i historie z 0.1 a 0.2 se převedou. U každé převedené nabíječky potom otevři **Upravit** a doplň stavy s významem „Odpojený“ v části **Kabel**, starší verze je neznala.
 
 ## Přiřazení entit
 
@@ -108,7 +108,7 @@ Výsledek vznikne z kombinace obou odpovědí nabíječky:
 | odpojený nebo neznámý | probíhá | vůz se nabíjí, údaj o kabelu se opozdil |
 | neznámý | neprobíhá | neví se, vůz se automaticky nepřiřadí |
 
-Stav, který není v žádném poli, znamená „neznámý“, ne „odpojený“. Probíhající relace ani přiřazení vozu se jím nezruší. Bez stavů pro odpojený kabel proto integrace na straně nabíječky nepozná odpojení.
+Stav, který není v žádném poli, znamená „neznámý“, ne „odpojený“. Probíhající relace ani přiřazení vozu se jím nezruší. Pole **Odpojený** můžeš nechat prázdné. Odpojený je pak každý stav, který není připojený, nabíjení, dokončeno ani chyba. Pokud entita hlásí i přechodné stavy, pole raději vyplň, jinak by takový stav ukončil nabíjení. Nedostupná entita znamená vždy „neznámý“.
 
 ### Co se stane, když entita chybí
 
@@ -144,7 +144,9 @@ Jinak se nic neodhaduje a vůz vybereš v entitě **Výběr vozu**. Volba platí
 
 Spustíš ho tlačítkem **Nabíjet hosta** u nabíječky, nebo akcí `start_charging` s `guest: true`. Obyčejný start ho také nabije, jen se dál hledá shoda s nastaveným vozem. Označení hosta platí do odpojení kabelu.
 
-- Host povolený (výchozí): nerozpoznaný vůz se nabíjí a do historie se zapíše jako host.
+Hosta povolíš v hlavním nastavení integrace, výchozí je zapnuto. U jednotlivé nabíječky ho lze zakázat.
+
+- Host povolený: nerozpoznaný vůz se nabíjí a do historie se zapíše jako host. Vznikne zařízení **Host** s počtem nabíjení, energií z nabíječek, dobou a posledním nabíjením. Průběh ukazuje nabíječka. Když hosta zakážeš, zařízení zmizí, součty zůstanou uložené.
 - Host zakázaný: nerozpoznané nabíjení se po 5 minutách zastaví, při delší nastavené odezvě po jejím uplynutí. Tlačítko ani volba hosta se nezobrazí.
 
 **Poloha** není podmínkou nabíjení ani párování. Pokud ji u vozu vyplníš, automaticky se nepřiřadí vůz, který je mimo zónu nabíječky. Zóna se volí u nabíječky, výchozí je domov. Platí přesně její poloměr, bez přídavků. Pokud GPS v garáži ukazuje jinam, vytvoř větší zónu. Smysl má hlavně tehdy, když vůz nabíjíš i jinde. Zastaralá poloha může přiřazení zdržet, proto ji pro začátek nech prázdnou.

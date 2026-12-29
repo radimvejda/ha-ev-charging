@@ -95,8 +95,11 @@
               "description": "Aktuální stav: {plugged_in_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení a chyby sem nepiš, vyber je jen v části Nabíjení. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "plugged_in_connected": "Připojený",
-                "plugged_in_disconnected": "Odpojený",
+                "plugged_in_disconnected": "Odpojený (nepovinné)",
                 "plugged_in_fault": "Chyba bránící nabíjení (nepovinné)"
+              },
+              "data_description": {
+                "plugged_in_disconnected": "Prázdné pole znamená, že odpojený je každý stav, který není připojený, nabíjení, dokončeno ani chyba. Když stavy vyplníš, všechny ostatní znamenají „neví se“ a nic neukončí."
               }
             },
             "charging": {
@@ -149,7 +152,7 @@
             "current_limit": "Řízení nabíjecího proudu",
             "phases": "Zapojené fáze",
             "max_current": "Proud, pokud ho nelze řídit",
-            "allow_unknown": "Povolit hosta",
+            "allow_unknown": "Povolit hosta na této nabíječce",
             "idle_minutes": "Ukončit relaci po přestávce",
             "max_minutes": "Nejdelší doba nabíjení",
             "response_seconds": "Nejdelší odezva",
@@ -167,7 +170,7 @@
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
-            "allow_unknown": "Host je vůz, který tu není nastavený. Zapnuto: zbývající dvojice se automaticky nepřiřadí a nerozpoznaný vůz se nabíjí jako host. Vypnuto: nerozpoznané nabíjení se zastaví.",
+            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozu a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
             "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
             "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "fault": "Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
@@ -191,7 +194,7 @@
             "current_limit": "Řízení nabíjecího proudu",
             "phases": "Zapojené fáze",
             "max_current": "Proud, pokud ho nelze řídit",
-            "allow_unknown": "Povolit hosta",
+            "allow_unknown": "Povolit hosta na této nabíječce",
             "idle_minutes": "Ukončit relaci po přestávce",
             "max_minutes": "Nejdelší doba nabíjení",
             "response_seconds": "Nejdelší odezva",
@@ -209,7 +212,7 @@
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
-            "allow_unknown": "Host je vůz, který tu není nastavený. Zapnuto: zbývající dvojice se automaticky nepřiřadí a nerozpoznaný vůz se nabíjí jako host. Vypnuto: nerozpoznané nabíjení se zastaví.",
+            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozu a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
             "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
             "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "fault": "Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
@@ -224,8 +227,11 @@
               "description": "Aktuální stav: {connection_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení a chyby sem nepiš, vyber je jen v části Nabíjení. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "connection_connected": "Připojený",
-                "connection_disconnected": "Odpojený",
+                "connection_disconnected": "Odpojený (nepovinné)",
                 "connection_fault": "Chyba (nepovinné)"
+              },
+              "data_description": {
+                "connection_disconnected": "Prázdné pole znamená, že odpojený je každý stav, který není připojený, nabíjení, dokončeno ani chyba. Když stavy vyplníš, všechny ostatní znamenají „neví se“ a nic neukončí."
               }
             },
             "state": {
@@ -269,14 +275,16 @@
           "limit_entity": "Entita se zbývajícím výkonem",
           "limit_includes_charging": "Zbývající výkon už započítává nabíjení",
           "limit_reserve_kw": "Rezerva",
-          "poll_minutes": "Při nabíjení aktualizovat data vozu každých"
+          "poll_minutes": "Při nabíjení aktualizovat data vozu každých",
+          "allow_guest": "Povolit hosta"
         },
         "data_description": {
           "limit_max_kw": "Nejvyšší příkon, který si nabíjení smí vzít. U režimu podle entity je to nepovinný strop.",
           "limit_entity": "Kolik kW nebo W lze ještě odebrat. Záporná hodnota znamená překročení.",
           "limit_includes_charging": "Zapnuto: hodnota při nabíjení klesá, například limit minus měření na přívodu domu. Vypnuto: hodnota na nabíjení nereaguje.",
           "limit_reserve_kw": "Tolik výkonu zůstane volných.",
-          "poll_minutes": "0 funkci vypne."
+          "poll_minutes": "0 funkci vypne.",
+          "allow_guest": "Host je vůz, který tu není nastavený. Zapnuto: nerozpoznaný vůz se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví."
         },
         "sections": {
           "notify": {
@@ -627,5 +635,10 @@
     "reason_fault": "Nabíječka ohlásila chybu.",
     "interrupted": "Nabíjení bylo ukončeno: {car}.",
     "reason_car_fault": "Vůz ohlásil chybu nabíjení."
+  },
+  "device": {
+    "guest": {
+      "name": "Host"
+    }
   }
 }
