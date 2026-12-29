@@ -1,7 +1,7 @@
-# Příklad pravidel mimo integraci. Zkopíruj do /config/packages/ a uprav službu notify.
+# Example of rules outside the integration. Copy it to /config/packages/ and change the notify action.
 automation:
   - id: ev_charging_finished_notification
-    alias: "EV: oznámit konec nabíjení"
+    alias: "EV: report the end of charging"
     mode: queued
     triggers:
       - trigger: event
@@ -9,15 +9,15 @@ automation:
     actions:
       - action: notify.notify
         data:
-          title: "Nabíjení skončilo"
+          title: "Charging finished"
           message: >-
-            {{ trigger.event.data.car or 'Neznámý vůz' }} na {{ trigger.event.data.charger }}:
-            {{ trigger.event.data.energy_provided }} kWh za
+            {{ trigger.event.data.car or 'Unknown car' }} at {{ trigger.event.data.charger }}:
+            {{ trigger.event.data.energy_provided }} kWh in
             {{ trigger.event.data.charging_minutes | round(0) }} min,
-            SOC {{ trigger.event.data.start_soc }} → {{ trigger.event.data.end_soc }} %.
+            battery {{ trigger.event.data.start_soc }} → {{ trigger.event.data.end_soc }} %.
 
   - id: ev_charging_stop_required_notification
-    alias: "EV: nabíjení je nutné zastavit ručně"
+    alias: "EV: charging has to be stopped by hand"
     mode: queued
     triggers:
       - trigger: event
@@ -25,5 +25,5 @@ automation:
     actions:
       - action: notify.notify
         data:
-          title: "Zastav nabíjení ručně"
-          message: "{{ trigger.event.data.charger }} dosáhla cíle, ale nelze ji z Home Assistantu vypnout."
+          title: "Stop charging by hand"
+          message: "{{ trigger.event.data.charger }} should finish, but it cannot be turned off from Home Assistant."

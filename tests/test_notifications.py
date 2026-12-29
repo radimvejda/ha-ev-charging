@@ -246,3 +246,12 @@ async def test_czech(hass, world, phone):
     world.set("sensor.a_state", "fault")
     await world.wait(20)
     assert phone()[0][:2] == ("A: chyba", "Hlášený stav: fault.")
+
+
+async def test_language_changes_while_running(hass, world, phone):
+    await world.setup(car(), charger(), **options("fault"))
+    await hass.config.async_update(language="cs")
+    await world.settle()
+    world.set("sensor.a_state", "fault")
+    await world.wait(20)
+    assert phone()[0][:2] == ("A: chyba", "Hlášený stav: fault.")

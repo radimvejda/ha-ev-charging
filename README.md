@@ -1,280 +1,294 @@
-<img src="custom_components/ev_charging/brand/icon.png" width="96" height="96" alt="Ikona integrace">
+<img src="custom_components/ev_charging/brand/icon.png" width="96" height="96" alt="Icon of the integration">
 
 # EV Charging Session Manager
 
-Integrace pro Home Assistant, která propojí vůz s nabíječkou, spustí a zastaví nabíjení, sleduje jeho průběh a ukládá historii. S vozy ani nabíječkami nekomunikuje přímo. Pracuje jen s entitami, které jí přiřadíš v UI, takže nezáleží na značce.
+An integration for Home Assistant that connects a car with a charger, starts and stops charging, follows its progress and keeps the history. It does not talk to cars or chargers directly. It works only with the entities you assign to it in the UI, so the brand does not matter.
 
-Ověřeno automatickými testy v Home Assistantu 2026.12.3 se simulovanými vozy a nabíječkami. **Na skutečných zařízeních zatím neběžela**, první nabíjení proto sleduj.
+Verified by automated tests in Home Assistant 2026.12.3 with simulated cars and chargers. **It has not been tested on real devices yet**, so watch the first charging.
 
-## Instalace
+The integration is in English and Czech, see [Languages](#languages).
 
-Před první instalací i před aktualizací zálohuj Home Assistant.
+## Installation
+
+Back up Home Assistant before the first installation and before every update.
 
 ### Marketplace
 
-Marketplace je součástí Home Assistantu od verze 2026.11 a nahrazuje HACS.
+The Marketplace has been a part of Home Assistant since version 2026.11 and replaces HACS.
 
-1. Otevři **Nastavení → Marketplace → Přidat z odkazu** a vlož `https://github.com/radimvejda/ha-ev-charging`.
-2. Nainstaluj integraci a restartuj Home Assistant.
+1. Open **Settings → Marketplace → Add from link** and paste `https://github.com/radimvejda/ha-ev-charging`.
+2. Install the integration and restart Home Assistant.
 
-Testovací verze (prerelease) se nabízejí jen po zapnutí entity **Pre-release** u tohoto repozitáře. Entita je ve výchozím stavu zakázaná, nejdřív ji povol.
+Test versions (pre-releases) are offered only after you turn on the **Pre-release** entity of this repository. The entity is disabled by default, so enable it first.
 
-### Ručně
+### Manually
 
-1. Zkopíruj složku `custom_components/ev_charging` do `/config/custom_components/`. Při aktualizaci starou složku nejdřív smaž.
-2. Restartuj Home Assistant.
+1. Copy the folder `custom_components/ev_charging` to `/config/custom_components/`. When updating, delete the old folder first.
+2. Restart Home Assistant.
 
-Použij jen jeden z obou způsobů.
+Use only one of the two ways.
 
-### První nastavení
+### First setup
 
-1. Pokud integraci ještě nemáš, přidej ji v **Nastavení → Zařízení a služby → Přidat integraci → EV Charging Session Manager**.
-2. Na stránce integrace zvol **Přidat vůz** a **Přidat nabíječku**.
+1. If you do not have the integration yet, add it in **Settings → Devices & services → Add integration → EV Charging Session Manager**.
+2. On the page of the integration, choose **Add car** and **Add charger**.
 
-Nastavení i historie z 0.1 a 0.2 se převedou. U každé převedené nabíječky potom otevři **Upravit** a doplň stavy s významem „Odpojený“ v části **Kabel**, starší verze je neznala.
+Settings and history from 0.1 and 0.2 are converted. Then open **Change** at every converted charger and fill in the states that mean "Disconnected" in the **Cable** part; older versions did not know them.
 
-## Přiřazení entit
+## Assigning entities
 
-Povinný je u vozu jen název. U nabíječky je potřeba aspoň jeden údaj z těchto: spínač, detekce nabíjení, výkon nebo proud.
+For a car, only the name is required. A charger needs at least one of these: a switch, charging detection, power or current.
 
-### Vůz
+### Car
 
-| Pole | K čemu je | Příklad |
+| Field | What it is for | Example |
 |---|---|---|
-| Stav baterie (SOC) | cíl nabíjení, odhady | `sensor.car_battery_level` |
-| Detekce kabelu | jen zda je kabel připojený | `binary_sensor.car_plug` |
-| Detekce nabíjení | jen zda nabíjení probíhá | `binary_sensor.car_charging` |
-| Entita s chybou | nepovinná; jen když vůz hlásí chyby nabíjení samostatnou entitou | `sensor.car_fault` |
-| Výkon do baterie | užitečný výkon | `sensor.car_battery_power` |
-| Čítač energie do baterie | užitečná energie | `sensor.car_charged_energy`; když ho vůz nemá, nech prázdné |
-| Čas poslední telemetrie | pozná zastaralé údaje | `sensor.car_last_updated` |
-| Vynutit aktualizaci dat | čerstvé údaje při připojení, startu a konci | `button.car_refresh` |
-| Poloha | nepovinná kontrola zóny, viz níže | doporučuji nechat prázdné |
-| Spustit nabíjení | použije se, když se vůz 45 s po zapnutí nabíječky nerozjede | `button.car_start_charging` |
-| Využitelná kapacita | odhady a užitečná energie | 60 kWh |
-| Počet fází palubní nabíječky | přepočet proudu na výkon | podle technických údajů vozu |
+| State of charge | charging target, estimates | `sensor.car_battery_level` |
+| Cable detection | only whether the cable is connected | `binary_sensor.car_plug` |
+| Charging detection | only whether charging is in progress | `binary_sensor.car_charging` |
+| Entity with a fault | optional; only when the car reports charging faults by a separate entity | `sensor.car_fault` |
+| Battery power | useful power | `sensor.car_battery_power` |
+| Counter of energy charged to the battery | useful energy | `sensor.car_charged_energy`; leave empty if the car does not have it |
+| Time of last telemetry | recognizes outdated data | `sensor.car_last_updated` |
+| Refresh telemetry | fresh data on connection, start and end | `button.car_refresh` |
+| Location | optional zone check, see below | leaving it empty is recommended |
+| Start charging | optional, see [Start](#how-it-works) | `button.car_start_charging` |
+| Stop charging | used only when the charger cannot be turned off | `button.car_stop_charging` |
+| Usable battery capacity | estimates and useful energy | 60 kWh |
+| Phases of the on-board charger | converting current to power | according to the specification of the car |
 
-### Nabíječka
+### Charger
 
-| Pole | K čemu je | Příklad |
+| Field | What it is for | Example |
 |---|---|---|
-| Spínač | start a stop; místo něj lze použít tlačítka | `switch.wallbox` |
-| Detekce kabelu | jen zda je kabel připojený | `sensor.wallbox_connection` |
-| Detekce nabíjení | jen zda nabíjení probíhá | `sensor.wallbox_state` |
-| Entita s chybou | nepovinná; jen když nabíječka hlásí chyby samostatnou entitou | `sensor.wallbox_fault` |
-| Výkon | poskytnutý výkon; lze vynechat, když máš čítač energie | `sensor.wallbox_power` |
-| Čítač energie | celkové kWh nebo kWh za relaci; lze vynechat, když máš výkon | `sensor.wallbox_energy` |
-| Proud, napětí | jen zobrazení | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
-| Řízení nabíjecího proudu | omezovač; rozsah proudu se načte z entity | `number.wallbox_current_limit` |
-| Zapojené fáze | přepočet proudu na výkon | 3 |
+| Charger switch | start and stop; buttons can be used instead | `switch.wallbox` |
+| Cable detection | only whether the cable is connected | `sensor.wallbox_connection` |
+| Charging detection | only whether charging is in progress | `sensor.wallbox_state` |
+| Entity with a fault | optional; only when the charger reports faults by a separate entity | `sensor.wallbox_fault` |
+| Power | provided power; can be left out when you have an energy counter | `sensor.wallbox_power` |
+| Energy counter | total kWh or kWh per session; can be left out when you have power | `sensor.wallbox_energy` |
+| Current, Voltage | display only | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
+| Charging current control | limiter; the range of current is read from the entity | `number.wallbox_current_limit` |
+| Connected phases | converting current to power | 3 |
 
-W a Wh se převádějí na kW a kWh. Entita bez jednotky se čte jako kW, respektive kWh.
+W and Wh are converted to kW and kWh. An entity without a unit is read as kW or kWh.
 
-### Výkon a energie
+### Power and energy
 
-Stačí jedna z těchto hodnot, ostatní integrace dopočítá:
+One of these values is enough, the integration calculates the rest:
 
-| Máš | Dopočítá se |
+| You have | Calculated |
 |---|---|
-| okamžitý výkon | kWh za relaci i celkem |
-| celkové kWh | kWh za relaci a výkon |
-| kWh za relaci, po které se čítač vynuluje | kWh celkem a výkon |
+| instantaneous power | kWh per session and in total |
+| total kWh | kWh per session and power |
+| kWh per session, after which the counter resets | total kWh and power |
 
-Měřená hodnota má vždy přednost. Výkon z čítače je průměr zhruba za posledních 5 minut. Objeví se, až se čítač po začátku nabíjení aspoň dvakrát změní, a čím hrubší kroky čítač má, tím později a méně přesně. Pokud senzor výkonu ukazuje nesmysly, nech jeho pole prázdné.
+A measured value always takes precedence. Power from a counter is an average over roughly the last 5 minutes. It appears once the counter has changed at least twice after charging started, and the coarser the steps of the counter, the later and less accurate it is. If the power sensor shows nonsense, leave its field empty.
 
-Začátek a konec nabíjení se z čítače nepoznají. K tomu slouží detekce nabíjení, výkon nebo proud, a pokud chybí, spínač.
+The start and end of charging cannot be recognized from the counter. Charging detection, power or current serve that purpose and, if they are missing, the switch.
 
-Stejně to funguje u vozu pro výkon a energii do baterie.
+The same applies to the power and energy going to the battery of the car.
 
-### Kabel a nabíjení
+### Cable and charging
 
-Každá entita odpovídá jen na jednu otázku. V dalším kroku určíš, co znamenají její stavy:
+Each entity answers just one question. In the next step you decide what its states mean:
 
-- **Kabel:** vyber stavy pro připojený a odpojený kabel. Stavy, které o kabelu nic neříkají, vynech.
-- **Nabíjení:** vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá. U nabíječky můžeš navíc určit stav „dokončeno“, relace se pak ukončí bez čekání na přestávku.
-- **Chyba:** nepovinná, viz [Chyby](#chyby). Vybírá se u každé entity, která chybu hlásí.
+- **Cable:** select the states for a connected and a disconnected cable. Leave out states that say nothing about the cable.
+- **Charging:** select only the states in which charging is in progress. All others mean that it is not. For a charger you can also choose the state "complete"; the session then ends without waiting for a break.
+- **Fault:** optional, see [Faults](#faults). It is selected at each entity that reports a fault.
 
-Pokud zařízení hlásí kabel i nabíjení jednou entitou, vyber ji v obou polích. Stavy nabíjení a chyby pak zadáš jen v části Nabíjení. Připojený kabel při nabíjení a po jeho dokončení si integrace odvodí sama.
+If a device reports both the cable and charging with one entity, select it in both fields. Then enter the charging and fault states only in the Charging part. The integration works out the connected cable during charging and after its completion itself.
 
-Každý stav má jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere. Obvyklé stavy, včetně stavů nabíječek Tuya, se předvyplní. Chybějící hodnotu můžeš napsat ručně.
+Every state has just one meaning. When you add it to another field, it is removed from the original one on saving. Common states, including those of Tuya chargers, are filled in. A missing value can be typed in.
 
-Výsledek vznikne z kombinace obou odpovědí nabíječky:
+The result is a combination of both answers of the charger:
 
-| Kabel | Nabíjení | Vyhodnocení |
+| Cable | Charging | Evaluation |
 |---|---|---|
-| připojený | probíhá | vůz se nabíjí |
-| připojený | neprobíhá | vůz je připojený a nenabíjí |
-| odpojený | neprobíhá | bez vozu |
-| odpojený nebo neznámý | probíhá | vůz se nabíjí, údaj o kabelu se opozdil |
-| neznámý | neprobíhá | neví se, vůz se automaticky nepřiřadí |
+| connected | in progress | the car is charging |
+| connected | not in progress | the car is connected and not charging |
+| disconnected | not in progress | no car |
+| disconnected or unknown | in progress | the car is charging, the cable information is late |
+| unknown | not in progress | not known, the car is not assigned automatically |
 
-Stav, který není v žádném poli, znamená „neznámý“, ne „odpojený“. Probíhající relace ani přiřazení vozu se jím nezruší. Pole **Odpojený** můžeš nechat prázdné. Odpojený je pak každý stav, který není připojený, nabíjení, dokončeno ani chyba. Pokud entita hlásí i přechodné stavy, pole raději vyplň, jinak by takový stav ukončil nabíjení. Nedostupná entita znamená vždy „neznámý“.
+A state that is not in any field means "unknown", not "disconnected". It does not end a running session or cancel the assignment of a car.
 
-### Co se stane, když entita chybí
+The **Disconnected** field can be left empty. Then every state other than connected, charging, complete and fault means disconnected. If the entity also reports transitional states, it is better to fill the field in, otherwise such a state would end charging. An unavailable entity always means "unknown".
 
-| Chybí | Důsledek |
+### What happens when an entity is missing
+
+| Missing | Consequence |
 |---|---|
-| SOC vozu | nelze použít cílové SOC, zůstává cíl v kWh |
-| kapacita baterie | bez odhadu konce; užitečná energie jen z čítače nebo výkonu vozu |
-| kabel i stav nabíjení vozu | vůz vybereš ručně; automaticky se přiřadí, jen když je jediný a host je zakázaný |
-| detekce kabelu nabíječky | vůz se rozpozná až při nabíjení |
-| tlačítko pro aktualizaci | použijí se údaje, které vůz pošle sám |
-| čítač energie nabíječky | energie se počítá z výkonu |
-| výkon nabíječky | výkon se počítá z čítače energie |
-| čítač i výkon nabíječky | bez poskytnuté energie |
-| spínač i tlačítka nabíječky | integrace jen sleduje; při dosažení cíle pošle událost `ev_charging_stop_required` |
-| řízení proudu | omezovač umí jen zapnout a vypnout |
+| state of charge of the car | a target in percent cannot be used, a target in kWh remains |
+| battery capacity | no estimated end; useful energy only from the counter or power of the car |
+| both cable and charging state of the car | you select the car by hand; it is assigned automatically only when it is the only one and guests are forbidden |
+| cable detection of the charger | the car is recognized only once it charges |
+| refresh button | the data the car sends by itself are used |
+| energy counter of the charger | energy is calculated from power |
+| power of the charger | power is calculated from the energy counter |
+| both counter and power of the charger | no provided energy |
+| both switch and buttons of the charger | the integration only watches, unless the car has its own start and stop buttons; when a target is reached and charging cannot be stopped, it fires the event `ev_charging_stop_required` |
+| current control | the limiter can only turn on and off |
 
-Entity, které by neměly z čeho vzniknout, se nevytvoří.
+Entities that would have nothing to show are not created.
 
-## Jak to funguje
+## How it works
 
-**Zařízení.** Nabíječka i vůz ukazují své vlastní údaje, ovládání a součty. Údaje o probíhajícím nabíjení, spočítané z obou, má zařízení **Nabíjení**. Každá nabíječka má jedno stálé, entity v Home Assistantu totiž nemohou vznikat a mizet s každým nabíjením. Mimo nabíjení jsou jeho hodnoty neznámé. Skončená nabíjení jsou v historii.
+**Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device named after the charger, for example **Wallbox charging**. Each charger has one permanent device, because entities in Home Assistant cannot appear and disappear with every session. Outside charging its values are unknown. Finished sessions are in the history.
 
-**Propojení vozu a nabíječky.** Vůz se přiřadí automaticky ve dvou případech:
+**Matching a car with a charger.** A car is assigned automatically in two cases:
 
-1. **Časová shoda.** Vůz i nabíječka ohlásí připojení, nebo začátek nabíjení, v rozmezí nejdelší odezvy. Shoda musí být jednoznačná.
-2. **Zbývající dvojice.** Zbývá jediný připojený vůz a jediná obsazená nabíječka. Použije se jen u nabíječky se zakázaným hostem a jen když je stav všech ostatních známý.
+1. **Match in time.** The car and the charger both report a connection, or a start of charging, within the longest response time. The match must be unambiguous.
+2. **Last remaining pair.** One connected car and one occupied charger remain. This is used only for a charger with guests forbidden, and only when the state of all the others is known.
 
-Při zbývající dvojici se ověřuje i nabíjení. Vůz, který se nabíjí, zatímco nabíječka déle než nejdelší odezvu nenabíjí, je připojený jinde a vyřadí se. Opačný rozdíl může být jen zpožděná zpráva z vozu, proto se s přiřazením počká. Výjimkou je jediný nastavený vůz, ten se přiřadí hned.
+For the last remaining pair, charging is checked as well. A car that charges while the charger has not been charging for longer than the longest response time is connected elsewhere and is ruled out. The opposite difference may be just a late message from the car, so the assignment waits. The exception is the only configured car, which is assigned at once.
 
-Jinak se nic neodhaduje a vůz vybereš v entitě **Výběr vozu**. Volba platí do odpojení kabelu.
+Otherwise nothing is guessed and you select the car in the **Car selection** entity. The choice lasts until the cable is disconnected.
 
-Totéž jde i od vozu. **Výběr nabíječky** ukazuje nabíječku, ke které je vůz přiřazený, a dovolí vybrat jinou. „Automaticky“ znamená, že přiřazený není. Nabíječku, která hlásí odpojený kabel, vybrat nejde. **Spustit nabíjení** u vozu použije přiřazenou nabíječku. Když vůz přiřazený není, použije ji jen tehdy, když připadá v úvahu jediná, jinak tě vyzve k výběru.
+The same can be done from the car. **Charger selection** shows the charger the car is assigned to and lets you select another one. "Automatic" means it is not assigned. A charger that reports a disconnected cable cannot be selected. **Start charging** of the car uses the assigned charger. When the car is not assigned, it uses a charger only if it is the only possible one; otherwise it asks you to select one, apart from the case described under Start.
 
-**Nejdelší odezva** se nastavuje zvlášť u vozu i nabíječky, výchozí je 180 s. Platí delší z obou hodnot. Porovnává se čas, kdy se změna objevila v Home Assistantu, ne časové razítko z vozu. Nastav ji podle nejpomalejšího běžného hlášení. Delší odezva zvyšuje šanci, že se dvě události blízko sebe nerozliší a vůz bude nutné vybrat ručně.
+**Longest response time** is set separately for the car and the charger, the default is 180 s. The longer of the two applies. What is compared is the time when the change appeared in Home Assistant, not the timestamp from the car. Set it according to the slowest usual message. A longer response time makes it more likely that two events close to each other are not told apart and the car has to be selected by hand.
 
-**Host** je vůz, který v integraci není nastavený. Nemá SOC, kapacitu ani cíl v procentech, lze mu ale zadat cíl v kWh.
+**A guest** is a car that is not configured in the integration. It has no state of charge, capacity or target in percent, but it can have a target in kWh.
 
-Spustíš ho tlačítkem **Nabíjet hosta** u nabíječky, nebo akcí `start_charging` s `guest: true`. Obyčejný start ho také nabije, jen se dál hledá shoda s nastaveným vozem. Označení hosta platí do odpojení kabelu.
+Start it with the **Charge a guest** button of the charger, or with the action `start_charging` and `guest: true`. An ordinary start charges it too, but a match with a configured car is still being looked for. The guest mark lasts until the cable is disconnected.
 
-Hosta povolíš v hlavním nastavení integrace, výchozí je zapnuto. U jednotlivé nabíječky ho lze zakázat.
+Guests are allowed in the main settings of the integration, by default they are on. They can be forbidden for a particular charger.
 
-- Host povolený: nerozpoznaný vůz se nabíjí a do historie se zapíše jako host. Vznikne zařízení **Host** s počtem nabíjení, energií z nabíječek, dobou a posledním nabíjením. Průběh ukazuje zařízení **Nabíjení**. Když hosta zakážeš, zařízení zmizí, součty zůstanou uložené.
-- Host zakázaný: nerozpoznané nabíjení se po 5 minutách zastaví, při delší nastavené odezvě po jejím uplynutí. Tlačítko ani volba hosta se nezobrazí.
+- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. The progress is on the charging device of the charger. When you forbid guests, the device disappears and the totals stay stored.
+- Guests forbidden: unidentified charging is stopped after 5 minutes, or after the longest response time if it is longer. The guest button and option are not shown.
 
-**Poloha** není podmínkou nabíjení ani párování. Pokud ji u vozu vyplníš, automaticky se nepřiřadí vůz, který je mimo zónu nabíječky. Zóna se volí u nabíječky, výchozí je domov. Platí přesně její poloměr, bez přídavků. Pokud GPS v garáži ukazuje jinam, vytvoř větší zónu. Smysl má hlavně tehdy, když vůz nabíjíš i jinde. Zastaralá poloha může přiřazení zdržet, proto ji pro začátek nech prázdnou.
+**Location** is not a condition for charging or matching. If you fill it in for a car, a car outside the zone of the charger is not assigned automatically. The zone is selected at the charger, the default is home. Exactly its radius applies, with nothing added. If the GPS in the garage points elsewhere, create a larger zone. It is mainly useful when you also charge the car elsewhere. An outdated location can delay the assignment, so leave it empty to begin with.
 
-**Start.** Tlačítkem nebo akcí, zapnutím nabíječky mimo integraci, nebo z vozu. Nabíjení, které začal vůz sám, integrace pozná podle nabíječky a vůz k ní přiřadí podle časové shody.
+**Start.** By a button or an action, by turning the charger on outside the integration, or from the car. Charging started by the car itself is recognized from the charger, and the car is assigned to it by the match in time.
 
-Tlačítko startu vozu je nepovinné. Použije se ve třech případech:
+The start button of the car is optional. It is used in three cases:
 
-- Nabíječku nejde z Home Assistantu spustit. Když se pak nabíjení nerozběhne do 5 minut, při delší nastavené odezvě po jejím uplynutí, pokus skončí.
-- Vůz se do 45 s po zapnutí nabíječky nerozjede sám.
-- Není jasné, u které nabíječky vůz je, a některá z nich může už dodávat proud. Nabíječka se pak najde podle začátku nabíjení.
+- The charger cannot be started from Home Assistant. If charging then does not begin within 5 minutes, or within the longest response time if it is longer, the attempt ends.
+- The car does not start by itself within 45 s after the charger is turned on.
+- It is not clear which charger the car is at, and one of them may already supply power. The charger is then found by the start of charging.
 
-Při startu z integrace se nejvýš 30 s čeká na čerstvé údaje vozu.
+A start from the integration waits at most 30 s for fresh data from the car.
 
-**Konec.** Dosažený cíl, stop, vypnutí spínače, odpojení kabelu, dokončené nabíjení, nebo přestávka delší než nastavená doba (výchozí 30 minut). Když vůz přestane posílat údaje, SOC se odhadne z dodané energie, aby se nabíjení nezastavilo pozdě nebo vůbec.
+**End.** Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all.
 
-**Cílové SOC** se nastavuje u vozu a platí pro každé jeho nabíjení, i spuštěné přímo na nabíječce. Hodnota 100 % znamená, že konec řídí vůz.
+**Target charge** is set at the car and applies to each of its sessions, including those started directly at the charger. The value 100 % means that the car controls the end.
 
-**Vypnutí** se opakuje, dokud ho spínač nepotvrdí. Po třech neúspěších se objeví hlášení v Opravách.
+**Turning off** is repeated until the switch confirms it. After three failures a message appears in Repairs.
 
-**Poskytnutá a užitečná energie.** Poskytnutá je z nabíječky. Užitečná je z čítače vozu; když chybí, z rozdílu SOC a kapacity, a nakonec z výkonu vozu. Použitý způsob je v atributu `source`. Při SOC po celých procentech je u baterie 60 kWh přesnost zhruba ±0,6 kWh, u krátkých nabíjení je proto účinnost jen orientační.
+**Provided and useful energy.** Provided energy comes from the charger. Useful energy comes from the counter of the car; if it is missing, from the difference in the state of charge and the capacity, and finally from the power of the car. The method used is in the `source` attribute. With the state of charge in whole percents, the accuracy for a 60 kWh battery is roughly ±0.6 kWh, so for short sessions the efficiency is only indicative.
 
-## Chyby
+## Faults
 
-| Chyba | Co se stane |
+| Fault of | What happens |
 |---|---|
-| nabíječky | nabíjení skončí a do odeznění nejde spustit nové ani přiřadit vůz |
-| vozu | totéž, ale jen pro tento vůz |
+| a charger | charging ends, and until the fault clears no new one can be started and no car assigned |
+| a car | the same, but only for this car |
 
-U vozu vyber jen stavy, které brání nabíjení. Obecné chyby vozu do integrace nepatří.
+For a car, select only the states that prevent charging. General faults of the car do not belong in the integration.
 
-Nabíjení ukončí až chyba, která trvá aspoň 10 sekund. Nové nabíjení se nespustí hned od jejího začátku. Když je entita s chybou nedostupná, platí poslední známý stav.
+Charging is ended only by a fault that lasts at least 10 seconds. New charging is blocked from the very beginning of the fault. When the entity with the fault is unavailable, the last known state applies.
 
-Nabíječku, kterou zapnula integrace, chyba také vypne, aby se po odeznění nezačalo nabíjet bez dozoru. Nabíjení pak spusť znovu.
+A charger turned on by the integration is also turned off by a fault, so that charging does not resume without supervision once the fault clears. Start charging again afterwards.
 
-Chyba má přednost před ostatními stavy. Integrace nenahrazuje ochrany v nabíječce ani ve voze.
+A fault takes precedence over other states. The integration does not replace the protection in the charger or in the car.
 
-## Notifikace
+## Notifications
 
-Zapínají se v nastavení integrace. Lze hlásit chybu, začátek a konec nabíjení a potřebu zastavit nabíjení ručně, volitelně i s energií, dobou a stavem baterie.
+They are turned on in the settings of the integration. A fault, the start and end of charging and the need to stop charging by hand can be reported, optionally with energy, duration and state of charge.
 
-- **Příjemci** jsou entity `notify`, jedna nebo více. Navíc lze zapnout panel Oznámení v Home Assistantu.
-- **Mobilní aplikace a panel Oznámení:** každá notifikace má stálé ID, nová tedy nahradí starou. Chyba zmizí, když odezní. Začátek nabíjení nahradí jeho konec, a pokud konec nehlásíš, notifikace zmizí. Konec zůstane do dalšího nabíjení.
-- **Ostatní příjemci**, například Telegram, dostanou běžnou zprávu. Entity `notify` v Home Assistantu nahrazení ani odstranění neumějí.
-- Konec se ohlásí po načtení posledních údajů vozu, nejvýš za 3 minuty.
+- **Recipients** are `notify` entities, one or more. The Notifications panel in Home Assistant can be turned on as well.
+- **Mobile app and Notifications panel:** every notification has a stable ID, so a new one replaces the old one. A fault disappears when it clears. The start of charging is replaced by its end, and if you do not have the end reported, the notification disappears. The end stays until the next session.
+- **Other recipients**, such as Telegram, get an ordinary message. `notify` entities in Home Assistant do not support replacing or removing.
+- The end is reported after the final data of the car are read, within 3 minutes at most.
 
-ID mají tvar `ev_charging_fault_…`, `ev_charging_session_…` a `ev_charging_stop_…`, na konci je ID vozu nebo nabíječky.
+The IDs have the form `ev_charging_fault_…`, `ev_charging_session_…` and `ev_charging_stop_…`, ending with the ID of the car or charger.
 
-## Omezovač celkového příkonu
+## Limiter of total power
 
-Volitelně v **Konfigurovat** na stránce integrace:
+Optional, in **Configure** on the page of the integration:
 
-- **Pevná hodnota:** součet všech nabíječek nepřekročí zadané kW.
-- **Podle entity:** entita říká, kolik kW nebo W lze ještě odebrat. Výchozí volba předpokládá, že hodnota už nabíjení započítává, například limit minus měření na přívodu domu. Integrace si pak příkon nabíječek přičte zpět.
+- **Fixed value:** the sum of all chargers does not exceed the given kW.
+- **By an entity:** the entity tells how many kW or W can still be taken. The default option assumes that the value already accounts for charging, for example a limit minus the measurement at the house supply. The integration then adds the power of the chargers back.
 
-Výkon se dělí rovnoměrně. Proud se snižuje hned a zvyšuje po minutě. Pokud nestačí ani na nejnižší proud, nabíjení se pozastaví a po dvou minutách dostatku pokračuje ve stejné relaci. U nabíječky 8–16 A na třech fázích je minimum asi **5,5 kW**. Když entita s výkonem vypadne, běžící nabíječky klesnou na minimum a nové nezačnou.
+Power is divided evenly. Current is lowered at once and raised after a minute. If there is not enough even for the lowest current, charging is suspended and continues in the same session after two minutes of sufficient power. For an 8–16 A charger on three phases the minimum is about **5.5 kW**. When the entity with the power fails, running chargers drop to the minimum and new ones do not start.
 
-Omezovač nenahrazuje jistič ani ochranu v nabíječce. Reaguje se zpožděním měření a příkazů.
+The limiter does not replace a circuit breaker or the protection in the charger. It reacts with the delay of measurements and commands.
 
-## Historie a statistiky
+## History and statistics
 
-- Zařízení každého vozu i nabíječky má celkový počet nabíjení, energii a dobu. Home Assistant z nich vede dlouhodobé statistiky, takže v kartě *Graf statistik* uvidíš dny, měsíce i roky.
-- **Poslední nabíjení** má v atributech celý záznam: vůz, nabíječku, SOC, energie, dobu, účinnost a důvod konce.
-- Akce `ev_charging.get_history` vrátí záznamy a souhrny podle vozů a nabíječek za zvolené období. Ukládá se posledních 2000 nabíjení, celkové součty se nemažou.
+- The device of every car and charger has the total number of sessions, energy and time. Home Assistant keeps long-term statistics of them, so the *Statistics graph* card shows days, months and years.
+- **Last charging** has the whole record in its attributes: car, charger, state of charge, energy, duration, efficiency and the reason for the end.
+- The action `ev_charging.get_history` returns records and summaries by car and charger for the selected period. The last 2000 sessions are stored, totals are never deleted.
 
-Záznam po skončení počká nejvýš 3 minuty na poslední údaje vozu.
+After the end, a record waits at most 3 minutes for the final data of the car.
 
-Karta s posledními nabíjeními (entity_id si ověř ve své instalaci):
+A card with the last sessions. Check the entity ID in your installation, it depends on the language Home Assistant had when the entity was created:
 
 ```yaml
 type: markdown
 content: |
-  | Začátek | Vůz | Nabíječka | kWh | SOC |
+  | Start | Car | Charger | kWh | SOC |
   |---|---|---|--:|---|
   {% for s in state_attr('sensor.ev_charging_running_sessions', 'sessions') or [] -%}
-  | {{ as_local(as_datetime(s.start)).strftime('%d.%m. %H:%M') }} | {{ s.car or 'neznámý' }} | {{ s.charger }} | {{ s.energy_provided }} | {{ s.start_soc }} → {{ s.end_soc }} % |
+  | {{ as_local(as_datetime(s.start)).strftime('%Y-%m-%d %H:%M') }} | {{ s.car or 'unknown' }} | {{ s.charger }} | {{ s.energy_provided }} | {{ s.start_soc }} → {{ s.end_soc }} % |
   {% endfor %}
 ```
 
-## Akce a události
+## Actions and events
 
-Vůz a nabíječku lze zadat názvem, YAML je tak čitelný a přenositelný.
+A car and a charger can be given by name, which keeps YAML readable and portable.
 
 ```yaml
 action: ev_charging.start_charging
 data:
   charger: Wallbox
-  car: Moje auto   # nepovinné; pro hosta místo toho guest: true
-  target_soc: 80          # nepovinné, jen pro toto nabíjení
-  target_energy: 20       # nepovinné, kWh z nabíječky
+  car: My car             # optional; for a guest use guest: true instead
+  target_soc: 80          # optional, only for this session
+  target_energy: 20       # optional, kWh from the charger
 ```
 
-| Akce | Účel |
+| Action | Purpose |
 |---|---|
-| `start_charging`, `stop_charging` | start a stop |
-| `set_target` | změna cíle probíhajícího nabíjení |
-| `assign_car` | `mode: manual` s vozem, `auto` nebo `guest` |
-| `get_history` | historie a souhrny |
+| `start_charging`, `stop_charging` | start and stop |
+| `set_target` | change the target of the running session |
+| `assign_car` | `mode: manual` with a car, `auto` or `guest` |
+| `get_history` | history and summaries |
 
-Události: `ev_charging_session_started`, `ev_charging_session_finished`, `ev_charging_stop_required`.
+Events: `ev_charging_session_started`, `ev_charging_session_finished`, `ev_charging_stop_required`.
 
-Vlastní pravidla a jinak formulované notifikace patří do packages, příklad je v `packages/ev_charging_example.yaml`. Nezapínej stejné notifikace na obou místech, přišly by dvakrát.
+Your own rules and differently worded notifications belong in packages; there is an example in [English](packages/ev_charging_example.yaml) and in [Czech](packages/ev_charging_example_cs.yaml). Use only one of them. Do not turn on the same notifications in both the package and the integration, they would arrive twice.
 
-## Rozhraní pro řízení zvenku
+## Interface for external control
 
-Pro samostatný modul FVE a spotu. Integrace na něm nijak nezávisí.
+For a separate module for solar power and spot prices. The integration does not depend on it in any way.
 
-- přepínač **Nabíjení povoleno**: vypnutí nabíjení pozastaví, ale relace trvá; po zapnutí pokračuje,
-- číslo **Požadovaný proud**: proud nastavený v nabíječce, v rozsahu řídicí entity. Zapíše se hned a změna přímo v nabíječce se převezme. Pokud nabíječka hodnotu do minuty nepřijme, vrátí se skutečná. Při nabíjení s omezovačem je to horní mez a skutečný proud je v atributu `charger_current`.
+- the **Charging allowed** switch: turning it off suspends charging, but the session goes on; it continues after turning it on,
+- the **Requested current** number: the current set in the charger, within the range of the control entity. It is written at once, and a change made directly in the charger is taken over. If the charger does not accept the value within a minute, the actual one returns. While charging with the limiter it is an upper bound, and the actual current is in the `charger_current` attribute.
 
-Omezovač příkonu má před požadovaným proudem vždy přednost.
+The power limiter always takes precedence over the requested current.
 
-Přehled změn je v [CHANGELOG.md](CHANGELOG.md).
+## Languages
 
-## Vývoj a vydávání verzí
+The integration contains both English and Czech, nothing has to be installed separately. Home Assistant selects the language:
 
-Změny se připravují ve větvi `dev`, plné verze vycházejí z `main`. Číslo verze je v `manifest.json`, popis změn v `CHANGELOG.md`.
+- **Forms, actions and error messages** follow the language in the profile of the user.
+- **Names of entities and devices, and notifications** follow the language of the system in **Settings → System → General**, because they are common to all users.
 
-1. **Beta:** v **Actions → Prepare release → Run workflow** vyber větev `dev` a typ `beta`. Vznikne například prerelease `v0.4.1-beta`.
-2. **Plná verze:** slouč `dev` do `main`, spusť stejný workflow z větve `main` s typem `full`. Vznikne `v0.4.1`.
+For other languages, English is used. Existing entity IDs do not change with the language.
 
-Workflow nejdřív spustí všechny kontroly. Když projdou, vydání rovnou zveřejní se značkou, názvem i popisem. Pro další betu je potřeba zvýšit číslo verze.
+An overview of changes is in [CHANGELOG.md](CHANGELOG.md).
 
-Testy se spouštějí takto, pro používání integrace nejsou potřeba:
+## Development and releases
+
+Changes are prepared in the `dev` branch, full versions come from `main`. The version number is in `manifest.json`, the description of changes in `CHANGELOG.md`.
+
+1. **Beta:** in **Actions → Prepare release → Run workflow** select the `dev` branch and the type `beta`. This creates, for example, the pre-release `v0.4.1-beta`.
+2. **Full version:** merge `dev` into `main` and run the same workflow from the `main` branch with the type `full`. This creates `v0.4.1`.
+
+The workflow runs all checks first. When they pass, it publishes the release with its tag, title and description. The version number has to be raised for the next beta.
+
+Tests are run like this; they are not needed for using the integration:
 
 ```bash
 uv venv --python 3.14
@@ -286,6 +300,6 @@ uv pip install --no-deps -r tests/requirements.txt
 
 Copyright (C) 2026 radimvejda
 
-Tento program je svobodný software. Můžeš ho šířit a upravovat za podmínek [GNU General Public License](LICENSE) verze 3 nebo, podle vlastní volby, kterékoli pozdější verze. Je poskytován bez jakékoli záruky.
+This program is free software. You can redistribute it and modify it under the terms of the [GNU General Public License](LICENSE), version 3 or, at your option, any later version. It is provided without any warranty.
 
-Zasláním příspěvku ho licencuješ pod GPL-3.0-or-later a souhlasíš, že vlastník projektu ho může v budoucnu jako součást tohoto projektu vydat i pod licencí MIT.
+By submitting a contribution you license it under GPL-3.0-or-later and agree that the owner of the project may in the future also release it as a part of this project under the MIT licence.

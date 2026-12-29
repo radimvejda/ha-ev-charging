@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import persistent_notification
 from homeassistant.components.notify import NotifyEntityFeature
-from homeassistant.const import ATTR_SUPPORTED_FEATURES
-from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.const import ATTR_SUPPORTED_FEATURES, EVENT_CORE_CONFIG_UPDATE
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 
@@ -72,10 +72,19 @@ class Notifier:
         self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
-        """Load texts in the language of Home Assistant."""
+        """Load texts in the language of the system, a notification has no user whose language could be used."""
         prefix = f"component.{DOMAIN}.common."
         texts = await async_get_translations(self.hass, self.hass.config.language, "common", [DOMAIN])
         self._texts = {key.removeprefix(prefix): text for key, text in texts.items()}
+
+    def follow_language(self) -> CALLBACK_TYPE:
+        """Load the texts again when the language of the system changes."""
+
+        async def changed(event: Event) -> None:
+            if "language" in event.data:
+                await self.async_load()
+
+        return self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, changed)
 
     def finished(self, record: dict[str, Any]) -> None:
         """Remember a finished session for the next update."""

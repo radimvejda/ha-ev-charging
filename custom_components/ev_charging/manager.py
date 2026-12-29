@@ -192,6 +192,7 @@ class ChargingManager:
             self._unsubs.append(
                 async_track_state_change_event(self.hass, sorted(watched), self._state_changed)
             )
+        self._unsubs.append(self.notifier.follow_language())
         self._unsubs.append(async_track_time_interval(self.hass, self._tick, TICK))
         self._evaluate(now)
 

@@ -6,6 +6,17 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.6.1 (2026-12-29)
+
+### Changed
+
+- The README and the changelog are in English. The example of rules in `packages` is available in both English and Czech.
+- The README describes how Home Assistant selects the language of the integration.
+
+### Fixed
+
+- Notifications follow a change of the system language at once. Previously they kept the old language until the integration was reloaded.
+
 ## 0.6.0 (2026-12-29)
 
 After the update, open **Change** at both the car and the charger and confirm the fault states; faults are not watched until then. Other settings, entity IDs and history are kept.

@@ -5,6 +5,7 @@
 from datetime import timedelta
 import json
 from pathlib import Path
+import re
 
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import Template
@@ -342,13 +343,16 @@ async def test_history_action_and_entities(hass, world):
     card = readme.split("content: |\n")[1].split("```")[0].replace("\n  ", "\n")
     rendered = Template(card, hass).async_render()
     assert rendered.count("| ONE | A |") == 2
-    example = load_yaml_dict(str(Path(__file__).parent.parent / "packages/ev_charging_example.yaml"))
     seen = []
     hass.services.async_register("notify", "notify", lambda call: seen.append(call.data["message"]))
-    assert await async_setup_component(hass, "automation", example)
+    packages = Path(__file__).parent.parent / "packages"
+    examples = [load_yaml_dict(str(packages / f"ev_charging_example{end}.yaml")) for end in ("", "_cs")]
+    rules = [rule | {"id": f"{n}_{rule['id']}"} for n, e in enumerate(examples) for rule in e["automation"]]
+    assert await async_setup_component(hass, "automation", {"automation": rules})
     hass.bus.async_fire("ev_charging_session_finished", result["sessions"][0])
+    hass.bus.async_fire("ev_charging_stop_required", result["sessions"][0])
     await world.settle()
-    assert "7.0 kWh" in seen[0]
+    assert sum("7.0 kWh" in text for text in seen) == 2 and len(seen) == 4
     assert names["sensor.a_total_provided_energy"] == "12.0" and names["sensor.one_number_of_sessions"] == "2"
 
 
@@ -363,8 +367,9 @@ def test_translations_complete():
     folder = Path(__file__).parent.parent / "custom_components/ev_charging/translations"
 
     def keys(value, path=""):
+        """Return every text with its placeholders."""
         return (
-            {path}
+            {(path, *sorted(re.findall(r"{\w+}", value)))}
             if not isinstance(value, dict)
             else {k for n, v in value.items() for k in keys(v, f"{path}.{n}")}
         )
