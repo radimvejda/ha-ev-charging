@@ -12,6 +12,8 @@ The integration is in English and Czech, see [Languages](#languages).
 
 Back up Home Assistant before the first installation and before every update.
 
+After an update and a restart, reload the page in the browser (Ctrl+F5) or close and reopen the mobile app. A page left open keeps the old texts and shows names such as `notify_panel` instead of new ones.
+
 ### Marketplace
 
 The Marketplace has been a part of Home Assistant since version 2026.11 and replaces HACS.

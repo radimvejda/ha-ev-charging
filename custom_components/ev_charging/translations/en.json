@@ -323,6 +323,7 @@
             },
             "data_description": {
               "notify_targets": "Notifications can be replaced and removed in the Home Assistant mobile app. Other recipients get an ordinary message.",
+              "notify_panel": "The message is also shown directly in Home Assistant, under Notifications with the bell in the sidebar.",
               "notify_events": "Faults are reported for cars and chargers that have fault states selected among the meanings of states.",
               "notify_session_info": "Energy, duration and state of charge when known."
             }

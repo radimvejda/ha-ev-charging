@@ -323,6 +323,7 @@
             },
             "data_description": {
               "notify_targets": "Nahradit a odstranit jde notifikace v mobilní aplikaci Home Assistant. Ostatním příjemcům přijde jen běžná zpráva.",
+              "notify_panel": "Oznámení se zobrazí i přímo v Home Assistantu, pod položkou Oznámení se zvonečkem v postranním panelu.",
               "notify_events": "Chyba se hlásí u vozů a nabíječek, které mají ve významu stavů vybrané chybové stavy.",
               "notify_session_info": "Energie, doba a stav baterie, pokud jsou známé."
             }

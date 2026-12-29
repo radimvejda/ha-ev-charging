@@ -11,6 +11,7 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Added
 
 - The form of a car and a charger shows the current value of every selected entity below its field, so you can see that it is the right one. The value of a newly selected entity is shown in the next step. No new sensors are created.
+- The setting **Show in the Notifications panel too** has a description.
 
 ### Changed
 
