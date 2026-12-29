@@ -6,7 +6,13 @@ Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části př
 
 Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zařízeních.
 
-## 0.4.1
+## 0.4.2
+
+### Nové
+
+- Integrace má vlastní ikonu, zobrazí se v Home Assistantu i v Marketplace.
+
+## 0.4.1 (29. 12. 2026)
 
 ### Repozitář
 

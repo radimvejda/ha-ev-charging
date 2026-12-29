@@ -16,8 +16,8 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # remove once the repository has topics and the integration has brand/icon.png
-          ignore: brands topics
+          # remove once the repository has topics
+          ignore: topics
 
   test:
     runs-on: ubuntu-latest
