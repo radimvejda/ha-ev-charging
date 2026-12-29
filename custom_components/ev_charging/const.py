@@ -44,6 +44,7 @@ SESSION_KEYS: Final = (
     "start_soc",
     "current_soc",
     "energy_provided",
+    "session_power_provided",
     "energy_useful",
     "power_useful",
     "efficiency",

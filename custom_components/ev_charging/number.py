@@ -83,8 +83,19 @@ class TargetSoc(EVEntity, NumberEntity):
 
     @property
     def native_value(self) -> float:
-        """Return the stored target."""
+        """Return the target that applies now: of the running session, otherwise of the car."""
+        if session := self.manager.car_session(self.device_id_key):
+            return self.manager.session_target(session) or 100
+        return self._stored
+
+    @property
+    def _stored(self) -> float:
         return self.manager.store.targets.get(self.device_id_key, 100)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, float]:
+        """Return the target of the car, which differs when the session has its own."""
+        return {"car_target": self._stored}
 
     async def async_set_native_value(self, value: float) -> None:
         """Store the target."""

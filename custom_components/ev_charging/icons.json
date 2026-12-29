@@ -19,7 +19,7 @@
       "target_soc": {"default": "mdi:battery-charging-high"},
       "requested_current": {"default": "mdi:current-ac"}
     },
-    "button": {"start": {"default": "mdi:play"}, "start_guest": {"default": "mdi:account-arrow-right"}, "stop": {"default": "mdi:stop"}},
+    "button": {"start": {"default": "mdi:play"}, "start_guest": {"default": "mdi:account-arrow-right"}, "stop": {"default": "mdi:stop"}, "end_session": {"default": "mdi:stop-circle-outline"}},
     "switch": {"charging_allowed": {"default": "mdi:play-pause"}}
   },
   "services": {

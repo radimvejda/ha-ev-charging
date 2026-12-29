@@ -26,8 +26,12 @@ async def test_started_from_integration(hass, world):
     await world.charge(None)
     assert _car(hass, world, "car_status").state == "charging"
     world.set("sensor.one_power", -9900, unit_of_measurement="W")
+    world.set("sensor.a_energy", 100.9, unit_of_measurement="kWh")
     await world.wait(60)
-    assert float(_car(hass, world, "car_power").state) == 9.9
+    # Numbers of the charger, not of the battery
+    assert float(_car(hass, world, "car_power").state) == 11
+    assert float(_car(hass, world, "car_energy").state) == 0.9
+    assert float(_car(hass, world, "session_power_provided", "A").state) == 11
     assert float(_car(hass, world, "start_soc").state) == 50
     assert dt_util.parse_datetime(_car(hass, world, "session_start").state)
     assert dt_util.parse_datetime(_car(hass, world, "expected_end").state) > dt_util.utcnow()
@@ -39,6 +43,7 @@ async def test_started_from_integration(hass, world):
     assert _car(hass, world, "car_status").state == "connected"
     assert float(_car(hass, world, "car_power").state) == 0
     assert _car(hass, world, "session_start").state == "unknown"
+    assert _car(hass, world, "car_energy").state == "unknown"
 
 
 async def test_started_from_car(hass, world):
@@ -59,11 +64,10 @@ async def test_unknown_charger(hass, world):
     """The car tells the truth even when its charger is not known, for example away from home."""
     m = await world.setup(car(), charger())
     world.set("binary_sensor.one_charging", "on")
-    world.set("sensor.one_power", 7000, unit_of_measurement="W")
     await world.settle()
     assert m.car_charger(world.id("ONE")) is None
     assert _car(hass, world, "car_status").state == "charging"
-    assert float(_car(hass, world, "car_power").state) == 7
+    assert _car(hass, world, "car_power").state == "unknown"
     world.set("binary_sensor.one_fault", "on")
     await world.settle()
     assert _car(hass, world, "car_status").state == "fault"

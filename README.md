@@ -140,9 +140,11 @@ Entities that would have nothing to show are not created.
 
 **Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device named after the charger, for example **Wallbox charging session**. These devices have their own group **Charging sessions** on the page of the integration, which it creates and maintains itself. Each charger has one permanent device, because entities in Home Assistant cannot appear and disappear with every session. Outside charging its values are unknown. Finished sessions are in the history.
 
-The car shows its own progress on whichever charger it is: **Charging status**, **Charging power**, the state of charge at the start, the start and the expected end. The status changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power is the power to the battery; when the car does not tell it, the power from the charger is used.
+The car shows its own progress on whichever charger it is: **Charging status**, **Power from the charger**, **Energy from the charger**, the state of charge at the start, the start and the expected end. A dashboard of the car can use them without knowing which charger it will be. The status changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power is 0 when the car does not charge; the other values are unknown then.
 
-The session shows its car, which is chosen only at the charger or at the car. Its only control is the target: **Session target charge** changes the target of this session only, the target of the car stays; it is available while a car with a known state of charge is charging, and a value the car already has is refused. While charging, a car can be selected only when it is unknown; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
+The session shows its car, which is chosen only at the charger or at the car. **Session target charge** changes the target of this session only. **Target charge** of the car shows the target that applies, so during such a session it shows the changed one and returns to its own value afterwards, which is in the attribute `car_target`. **Session target charge** is available while a car with a known state of charge is charging, and a value the car already has is refused. **End session** stops charging and writes the session to the history, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
+
+While charging, a car can be selected only when it is unknown; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
 
 The page of the charger shows its session under connected devices. While charging, the pages of the car, the guest and of **EV Charging** itself have the **Visit** button, which opens the running session. When several sessions run, it opens the page of the integration.
 
@@ -178,7 +180,7 @@ The start button of the car is optional. It is used in three cases:
 - The car does not start by itself within 45 s after the charger is turned on.
 - It is not clear which charger the car is at, and one of them may already supply power. The charger is then found by the start of charging.
 
-A start from the integration waits at most 5 s for fresh data from the car.
+A start from the integration waits at most 5 s for fresh data from the car before it turns the charger on. Data that come later are not lost: the state of charge at the start is corrected by the first fresh value within 5 minutes and 0.5 kWh.
 
 **End.** Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all.
 
@@ -243,7 +245,7 @@ current: sensor.car_battery_level          # the entity of the car itself
 target: number.my_car_target_charge
 max: 100
 graph:
-  intensity: sensor.my_car_charging_power
+  intensity: sensor.my_car_power_from_the_charger
   start_time: sensor.my_car_session_start
   end_time: sensor.my_car_expected_end
 ```

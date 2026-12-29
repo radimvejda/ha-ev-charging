@@ -36,6 +36,12 @@ async def test_target_of_session(hass, world):
     await target.async_set_native_value(70)
     await world.settle()
     assert m.session_target(world.session()) == 70 and m.store.targets[world.id("ONE")] == 90
+    # The car shows the target that applies and keeps its own.
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "number", "ev_charging", f"{world.id('ONE')}_target_soc"
+    )
+    assert float(hass.states.get(entity_id).state) == 70
+    assert hass.states.get(entity_id).attributes["car_target"] == 90
     with pytest.raises(ServiceValidationError):
         await target.async_set_native_value(50)
     assert world.session() and m.session_target(world.session()) == 70
@@ -44,6 +50,7 @@ async def test_target_of_session(hass, world):
     await world.settle()
     assert not world.session()
     assert _state(hass, world, "number", "session_target_soc") == "unavailable"
+    assert float(hass.states.get(entity_id).state) == 90
 
 
 async def test_only_unknown_car_can_be_selected(hass, world):
@@ -103,3 +110,28 @@ async def test_matched_car_stays(hass, world):
     assert m.assign_mode(world.id("A")) == "auto" and world.session().car_id == world.id("ONE")
     with pytest.raises(ServiceValidationError):
         await _select(hass, world, "Two")
+
+
+async def test_end_session(hass, world):
+    m = await world.setup(car(), charger())
+    assert _state(hass, world, "button", "end_session") == "unavailable"
+    await world.plug()
+    await world.charge()
+    button = _entity(hass, world, "button", "end_session")
+    assert button.available
+    await button.async_press()
+    await world.pause()
+    await world.wait(200)
+    assert not world.session() and hass.states.get("switch.a").state == "off"
+    assert m.store.history[-1]["end_reason"] == "stopped"
+    assert _state(hass, world, "button", "end_session") == "unavailable"
+
+
+async def test_end_session_that_cannot_be_stopped(hass, world):
+    """Charging goes on, so the session does too and the user is told."""
+    await world.setup(car(), charger(only=("connection", "state", "power")))
+    await world.plug()
+    await world.charge()
+    with pytest.raises(ServiceValidationError) as error:
+        await _entity(hass, world, "button", "end_session").async_press()
+    assert error.value.translation_key == "cannot_stop" and world.session()

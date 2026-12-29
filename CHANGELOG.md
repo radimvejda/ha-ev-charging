@@ -11,8 +11,9 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Added
 
 - The form of a car and a charger shows the current value of every selected entity below its field, so you can see that it is the right one. The value of a newly selected entity is shown in the next step. No new sensors are created.
-- The car shows its own progress on whichever charger it is: **Charging status**, **Charging power**, the state of charge at the start, the start and the expected end. The status changes right after the start. The README has an example for interval-slider-card.
-- The target can be changed directly at the charging session by **Session target charge**, for this session only. It replaces the sensor of the same name, so check dashboards and automations that used `sensor.…`; the new entity starts with `number.`.
+- The car shows its own progress on whichever charger it is: **Charging status**, **Power from the charger**, **Energy from the charger**, the state of charge at the start, the start and the expected end. The status changes right after the start. The README has an example for interval-slider-card.
+- The target can be changed directly at the charging session by **Session target charge**, for this session only. It replaces the sensor of the same name, so check dashboards and automations that used `sensor.…`; the new entity starts with `number.`. **Target charge** of the car shows the target that applies to the running session and returns to its own value afterwards.
+- The charging session has the button **End session** and shows **Provided power** too, measured or calculated from the energy counter.
 - The charging session shows its **Car**, or that it is a guest.
 - While charging, the pages of the car, the guest and of EV Charging have the **Visit** button that opens the running session. The page of the charger shows its session under connected devices.
 - The setting **Show in the Notifications panel too** has a description.
@@ -23,7 +24,7 @@ So far the versions have only passed simulated tests, not operation with real de
 - **Guest** is shown among cars on the page of the integration. It is still turned on in the main settings and never counts as a configured car when a car is matched. Entity IDs, history and totals are kept.
 - While charging, a car can be selected at the charger or at the car only when it is unknown. A known car, or a guest started on purpose, stays until charging ends. This applies to the action `assign_car` too.
 - **Last charging** is named **End of the last charging**, because it changes only when charging ends.
-- A start waits at most 5 s for fresh data from the car instead of 30 s. The state of charge at the start is corrected when the data come later.
+- A start waits at most 5 s for fresh data from the car instead of 30 s. Data that come later are still used: the state of charge at the start is corrected by the first fresh value within 5 minutes and 0.5 kWh.
 - The README and the changelog are in English. The example of rules in `packages` is available in both English and Czech.
 - The README describes how Home Assistant selects the language of the integration.
 

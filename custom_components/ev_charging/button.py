@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import EVChargingConfigEntry
-from .entity import EVEntity
+from .entity import EVEntity, SessionEntity
 
 
 async def async_setup_entry(
@@ -34,6 +34,10 @@ async def async_setup_entry(
         if charger.can_stop:
             entities.append(StopButton(manager, charger, "stop"))
         async_add_entities(entities, config_subentry_id=charger.id)
+        async_add_entities(
+            [EndSessionButton(manager, charger, "end_session")],
+            config_subentry_id=manager.sessions_subentry_id,
+        )
 
 
 class StartButton(EVEntity, ButtonEntity):
@@ -58,6 +62,15 @@ class StopButton(EVEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Stop the session."""
         self.manager.async_stop_charging(self.device_id_key)
+
+
+class EndSessionButton(SessionEntity, StopButton):
+    """End the running session: stop charging and write it to the history."""
+
+    @property
+    def available(self) -> bool:
+        """Return whether a session is running."""
+        return self.session is not None
 
 
 class StartCarButton(EVEntity, ButtonEntity):

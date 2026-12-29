@@ -378,6 +378,9 @@
       },
       "start_guest": {
         "name": "Nabíjet hosta"
+      },
+      "end_session": {
+        "name": "Ukončit relaci"
       }
     },
     "number": {
@@ -444,7 +447,10 @@
         }
       },
       "car_power": {
-        "name": "Výkon nabíjení"
+        "name": "Výkon z nabíječky"
+      },
+      "car_energy": {
+        "name": "Energie z nabíječky"
       },
       "car_charger": {
         "name": "Nabíječka"
@@ -453,6 +459,9 @@
         "name": "Konec posledního nabíjení"
       },
       "power_provided": {
+        "name": "Poskytnutý výkon"
+      },
+      "session_power_provided": {
         "name": "Poskytnutý výkon"
       },
       "power_useful": {
@@ -518,7 +527,7 @@
       "message": "Nabíječku {charger} nelze z Home Assistantu spustit."
     },
     "cannot_stop": {
-      "message": "Nabíječku {charger} ani vůz nelze z Home Assistantu zastavit."
+      "message": "Nabíječku {charger} ani vůz nelze z Home Assistantu zastavit. Nabíjení i relace pokračují, zastav nabíjení přímo u nabíječky nebo ve voze."
     },
     "not_connected": {
       "message": "K nabíječce {charger} není připojen vůz."

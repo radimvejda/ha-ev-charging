@@ -1497,15 +1497,10 @@ class ChargingManager:
         return None if rt.plugged is None else "connected" if rt.plugged else "disconnected"
 
     def car_power(self, car_id: str) -> float | None:
-        """Return charging power of a car in kW, None when it charges on an unknown charger without telling."""
-        charger_id = self.car_charger(car_id)
-        if self.car_session(car_id) is None:
-            if charger_id or not self.car_rt[car_id].charging:
-                return 0.0
-            power = readings.power_kw(self.hass, self.cars[car_id].entities.get("battery_power"))
-            return None if power is None else abs(power)
-        useful = self.useful_power(charger_id)
-        return self.provided_power(charger_id) if useful is None else useful
+        """Return power from the charger of a car in kW, None when it charges on an unknown one."""
+        if session := self.car_session(car_id):
+            return self.provided_power(session.charger_id)
+        return None if self.car_rt[car_id].charging and not self.car_charger(car_id) else 0.0
 
     def provided_power(self, charger_id: str) -> float | None:
         """Return power delivered by the charger in kW, measured or calculated from its counter."""

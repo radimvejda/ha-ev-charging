@@ -378,6 +378,9 @@
       },
       "start_guest": {
         "name": "Charge a guest"
+      },
+      "end_session": {
+        "name": "End session"
       }
     },
     "number": {
@@ -444,7 +447,10 @@
         }
       },
       "car_power": {
-        "name": "Charging power"
+        "name": "Power from the charger"
+      },
+      "car_energy": {
+        "name": "Energy from the charger"
       },
       "car_charger": {
         "name": "Charger"
@@ -453,6 +459,9 @@
         "name": "End of the last charging"
       },
       "power_provided": {
+        "name": "Provided power"
+      },
+      "session_power_provided": {
         "name": "Provided power"
       },
       "power_useful": {
@@ -518,7 +527,7 @@
       "message": "{charger} cannot be started from Home Assistant."
     },
     "cannot_stop": {
-      "message": "Neither {charger} nor the car can be stopped from Home Assistant."
+      "message": "Neither {charger} nor the car can be stopped from Home Assistant. Charging and its session go on; stop it at the charger or in the car."
     },
     "not_connected": {
       "message": "No car is connected to {charger}."
