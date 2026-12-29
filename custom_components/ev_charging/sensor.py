@@ -220,7 +220,7 @@ async def async_setup_entry(
                 or any(charger.measures_energy for charger in manager.chargers.values())
             )
         )
-        async_add_entities(guest)
+        async_add_entities(guest, config_subentry_id=manager.guest_subentry_id)
 
     common: list[EVEntity] = [RecentSessionsSensor(manager, None, "recent_sessions")]
     if entry.options.get(CONF_LIMIT_MODE, LIMIT_OFF) != LIMIT_OFF:

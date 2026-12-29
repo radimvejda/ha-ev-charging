@@ -32,6 +32,8 @@ CONF_LEGACY_ID: Final = "legacy_id"
 # Guest: a car that is not configured
 CONF_ALLOW_GUEST: Final = "allow_guest"
 GUEST_ID: Final = "guest"
+# Place of the guest on the page of the integration, created by the integration itself
+SUBENTRY_GUEST: Final = "guest"
 
 # Device with entities of the session on a charger
 SESSION_SUFFIX: Final = "_session"

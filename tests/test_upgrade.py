@@ -53,9 +53,9 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
 
     # Settings
     assert dict(entry.options) == old["options"]
-    assert [dict(sub.data) for sub in entry.subentries.values() if sub.subentry_type != "sessions"] == [
-        sub["data"] for sub in old["subentries"]
-    ]
+    assert [
+        dict(sub.data) for sub in entry.subentries.values() if sub.subentry_type in ("car", "charger")
+    ] == [sub["data"] for sub in old["subentries"]]
     assert m.guests and m.limit_budget == 22
 
     # Every entity lives on under the ID it had.

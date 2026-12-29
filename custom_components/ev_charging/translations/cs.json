@@ -273,6 +273,13 @@
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
       }
     },
+    "guest": {
+      "entry_type": "Vůz",
+      "initiate_flow": {
+        "user": "Hosta vytváří integrace podle hlavního nastavení"
+      },
+      "step": {}
+    },
     "sessions": {
       "entry_type": "Spravuje integrace",
       "initiate_flow": {

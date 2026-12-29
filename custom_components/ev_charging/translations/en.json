@@ -273,6 +273,13 @@
         "charger_signal_required": "Select at least a switch, charging detection, power or current."
       }
     },
+    "guest": {
+      "entry_type": "Car",
+      "initiate_flow": {
+        "user": "The guest is created by the integration according to its main settings"
+      },
+      "step": {}
+    },
     "sessions": {
       "entry_type": "Managed by the integration",
       "initiate_flow": {

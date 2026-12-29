@@ -157,7 +157,7 @@ Start it with the **Charge a guest** button of the charger, or with the action `
 
 Guests are allowed in the main settings of the integration, by default they are on. They can be forbidden for a particular charger.
 
-- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. The progress is on the **charging session** device of the charger. When you forbid guests, the device disappears and the totals stay stored.
+- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. It is shown among cars on the page of the integration, but it cannot be edited there and comes back when deleted. The progress is on the **charging session** device of the charger. When you forbid guests, the device disappears and the totals stay stored.
 - Guests forbidden: unidentified charging is stopped after 5 minutes, or after the longest response time if it is longer. The guest button and option are not shown.
 
 **Location** is not a condition for charging or matching. If you fill it in for a car, a car outside the zone of the charger is not assigned automatically. The zone is selected at the charger, the default is home. Exactly its radius applies, with nothing added. If the GPS in the garage points elsewhere, create a larger zone. It is mainly useful when you also charge the car elsewhere. An outdated location can delay the assignment, so leave it empty to begin with.

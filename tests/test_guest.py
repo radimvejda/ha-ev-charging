@@ -27,6 +27,8 @@ async def test_guest_device(hass, world):
     m = await world.setup(car(), charger())
     device = dr.async_get(hass).async_get_device_by_identifier(("ev_charging", "guest"), world.entry.entry_id)
     assert device.name == "Guest"
+    group = world.entry.subentries[device.config_subentry_id]
+    assert (group.subentry_type, group.title) == ("guest", "Guest") and list(m.cars) == [world.id("ONE")]
     await _charge_guest(world)
     assert _guest(hass, "car_charger").state == "A"
     await world.act("stop_charging", charger="A")
@@ -46,12 +48,58 @@ async def test_guest_device(hass, world):
         dr.async_get(hass).async_get_device_by_identifier(("ev_charging", "guest"), world.entry.entry_id)
         is None
     )
+    assert not [s for s in world.entry.subentries.values() if s.subentry_type == "guest"]
     button = f"{world.id('A')}_start_guest"
     assert er.async_get(hass).async_get_entity_id("button", "ev_charging", button) is None
     assert not world.manager.chargers[world.id("A")].guest_allowed
     hass.config_entries.async_update_entry(world.entry, options={"allow_guest": True})
     await world.settle()
     assert hass.config_entries.async_get_entry(entry_id) and _guest(hass, "total_sessions").state == "1"
+
+
+async def test_guest_moves_among_cars(hass, world, caplog):
+    """Until 0.6.0 the guest belonged to no subentry."""
+    caplog.set_level("WARNING")
+    await world.setup(car(), charger())
+    entities, devices = er.async_get(hass), dr.async_get(hass)
+    entry_id = world.entry.entry_id
+    device = devices.async_get_device_by_identifier(("ev_charging", "guest"), entry_id)
+    group = device.config_subentry_id
+    assert await hass.config_entries.async_unload(entry_id)
+    ids = {}
+    for entity in er.async_entries_for_device(entities, device.id):
+        ids[entity.unique_id] = f"sensor.my_{entity.unique_id}"
+        entities.async_update_entity(
+            entity.entity_id, device_id=None, config_subentry_id=None, new_entity_id=ids[entity.unique_id]
+        )
+    devices.async_update_device(device.id, new_config_subentry_id=None, name_by_user="Visitor")
+    for entity_id in ids.values():
+        entities.async_update_entity(entity_id, device_id=device.id)
+    hass.config_entries.async_remove_subentry(world.entry, group)
+    assert len(ids) == len(er.async_entries_for_device(entities, device.id)) == 5
+
+    async def check():
+        found = devices.async_get_device_by_identifier(("ev_charging", "guest"), entry_id)
+        assert found.id == device.id and found.name_by_user == "Visitor"
+        assert world.entry.subentries[found.config_subentry_id].subentry_type == "guest"
+        for unique_id, entity_id in ids.items():
+            entity = entities.async_get(entity_id)
+            assert entity.unique_id == unique_id and entity.device_id == found.id
+            assert entity.config_subentry_id == found.config_subentry_id and hass.states.get(entity_id)
+
+    assert await hass.config_entries.async_setup(entry_id)
+    await world.settle()
+    await check()
+    # Forbidden and allowed again, then deleted by hand.
+    for allowed in (False, True):
+        hass.config_entries.async_update_entry(world.entry, options={"allow_guest": allowed})
+        await world.settle()
+    await check()
+    found = devices.async_get_device_by_identifier(("ev_charging", "guest"), entry_id)
+    hass.config_entries.async_remove_subentry(world.entry, found.config_subentry_id)
+    await world.settle()
+    await check()
+    assert "different config subentry" not in caplog.text
 
 
 async def test_totals_from_older_history(hass, hass_storage, world):

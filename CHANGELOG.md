@@ -15,6 +15,7 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Changed
 
 - Devices with values of the running session are named **charging session** and have their own group **Charging sessions** on the page of the integration. Entity IDs and history are kept.
+- **Guest** is shown among cars on the page of the integration. It is still turned on in the main settings and never counts as a configured car when a car is matched. Entity IDs, history and totals are kept.
 - The README and the changelog are in English. The example of rules in `packages` is available in both English and Czech.
 - The README describes how Home Assistant selects the language of the integration.
 

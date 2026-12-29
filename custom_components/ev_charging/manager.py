@@ -142,7 +142,8 @@ class ChargingManager:
         self.hass = hass
         self.entry = entry
         self.guests = guests_allowed(entry)
-        # Group of the devices with sessions
+        # Places of the guest and of the devices with sessions
+        self.guest_subentry_id: str | None = None
         self.sessions_subentry_id: str | None = None
         self.cars: dict[str, Car] = {}
         self.chargers: dict[str, Charger] = {}

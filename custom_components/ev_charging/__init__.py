@@ -28,6 +28,7 @@ from .const import (
     SESSION_SUFFIX,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
+    SUBENTRY_GUEST,
     SUBENTRY_SESSIONS,
 )
 from .manager import ChargingManager
@@ -54,6 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EVChargingConfigEntry) -
     await manager.async_start()
     entry.runtime_data = manager
     _remove_guest(hass, manager)
+    manager.guest_subentry_id = await _async_group_guest(hass, manager)
     manager.sessions_subentry_id = await _async_group_sessions(hass, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
@@ -76,45 +78,66 @@ def _remove_guest(hass: HomeAssistant, manager: ChargingManager) -> None:
 
 
 async def _async_group_sessions(hass: HomeAssistant, manager: ChargingManager) -> str | None:
-    """Keep devices with sessions in a group of their own on the page of the integration.
+    """Keep devices with sessions in a group of their own on the page of the integration."""
+    registry = er.async_get(hass)
+    # Up to 0.5 the entities were on the charger, in 0.6.0 on a device in its subentry.
+    devices = {
+        f"{charger_id}{SESSION_SUFFIX}": [
+            entity_id
+            for key in SESSION_KEYS
+            if (entity_id := registry.async_get_entity_id("sensor", DOMAIN, f"{charger_id}_{key}"))
+        ]
+        for charger_id in manager.chargers
+    }
+    return await _async_group(hass, manager.entry, SUBENTRY_SESSIONS, "sessions", devices)
+
+
+async def _async_group_guest(hass: HomeAssistant, manager: ChargingManager) -> str | None:
+    """Show the guest among cars. It is not a car subentry, so it is never matched, edited or counted as one."""
+    devices = {}
+    if manager.guests:
+        # Until 0.6.0 the guest belonged to no subentry.
+        devices[GUEST_ID] = [
+            entity.entity_id
+            for entity in er.async_entries_for_config_entry(er.async_get(hass), manager.entry.entry_id)
+            if entity.unique_id.startswith(f"{GUEST_ID}_")
+        ]
+    return await _async_group(hass, manager.entry, SUBENTRY_GUEST, "guest", devices)
+
+
+async def _async_group(
+    hass: HomeAssistant, entry: ConfigEntry, kind: str, title: str, content: dict[str, list[str]]
+) -> str | None:
+    """Keep devices, given with their entities, in a subentry created by the integration.
 
     Home Assistant groups devices by subentries. Entities keep their IDs, settings and history.
     """
-    entry = manager.entry
-    group = next((s for s in entry.subentries.values() if s.subentry_type == SUBENTRY_SESSIONS), None)
-    if not manager.chargers:
+    group = next((s for s in entry.subentries.values() if s.subentry_type == kind), None)
+    if not content:
         if group:
             hass.config_entries.async_remove_subentry(entry, group.subentry_id)
         return None
     if group is None:
         texts = await async_texts(hass, "common")
         group = ConfigSubentry(
-            data=MappingProxyType({}),
-            subentry_type=SUBENTRY_SESSIONS,
-            title=texts["sessions"],
-            unique_id=SUBENTRY_SESSIONS,
+            data=MappingProxyType({}), subentry_type=kind, title=texts[title], unique_id=kind
         )
         hass.config_entries.async_add_subentry(entry, group)
     devices, entities = dr.async_get(hass), er.async_get(hass)
-    known = {(DOMAIN, f"{charger_id}{SESSION_SUFFIX}") for charger_id in manager.chargers}
+    known = {(DOMAIN, identifier) for identifier in content}
     for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
         if device.config_subentry_id == group.subentry_id and not device.identifiers & known:
             devices.async_remove_device(device.id)  # its charger was removed
-    for charger_id in manager.chargers:
-        # Up to 0.5 the entities were on the charger, in 0.6.0 on a device in its subentry.
+    for identifier, entity_ids in content.items():
         moved = [
-            entity.entity_id
-            for key in SESSION_KEYS
-            if (entity_id := entities.async_get_entity_id("sensor", DOMAIN, f"{charger_id}_{key}"))
-            and (entity := entities.async_get(entity_id))
-            and entity.config_subentry_id != group.subentry_id
+            entity_id
+            for entity_id in entity_ids
+            if (entity := entities.async_get(entity_id)) and entity.config_subentry_id != group.subentry_id
         ]
         # An entity must not be in another subentry than its device, so it is without one meanwhile.
         for entity_id in moved:
             entities.async_update_entity(entity_id, device_id=None, config_subentry_id=group.subentry_id)
-        device = devices.async_get_device_by_identifier(
-            (DOMAIN, f"{charger_id}{SESSION_SUFFIX}"), entry.entry_id
-        )
+        device = devices.async_get_device_by_identifier((DOMAIN, identifier), entry.entry_id)
         if device and device.config_subentry_id != group.subentry_id:
             devices.async_update_device(device.id, new_config_subentry_id=group.subentry_id)
         if device:
