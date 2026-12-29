@@ -59,7 +59,6 @@ from .const import (
 )
 from .states import (
     CHARGING,
-    CHARGING_FAULT,
     COMPLETE,
     CONNECTED,
     DISCONNECTED,
@@ -390,7 +389,7 @@ class DeviceFlow(ConfigSubentryFlow):
             f"{key}_{meaning}": (key, meaning)
             for key in present
             for meaning in self.state_keys[key]
-            if meaning not in (FAULT, CHARGING_FAULT) or last[self._entities[key]] == key
+            if meaning != FAULT or last[self._entities[key]] == key
         }
 
     def _suggested_states(self, fields: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
@@ -415,7 +414,7 @@ class DeviceFlow(ConfigSubentryFlow):
                 # Charging proves the cable, there is no need to choose it here too.
                 implied = {CHARGING, COMPLETE}
             elif meaning == FAULT and field in guessed:
-                implied = {CONNECTED, DISCONNECTED, CHARGING, COMPLETE, CHARGING_FAULT}
+                implied = {CONNECTED, DISCONNECTED, CHARGING, COMPLETE}
             else:
                 continue
             known = {value for other in same if fields[other][1] in implied for value in result[other]}
@@ -489,9 +488,9 @@ class CarFlow(DeviceFlow):
     entity_domains = CAR_ENTITIES
     settings = CAR_SETTINGS
     state_keys = {
-        "plugged_in": [CONNECTED, DISCONNECTED, FAULT, CHARGING_FAULT],
-        "charging": [CHARGING, FAULT, CHARGING_FAULT],
-        "fault": [FAULT, CHARGING_FAULT],
+        "plugged_in": [CONNECTED, DISCONNECTED, FAULT],
+        "charging": [CHARGING, FAULT],
+        "fault": [FAULT],
     }
 
 

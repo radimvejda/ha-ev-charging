@@ -49,7 +49,7 @@
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
+            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří."
           }
         },
         "reconfigure": {
@@ -83,7 +83,7 @@
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
+            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří."
           }
         },
         "states": {
@@ -96,8 +96,7 @@
               "data": {
                 "plugged_in_connected": "Připojený",
                 "plugged_in_disconnected": "Odpojený",
-                "plugged_in_fault": "Obecná chyba (jen upozorní)",
-                "plugged_in_charging_fault": "Chyba nabíjení (ukončí nabíjení)"
+                "plugged_in_fault": "Chyba bránící nabíjení (nepovinné)"
               }
             },
             "charging": {
@@ -105,16 +104,14 @@
               "description": "Aktuální stav: {charging_state}. Vyber stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
               "data": {
                 "charging_charging": "Probíhá",
-                "charging_fault": "Obecná chyba (jen upozorní)",
-                "charging_charging_fault": "Chyba nabíjení (ukončí nabíjení)"
+                "charging_fault": "Chyba bránící nabíjení (nepovinné)"
               }
             },
             "fault": {
               "name": "Chyba: {fault_name}",
-              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu, podle toho, zda brání nabíjení.",
+              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu bránící nabíjení.",
               "data": {
-                "fault_fault": "Obecná chyba (jen upozorní)",
-                "fault_charging_fault": "Chyba nabíjení (ukončí nabíjení)"
+                "fault_fault": "Chyba bránící nabíjení (nepovinné)"
               }
             }
           }
@@ -284,7 +281,7 @@
         "sections": {
           "notify": {
             "name": "Notifikace",
-            "description": "Chyba nabíječky nebo chyba nabíjení u vozu ukončí nabíjení a nedovolí nové. Obecná chyba vozu jen upozorní. Notifikace zmizí, když přestane platit.",
+            "description": "Chyba nabíječky nebo chyba vozu bránící nabíjení ukončí nabíjení a nedovolí nové. Notifikace zmizí, když přestane platit.",
             "data": {
               "notify_enabled": "Posílat notifikace",
               "notify_targets": "Příjemci",
@@ -604,7 +601,6 @@
     "fault_title": "{device}: chyba",
     "fault": "Zařízení hlásí chybu.",
     "fault_state": "Hlášený stav: {state}.",
-    "running": "Probíhá nabíjení: {car}, {charger}.",
     "start_title": "Nabíjení začalo",
     "start": "{car} se nabíjí na {charger}.",
     "soc": "Baterie {soc} %.",

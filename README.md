@@ -44,7 +44,7 @@ Povinný je u vozu jen název. U nabíječky je potřeba aspoň jeden údaj z t�
 | Stav baterie (SOC) | cíl nabíjení, odhady | `sensor.car_battery_level` |
 | Detekce kabelu | jen zda je kabel připojený | `binary_sensor.car_plug` |
 | Detekce nabíjení | jen zda nabíjení probíhá | `binary_sensor.car_charging` |
-| Entita s chybou | nepovinná; jen když vůz hlásí chyby samostatnou entitou | `sensor.car_fault` |
+| Entita s chybou | nepovinná; jen když vůz hlásí chyby nabíjení samostatnou entitou | `sensor.car_fault` |
 | Výkon do baterie | užitečný výkon | `sensor.car_battery_power` |
 | Čítač energie do baterie | užitečná energie | `sensor.car_charged_energy`; když ho vůz nemá, nech prázdné |
 | Čas poslední telemetrie | pozná zastaralé údaje | `sensor.car_last_updated` |
@@ -162,8 +162,9 @@ Spustíš ho tlačítkem **Nabíjet hosta** u nabíječky, nebo akcí `start_cha
 | Chyba | Co se stane |
 |---|---|
 | nabíječky | nabíjení skončí a do odeznění nejde spustit nové ani přiřadit vůz |
-| vozu, chyba nabíjení | totéž, ale jen pro tento vůz |
-| vozu, obecná | jen přijde notifikace, nabíjení pokračuje |
+| vozu | totéž, ale jen pro tento vůz |
+
+U vozu vyber jen stavy, které brání nabíjení. Obecné chyby vozu do integrace nepatří.
 
 Nabíjení ukončí až chyba, která trvá aspoň 10 sekund. Nové nabíjení se nespustí hned od jejího začátku. Když je entita s chybou nedostupná, platí poslední známý stav.
 

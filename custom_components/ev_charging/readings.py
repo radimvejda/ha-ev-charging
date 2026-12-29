@@ -15,7 +15,7 @@ from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
 
 from .const import CHARGING_CURRENT_A, CHARGING_POWER_KW, HOME_ZONE
 from .models import Car, Charger, Device
-from .states import CHARGING, CHARGING_FAULT, COMPLETE, CONNECTED, DISCONNECTED, FAULT
+from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT
 
 
 def state_of(hass: HomeAssistant, entity_id: str | None) -> State | None:
@@ -116,13 +116,11 @@ def _shared(device: Device, key: str, other: str) -> bool:
     return device.has(key) and device.entities.get(key) == device.entities.get(other)
 
 
-def fault_states(
-    hass: HomeAssistant, device: Device, kinds: tuple[str, ...] = (FAULT, CHARGING_FAULT)
-) -> list[State] | None:
+def fault_states(hass: HomeAssistant, device: Device) -> list[State] | None:
     """Return states by which a car or charger reports a fault, None when it is not known."""
     result, unknown = [], False
     for key, entity_id in device.entities.items():
-        if not (faults := [value for kind in kinds for value in device.states.get(f"{key}_{kind}", [])]):
+        if not (faults := device.states.get(f"{key}_{FAULT}")):
             continue
         if (state := state_of(hass, entity_id)) is None:
             unknown = True

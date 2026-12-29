@@ -107,14 +107,14 @@ async def test_fault_is_replaced_and_removed(hass, world, phone):
     ]
 
 
-async def test_general_fault_of_car_does_not_stop_charging(hass, world, phone):
+async def test_ended_by_fault_of_car(hass, world, phone):
     await world.setup(car(), charger(), **options("fault"))
     await world.plug()
     await world.charge()
     world.set("binary_sensor.one_fault", "on")
     await world.wait(20)
-    ((_, text, _),) = phone()
-    assert "Charging: ONE, A." in text and world.session() and ("turn_off", "switch.a") not in world.calls
+    ((title, text, _),) = phone()
+    assert title == "ONE: fault" and "Charging was ended: ONE." in text
 
 
 async def test_ended_by_fault(hass, world, phone):

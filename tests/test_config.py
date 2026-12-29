@@ -98,7 +98,6 @@ async def test_add_devices_over_http(hass, hass_client, world):
             "plugged_in_connected": ["on"],
             "plugged_in_disconnected": ["off"],
             "plugged_in_fault": [],
-            "plugged_in_charging_fault": [],
         }
     }
     assert flow["data_schema"][0]["schema"][0]["selector"]["constant"]["value"] == "binary_sensor.one_plug"
@@ -172,7 +171,6 @@ async def test_add_devices_over_http(hass, hass_client, world):
             f"plugged_in_{new}": ["off", "on"],
             f"plugged_in_{old}": [],
             "plugged_in_fault": [],
-            "plugged_in_charging_fault": [],
         }
     await world.settle()
 

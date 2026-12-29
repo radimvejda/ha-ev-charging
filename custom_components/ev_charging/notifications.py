@@ -67,7 +67,6 @@ class Notifier:
         self._info = bool(options.get(NOTIFY_SESSION_INFO))
         self._events = set(options.get(NOTIFY_EVENTS, [])) if options.get(NOTIFY_ENABLED) else set()
         self._texts: dict[str, str] = {}
-        self._fault_since: dict[str, datetime] = {}
         self._finished: list[dict[str, Any]] = []
         self._panel_restored = False
         self._lock = asyncio.Lock()
@@ -120,9 +119,8 @@ class Notifier:
         if faults is None:
             return True  # an unavailable entity says nothing new
         if not faults:
-            self._fault_since.pop(device.id, None)
             return False
-        since = self._fault_since.setdefault(device.id, now)
+        since = self._manager.fault_since(device.id) or now
         if tag in self._store.notified or now - since >= FAULT_DELAY:
             # A switch-like entity says only that there is a fault, not which one.
             names = sorted({state.state for state in faults if state.state not in ("on", "off")})
@@ -165,9 +163,6 @@ class Notifier:
 
     def _fault_text(self, device: Device, names: list[str]) -> tuple[str, str]:
         parts = [self._text("fault_state", state=", ".join(names)) if names else self._text("fault")]
-        session = next(
-            (s for s in self._manager.sessions.values() if device.id in (s.charger_id, s.car_id)), None
-        )
         ended = next(
             (
                 s
@@ -182,10 +177,6 @@ class Notifier:
             parts.append(self._text("interrupted", car=self._car(record)))
             if self._info:
                 parts.append(self._energy(record))
-        elif self._info and session and session.charging_started:
-            record = self._manager.describe(session)
-            parts.append(self._text("running", car=self._car(record), charger=record["charger"]))
-            parts.append(self._energy(record))
         return self._text("fault_title", device=device.name), self._join(parts)
 
     def _start_text(self, session: Session) -> tuple[str, str]:

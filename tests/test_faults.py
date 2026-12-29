@@ -60,25 +60,26 @@ async def test_unavailable_entity_keeps_fault(hass, world):
     assert world.manager.status(world.id("A")) == "fault"
 
 
-@pytest.mark.parametrize(("fault", "ends"), [("on", False), ("charging", True)])
-async def test_car_fault(hass, world, fault, ends):
-    await world.setup(car(), charger())
+async def test_car_fault(hass, world):
+    await world.setup(car(), car("TWO"), charger())
     await world.plug()
-    await world.act("start_charging", charger="A")
+    await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
-    world.set("binary_sensor.one_fault", fault)
+    # A fault of another car changes nothing.
+    world.set("binary_sensor.two_fault", "on")
     await world.wait(20)
-    assert (world.session() is None) is ends
-    if ends:
-        assert world.calls[-1] == ("turn_off", "switch.a")
-        await world.pause()
-        with pytest.raises(ServiceValidationError, match="ONE reports a fault"):
-            await world.act("start_charging", charger="A")
-        await world.wait(200)
-        assert world.manager.store.history[-1]["end_reason"] == "car_fault"
-        world.set("binary_sensor.one_fault", "off")
+    assert world.session()
+    world.set("binary_sensor.one_fault", "on")
+    await world.wait(20)
+    assert not world.session() and world.calls[-1] == ("turn_off", "switch.a")
+    await world.pause()
+    with pytest.raises(ServiceValidationError, match="ONE reports a fault"):
         await world.act("start_charging", charger="A")
-        assert world.session()
+    await world.wait(200)
+    assert world.manager.store.history[-1]["end_reason"] == "car_fault"
+    world.set("binary_sensor.one_fault", "off")
+    await world.act("start_charging", charger="A")
+    assert world.session()
 
 
 async def test_fault_while_waiting_for_power(hass, world):

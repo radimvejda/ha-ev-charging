@@ -55,7 +55,6 @@ def car(name="ONE", *, drop=(), capacity=40, **settings):
                 "plugged_in_disconnected": ["off"],
                 "charging_charging": ["on"],
                 "fault_fault": ["on"],
-                "fault_charging_fault": ["charging"],
             },
             "settings": {"battery_capacity_kwh": capacity, "phases": 3, **settings},
         },

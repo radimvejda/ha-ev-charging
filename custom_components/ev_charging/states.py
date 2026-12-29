@@ -11,8 +11,6 @@ CONNECTED = "connected"
 CHARGING = "charging"
 COMPLETE = "complete"
 FAULT = "fault"
-# A fault of a car that prevents charging, unlike any other fault of the car.
-CHARGING_FAULT = "charging_fault"
 
 # Vocabulary of the standard Tuya EV charger category.
 TUYA_WORK_STATE = {

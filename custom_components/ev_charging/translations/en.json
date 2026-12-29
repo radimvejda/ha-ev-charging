@@ -49,7 +49,7 @@
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
             "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "fault": "Optional. Fill in only if the car reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+            "fault": "Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
           }
         },
         "reconfigure": {
@@ -83,7 +83,7 @@
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
             "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "fault": "Optional. Fill in only if the car reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+            "fault": "Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
           }
         },
         "states": {
@@ -96,8 +96,7 @@
               "data": {
                 "plugged_in_connected": "Connected",
                 "plugged_in_disconnected": "Disconnected",
-                "plugged_in_fault": "General fault (only reported)",
-                "plugged_in_charging_fault": "Charging fault (ends charging)"
+                "plugged_in_fault": "Fault that prevents charging (optional)"
               }
             },
             "charging": {
@@ -105,16 +104,14 @@
               "description": "Current state: {charging_state}. Select the states in which charging is in progress. All others mean that it is not.",
               "data": {
                 "charging_charging": "In progress",
-                "charging_fault": "General fault (only reported)",
-                "charging_charging_fault": "Charging fault (ends charging)"
+                "charging_fault": "Fault that prevents charging (optional)"
               }
             },
             "fault": {
               "name": "Fault: {fault_name}",
-              "description": "Current state: {fault_state}. Select the states that mean a fault by whether it prevents charging.",
+              "description": "Current state: {fault_state}. Select the states that mean a fault that prevents charging.",
               "data": {
-                "fault_fault": "General fault (only reported)",
-                "fault_charging_fault": "Charging fault (ends charging)"
+                "fault_fault": "Fault that prevents charging (optional)"
               }
             }
           }
@@ -284,7 +281,7 @@
         "sections": {
           "notify": {
             "name": "Notifications",
-            "description": "A fault of a charger or a charging fault of a car ends charging and does not allow a new one. A general fault of a car is only reported. A notification disappears once it no longer applies.",
+            "description": "A fault of a charger or a fault of a car that prevents charging ends charging and does not allow a new one. A notification disappears once it no longer applies.",
             "data": {
               "notify_enabled": "Send notifications",
               "notify_targets": "Recipients",
@@ -604,7 +601,6 @@
     "fault_title": "{device}: fault",
     "fault": "The device reports a fault.",
     "fault_state": "Reported state: {state}.",
-    "running": "Charging: {car}, {charger}.",
     "start_title": "Charging started",
     "start": "{car} is charging at {charger}.",
     "soc": "Battery {soc} %.",

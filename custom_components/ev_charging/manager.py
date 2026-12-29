@@ -72,7 +72,6 @@ from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
 from .models import Car, Charger, CounterPower, Session
 from .notifications import Notifier
-from .states import CHARGING_FAULT
 from .storage import SessionStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -120,7 +119,6 @@ class CarRuntime:
     unplugged_at: datetime | None = None
     charging_at: datetime | None = None
     charging_since: datetime | None = None
-    # Start of the present fault of charging; other faults of the car are only reported.
     fault_since: datetime | None = None
     last_poll: datetime | None = None
     polling: bool = False
@@ -273,7 +271,7 @@ class ChargingManager:
             rt.unplugged_at = now
         if charging is True and rt.charging is False and not first:
             rt.charging_at = now
-        if (faults := readings.fault_states(self.hass, car, (CHARGING_FAULT,))) is not None:
+        if (faults := readings.fault_states(self.hass, car)) is not None:
             rt.fault_since = (rt.fault_since or now) if faults else None
         if plugged is not None:
             rt.plugged = plugged
@@ -477,6 +475,11 @@ class ChargingManager:
         if car_id and (since := self.car_rt[car_id].fault_since):
             return "car_fault", since
         return None
+
+    def fault_since(self, device_id: str) -> datetime | None:
+        """Return since when a car or charger reports a fault."""
+        rt = self.charger_rt.get(device_id) or self.car_rt[device_id]
+        return rt.fault_since
 
     def _check_fault(self, charger_id: str, car_id: str | None) -> None:
         if fault := self._fault(charger_id, car_id):
