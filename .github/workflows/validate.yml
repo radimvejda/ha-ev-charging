@@ -16,8 +16,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # remove once the repository has topics
-          ignore: topics
 
   test:
     runs-on: ubuntu-latest
