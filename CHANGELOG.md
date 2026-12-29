@@ -1,18 +1,30 @@
 # Changelog
 
-Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části **Nevydáno** a při přípravě verze se přesune pod její číslo. Testovací verze, například `0.4.0-beta.1`, používá část `0.4.0`. Popis vydání na GitHubu se vyplňuje z tohoto souboru.
+Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části připravované verze. Popis vydání na GitHubu se skládá z tohoto souboru: beta obsahuje změny od posledního vydání, plná verze všechny změny od poslední plné verze.
+
+Část `### Od poslední plné verze` je krátký souhrn pro plné vydání. Zobrazí se nahoře a změny podle verzí se pod ním sbalí. Beta ji vynechá.
 
 Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zařízeních.
 
+## 0.4.1
+
+### Repozitář
+
+- Verze se vydávají workflow **Prepare release**: beta z větve `dev`, plná verze z `main`. Před zveřejněním proběhnou všechny kontroly.
+- Každá změna se kontroluje automaticky: formát, testy a pravidla Home Assistantu a HACS.
+- Číslo verze integrace je u bety i plné verze stejné, liší se jen značka vydání.
+
 ## 0.4.0 (28. 12. 2026)
 
-**Změněno**
+### Změněno
+
 - Detekce kabelu a detekce nabíjení jsou oddělené, u vozu i nabíječky. Entita pro kabel určuje jen kabel, entita pro nabíjení jen nabíjení. Připojení a nabíjení se vyhodnotí z kombinace obou.
 - Pokud nabíječka hlásí obojí jednou entitou, vybere se v obou polích.
 - Stav, který není označený jako nabíjení, znamená, že nabíjení neprobíhá.
 - Při automatickém přiřazení zbývající dvojice se ověřuje, zda si údaje o nabíjení vozu a nabíječky neodporují.
 
-**Repozitář**
+### Repozitář
+
 - Release notes se přejmenovaly na `CHANGELOG.md`.
 - Pro novou verzi se automaticky připraví koncept vydání se značkou, názvem a popisem z tohoto souboru.
 
@@ -22,57 +34,68 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 
 První veřejná testovací verze.
 
-**Nové**
+### Nové
+
 - Veřejný repozitář pod licencí GPL-3.0-or-later, instalace přes Marketplace.
 
-**Změněno**
+### Změněno
+
 - README používá obecné příklady entit.
 
 Nabíjení a párování se proti 0.3.3 nezměnily.
 
 ## 0.3.4 (28. 12. 2026)
 
-**Nové**
+### Nové
+
 - Soubor `hacs.json` pro instalaci přes Marketplace.
 
-**Opraveno**
+### Opraveno
+
 - Odkaz na dokumentaci v integraci vede na její repozitář místo obecné stránky Home Assistantu.
 
 ## 0.3.3 (28. 12. 2026)
 
-**Změněno**
+### Změněno
+
 - Kontrola polohy používá přesně vybranou zónu. Přídavek 500 m a přičítání nepřesnosti GPS se zrušily.
 
 **Po aktualizaci:** pokud u vozu používáš polohu, ověř, že zóna pokrývá i to, kam vůz v garáži ukazuje.
 
 ## 0.3.2 (28. 12. 2026)
 
-**Nové**
+### Nové
+
 - Tlačítko **Nabíjet hosta** u každé nabíječky, která má hosta povoleného a jde spustit.
 - Akce `start_charging` má volbu `guest`.
 - U nabíječky lze zvolit zónu pro kontrolu polohy vozu, výchozí je domov.
 
-**Změněno**
+### Změněno
+
 - Poloha se posuzuje vůči zóně nabíječky a počítá s nepřesností GPS. Bez vyplněné polohy se nic nekontroluje.
 - Při zakázaném hostu se volba Host nenabízí a akce ji odmítne.
 
-**Opraveno**
+### Opraveno
+
 - U nabíječky bez informace o připojení zůstávalo označení hosta i pro další nabíjení.
 
 **Po aktualizaci:** nic není nutné měnit. Pokud máš u vozu vyplněnou polohu a nepotřebuješ ji, můžeš ji odebrat.
 
 ## 0.3.1 (28. 12. 2026)
 
-**Nové**
+### Nové
+
 - Nejdelší odezva se nastavuje u vozu i nabíječky (10 až 1800 s, výchozí 180 s).
 
-**Změněno**
+### Změněno
+
 - Když je host povolený, zbývající dvojice se nepřiřazuje automaticky.
 - Nerozpoznané nabíjení se při povoleném hostu zapíše do historie jako host.
 
 ## 0.3.0 (28. 12. 2026)
 
-**Nové**
+### Nové
+
 - Vozy a nabíječky jsou samostatná zařízení s vlastními entitami, přidávají se a upravují v UI.
 - Chybějící entity vypnou jen funkce, které je potřebují.
 - Poskytnutý a užitečný výkon a energie, účinnost, odhad konce.
@@ -80,10 +103,12 @@ Nabíjení a párování se proti 0.3.3 nezměnily.
 - Volitelný omezovač celkového příkonu, pevný nebo podle entity.
 - Přepínač **Nabíjení povoleno** a číslo **Požadovaný proud** pro řízení zvenku.
 
-**Opraveno**
+### Opraveno
+
 - Všechny kritické chyby z prověrky 0.2.0, například zapnutí nabíječky po stopu, ztracený cíl SOC a nabíjení druhého vozu pod prvním.
 
-**Nekompatibilní změny**
+### Nekompatibilní změny
+
 - Akce používají `charger` a `car` místo `charger_id` a `car_id`.
 - `pair` a `unpair` nahrazuje `assign_car`, `set_target_soc` nahrazuje `set_target`, `start_from_vehicle` se zrušila.
 - Senzory `ev_pairs`, `ev_sessions` a `ev_statistics` se odstraní.

@@ -1,4 +1,4 @@
-# EV Charging Session Manager 0.4.0-beta.2
+# EV Charging Session Manager
 
 Integrace pro Home Assistant, která propojí vůz s nabíječkou, spustí a zastaví nabíjení, sleduje jeho průběh a ukládá historii. S vozy ani nabíječkami nekomunikuje přímo. Pracuje jen s entitami, které jí přiřadíš v UI, takže nezáleží na značce.
 
@@ -199,11 +199,22 @@ Omezovač příkonu má před požadovaným proudem vždy přednost.
 
 Přehled změn je v [CHANGELOG.md](CHANGELOG.md).
 
-## Testy
+## Vývoj a vydávání verzí
 
-V `tests/`, spouštějí se přes `pytest-homeassistant-custom-component`. Pro používání integrace nejsou potřeba.
+Změny se připravují ve větvi `dev`, plné verze vycházejí z `main`. Číslo verze je v `manifest.json`, popis změn v `CHANGELOG.md`.
 
-Kontrola `hassfest` nehlásí žádný nedostatek.
+1. **Beta:** v **Actions → Prepare release → Run workflow** vyber větev `dev` a typ `beta`. Vznikne například prerelease `v0.4.1-beta`.
+2. **Plná verze:** slouč `dev` do `main`, spusť stejný workflow z větve `main` s typem `full`. Vznikne `v0.4.1`.
+
+Workflow nejdřív spustí všechny kontroly. Když projdou, vydání rovnou zveřejní se značkou, názvem i popisem. Pro další betu je potřeba zvýšit číslo verze.
+
+Testy se spouštějí takto, pro používání integrace nejsou potřeba:
+
+```bash
+uv venv --python 3.14
+uv pip install --no-deps -r tests/requirements.txt
+.venv/bin/python tests/run.py
+```
 
 ## Licence
 

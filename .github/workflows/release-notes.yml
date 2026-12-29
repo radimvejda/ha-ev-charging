@@ -1,0 +1,26 @@
+name: Release notes
+
+# Fills in the empty description of a release published by hand, see .github/scripts/release-notes.sh. A description
+# written by hand is kept. Releases made by the Prepare release workflow have their description already.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release-notes:
+    if: github.event.release.body == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Copy the changelog sections to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          .github/scripts/release-notes.sh "$TAG" "$PRERELEASE" > "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

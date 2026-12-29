@@ -1,0 +1,23 @@
+name: Checks
+description: Formatting, lint, tests and the validation of the integration by Home Assistant
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.14"
+    - name: Install
+      shell: bash
+      run: |
+        python -m pip install --quiet uv
+        python -m uv pip install --system --quiet --no-deps -r tests/requirements.txt
+    - name: Format and lint
+      shell: bash
+      run: |
+        ruff format --check custom_components tests
+        ruff check custom_components tests
+    - name: Tests
+      shell: bash
+      run: python tests/run.py
+    - uses: home-assistant/actions/hassfest@master
