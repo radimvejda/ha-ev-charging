@@ -1,10 +1,11 @@
 # Copyright (C) 2026 radimvejda
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Choice of the car connected to a charger."""
+"""Choice of the car connected to a charger, from either side."""
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
@@ -14,16 +15,28 @@ from . import EVChargingConfigEntry
 from .const import AssignMode
 from .entity import EVEntity
 from .manager import ChargingManager
-from .models import Charger
+from .models import Car, Charger, Device
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: EVChargingConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    """Add a selector to every charger."""
+    """Add a selector to every charger and car."""
     manager = entry.runtime_data
     for charger in manager.chargers.values():
         async_add_entities([CarSelect(manager, charger)], config_subentry_id=charger.id)
+    if manager.chargers:
+        for car in manager.cars.values():
+            async_add_entities([ChargerSelect(manager, car)], config_subentry_id=car.id)
+
+
+def _by_name(devices: Mapping[str, Device]) -> dict[str, str]:
+    """Return IDs by names that are unique."""
+    names = Counter(device.name for device in devices.values())
+    return {
+        device.name if names[device.name] == 1 else f"{device.name} ({device.id[-4:]})": device.id
+        for device in devices.values()
+    }
 
 
 class CarSelect(EVEntity, SelectEntity):
@@ -32,11 +45,7 @@ class CarSelect(EVEntity, SelectEntity):
     def __init__(self, manager: ChargingManager, charger: Charger) -> None:
         """Prepare options."""
         super().__init__(manager, charger, "car_selection")
-        names = Counter(car.name for car in manager.cars.values())
-        self._cars = {
-            car.name if names[car.name] == 1 else f"{car.name} ({car.id[-4:]})": car.id
-            for car in manager.cars.values()
-        }
+        self._cars = _by_name(manager.cars)
         self._attr_options = [AssignMode.AUTO.value, *self._cars]
         if charger.guest_allowed:
             self._attr_options.append(AssignMode.GUEST.value)
@@ -58,3 +67,26 @@ class CarSelect(EVEntity, SelectEntity):
             self.manager.async_assign(self.device_id_key, AssignMode.MANUAL, car_id)
         else:
             self.manager.async_assign(self.device_id_key, AssignMode(option))
+
+
+class ChargerSelect(EVEntity, SelectEntity):
+    """The charger a car is on, whether it was matched or chosen."""
+
+    def __init__(self, manager: ChargingManager, car: Car) -> None:
+        """Prepare options."""
+        super().__init__(manager, car, "charger_selection")
+        self._chargers = _by_name(manager.chargers)
+        self._attr_options = [AssignMode.AUTO.value, *self._chargers]
+
+    @property
+    def current_option(self) -> str:
+        """Return the charger of the car."""
+        charger_id = self.manager.car_charger(self.device_id_key)
+        for name, option_id in self._chargers.items():
+            if option_id == charger_id:
+                return name
+        return AssignMode.AUTO.value
+
+    async def async_select_option(self, option: str) -> None:
+        """Assign the charger."""
+        self.manager.async_assign_charger(self.device_id_key, self._chargers.get(option))

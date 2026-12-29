@@ -11,6 +11,7 @@ Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zaří
 ### Nové
 
 - Host se povoluje v hlavním nastavení integrace. Po zapnutí vznikne zařízení **Host** s počtem nabíjení, energií, dobou, posledním nabíjením a nabíječkou, na které právě je. Údaje pocházejí z nabíječek, součty se doplní i z dosavadní historie.
+- Vůz má vlastní ovládání: **Spustit nabíjení**, **Zastavit nabíjení** a **Výběr nabíječky**. Výběr ukazuje nabíječku, ke které je vůz právě přiřazený.
 
 ### Změněno
 

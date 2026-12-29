@@ -281,10 +281,8 @@ class CarChargerSensor(EVEntity, SensorEntity):
                 if self.manager.assign_mode(charger_id) == AssignMode.GUEST
             ]
             return ", ".join(names) or None
-        for charger_id, charger in self.manager.chargers.items():
-            if self.manager.assigned_car(charger_id) == self.device_id_key:
-                return charger.name
-        return None
+        charger_id = self.manager.car_charger(self.device_id_key)
+        return self.manager.chargers[charger_id].name if charger_id else None
 
 
 class PowerSensor(EVEntity, SensorEntity):

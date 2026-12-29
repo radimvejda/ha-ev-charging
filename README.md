@@ -138,6 +138,8 @@ Při zbývající dvojici se ověřuje i nabíjení. Vůz, který se nabíjí, z
 
 Jinak se nic neodhaduje a vůz vybereš v entitě **Výběr vozu**. Volba platí do odpojení kabelu.
 
+Totéž jde i od vozu. **Výběr nabíječky** ukazuje nabíječku, ke které je vůz přiřazený, a dovolí vybrat jinou. „Automaticky“ znamená, že přiřazený není. Nabíječku, která hlásí odpojený kabel, vybrat nejde. **Spustit nabíjení** u vozu použije přiřazenou nabíječku. Když vůz přiřazený není, použije ji jen tehdy, když připadá v úvahu jediná, jinak tě vyzve k výběru.
+
 **Nejdelší odezva** se nastavuje zvlášť u vozu i nabíječky, výchozí je 180 s. Platí delší z obou hodnot. Porovnává se čas, kdy se změna objevila v Home Assistantu, ne časové razítko z vozu. Nastav ji podle nejpomalejšího běžného hlášení. Delší odezva zvyšuje šanci, že se dvě události blízko sebe nerozliší a vůz bude nutné vybrat ručně.
 
 **Host** je vůz, který v integraci není nastavený. Nemá SOC, kapacitu ani cíl v procentech, lze mu ale zadat cíl v kWh.

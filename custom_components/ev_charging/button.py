@@ -15,9 +15,17 @@ from .entity import EVEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: EVChargingConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    """Add buttons the charger can support."""
+    """Add buttons the devices can support."""
     manager = entry.runtime_data
-    for charger in manager.chargers.values():
+    chargers = manager.chargers.values()
+    for car in manager.cars.values():
+        buttons: list[EVEntity] = []
+        if any(charger.can_start for charger in chargers):
+            buttons.append(StartCarButton(manager, car, "start"))
+        if any(charger.can_stop or car.has("stop_button") for charger in chargers):
+            buttons.append(StopCarButton(manager, car, "stop"))
+        async_add_entities(buttons, config_subentry_id=car.id)
+    for charger in chargers:
         entities: list[EVEntity] = []
         if charger.can_start:
             entities.append(StartButton(manager, charger, "start"))
@@ -50,3 +58,19 @@ class StopButton(EVEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Stop the session."""
         self.manager.async_stop_charging(self.device_id_key)
+
+
+class StartCarButton(EVEntity, ButtonEntity):
+    """Start charging of a car."""
+
+    async def async_press(self) -> None:
+        """Start a session on the charger of the car."""
+        await self.manager.async_start_car(self.device_id_key)
+
+
+class StopCarButton(EVEntity, ButtonEntity):
+    """Stop charging of a car."""
+
+    async def async_press(self) -> None:
+        """Stop the session of the car."""
+        self.manager.async_stop_car(self.device_id_key)

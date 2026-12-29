@@ -364,6 +364,10 @@ class ChargingManager:
         assignment = self.store.assignments.get(charger_id)
         return assignment.get("mode") if assignment else None
 
+    def car_charger(self, car_id: str) -> str | None:
+        """Return the charger a car is on."""
+        return next((key for key in self.chargers if self.assigned_car(key) == car_id), None)
+
     def _release_assignment(self, charger_id: str, now: datetime) -> None:
         disconnected = self._disconnected(charger_id, now)
         if not disconnected and not self._car_left(charger_id, now):
@@ -477,6 +481,19 @@ class ChargingManager:
             self._assign(charger_id, car_id, mode)
         self.store.save()
         self._evaluate(now)
+
+    @callback
+    def async_assign_charger(self, car_id: str, charger_id: str | None) -> None:
+        """Choose the charger of a car, or return to automatic matching."""
+        if charger_id is None:
+            current = self.car_charger(car_id)
+            if current and self.assign_mode(current) == AssignMode.MANUAL:
+                self.async_assign(current, AssignMode.AUTO)
+            return
+        charger = self.chargers[charger_id]
+        if readings.charger_connected(self.hass, charger) is False:
+            raise self._error("not_connected", charger)
+        self.async_assign(charger_id, AssignMode.MANUAL, car_id)
 
     def _fault(self, charger_id: str, car_id: str | None) -> tuple[str, datetime] | None:
         """Return a fault that prevents charging and since when it lasts."""
@@ -888,6 +905,39 @@ class ChargingManager:
         self.charger_rt[charger_id].allowed_since = None
         self._evaluate(now)
         self.store.save()
+
+    async def async_start_car(self, car_id: str) -> None:
+        """Start charging of a car on its charger, or on the only one it can be at."""
+        if charger_id := self.car_charger(car_id):
+            await self.async_start_charging(charger_id)
+            return
+        free = [key for key in self.chargers if key not in self.store.assignments]
+        if len(self.chargers) > 1:
+            free = [
+                key
+                for key in free
+                if key not in self.sessions
+                and self.chargers[key].can_start
+                and readings.charger_connected(self.hass, self.chargers[key]) is not False
+                and not readings.car_away(self.hass, self.cars[car_id], self.chargers[key])
+            ]
+        if len(free) != 1:
+            raise self._car_not_assigned(car_id)
+        await self.async_start_charging(free[0], car_id)
+
+    @callback
+    def async_stop_car(self, car_id: str) -> None:
+        """Stop charging of a car."""
+        if (charger_id := self.car_charger(car_id)) is None:
+            raise self._car_not_assigned(car_id)
+        self.async_stop_charging(charger_id)
+
+    def _car_not_assigned(self, car_id: str) -> ServiceValidationError:
+        return ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="car_not_assigned",
+            translation_placeholders={"car": self.cars[car_id].name},
+        )
 
     async def _wait_for_telemetry(self, session: Session) -> None:
         car = self.cars[session.car_id or ""]

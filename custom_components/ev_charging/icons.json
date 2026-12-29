@@ -12,7 +12,7 @@
       "total_sessions": {"default": "mdi:counter"},
       "limit_budget": {"default": "mdi:transmission-tower"}
     },
-    "select": {"car_selection": {"default": "mdi:car-search"}},
+    "select": {"car_selection": {"default": "mdi:car-search"}, "charger_selection": {"default": "mdi:ev-station"}},
     "number": {
       "target_soc": {"default": "mdi:battery-charging-high"},
       "requested_current": {"default": "mdi:current-ac"}

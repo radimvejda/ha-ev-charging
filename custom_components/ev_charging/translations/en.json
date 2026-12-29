@@ -370,6 +370,12 @@
           "auto": "Automatic",
           "guest": "Guest"
         }
+      },
+      "charger_selection": {
+        "name": "Charger selection",
+        "state": {
+          "auto": "Automatic"
+        }
       }
     },
     "switch": {
@@ -495,6 +501,9 @@
     },
     "device_fault": {
       "message": "{device} reports a fault that prevents charging."
+    },
+    "car_not_assigned": {
+      "message": "{car} is not assigned to a charger. Choose it in the Charger selection entity."
     }
   },
   "issues": {

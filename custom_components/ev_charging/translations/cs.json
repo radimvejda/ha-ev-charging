@@ -370,6 +370,12 @@
           "auto": "Automaticky",
           "guest": "Host"
         }
+      },
+      "charger_selection": {
+        "name": "Výběr nabíječky",
+        "state": {
+          "auto": "Automaticky"
+        }
       }
     },
     "switch": {
@@ -495,6 +501,9 @@
     },
     "device_fault": {
       "message": "{device} hlásí chybu, která brání nabíjení."
+    },
+    "car_not_assigned": {
+      "message": "Vůz {car} není přiřazený k nabíječce. Vyber ji v entitě Výběr nabíječky."
     }
   },
   "issues": {
