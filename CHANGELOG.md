@@ -6,7 +6,23 @@ Nejnovější verze je nahoře. Každá změna se zapisuje rovnou do části př
 
 Verze zatím prošly jen simulovanými testy, ne provozem na skutečných zařízeních.
 
-## 0.4.3
+## 0.5.0
+
+### Nové
+
+- Chyba nabíječky podle vybraných stavů. Po 10 sekundách ukončí nabíjení a do odeznění brání novému nabíjení i přiřazení vozu. Stav nabíječky má novou hodnotu „Chyba“.
+- Chyba vozu. Chyba nabíjení se chová jako chyba nabíječky, obecná chyba jen upozorní.
+- Notifikace o chybě, začátku a konci nabíjení a o potřebě zastavit ho ručně. Zapínají se v nastavení integrace, příjemců může být víc a údaje o nabíjení jsou volitelné.
+- Notifikace v mobilní aplikaci a v panelu Oznámení mají stálé ID. Nahrazují se a zmizí, když přestanou platit.
+
+### Změněno
+
+- Význam stavů ukazuje entitu jen jednou nad skupinou.
+- Když kabel i nabíjení hlásí jedna entita, stavy nabíjení se vybírají jen v části Nabíjení. Připojený kabel si integrace odvodí sama.
+
+U už nastavených zařízení otevři **Upravit** a potvrď chybové stavy, do té doby se chyby nesledují.
+
+## 0.4.3 (29. 12. 2026)
 
 ### Nové
 

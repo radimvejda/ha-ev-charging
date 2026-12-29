@@ -37,6 +37,18 @@ CONF_LIMIT_INCLUDES_CHARGING: Final = "limit_includes_charging"
 CONF_LIMIT_RESERVE_KW: Final = "limit_reserve_kw"
 CONF_POLL_MINUTES: Final = "poll_minutes"
 
+# Notification options, stored as one group
+CONF_NOTIFY: Final = "notify"
+NOTIFY_ENABLED: Final = "notify_enabled"
+NOTIFY_TARGETS: Final = "notify_targets"
+NOTIFY_PANEL: Final = "notify_panel"
+NOTIFY_EVENTS: Final = "notify_events"
+NOTIFY_SESSION_INFO: Final = "notify_session_info"
+NOTIFY_FAULT: Final = "fault"
+NOTIFY_START: Final = "start"
+NOTIFY_END: Final = "end"
+NOTIFY_STOP_REQUIRED: Final = "stop_required"
+
 LIMIT_OFF: Final = "off"
 LIMIT_FIXED: Final = "fixed"
 LIMIT_ENTITY: Final = "entity"
@@ -51,6 +63,8 @@ ASSUMED_EFFICIENCY: Final = 0.9
 CHARGING_POWER_KW: Final = 0.3
 CHARGING_CURRENT_A: Final = 3.0
 
+# A shorter fault neither ends charging nor is reported.
+FAULT_DELAY: Final = timedelta(seconds=10)
 TICK: Final = timedelta(seconds=10)
 DISCONNECT_DEBOUNCE: Final = timedelta(seconds=10)
 CAR_LEFT_DELAY: Final = timedelta(seconds=120)

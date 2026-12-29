@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from itertools import combinations
 from typing import Any
 
 from homeassistant.config_entries import (
@@ -32,6 +33,7 @@ from .const import (
     CONF_LIMIT_MAX_KW,
     CONF_LIMIT_MODE,
     CONF_LIMIT_RESERVE_KW,
+    CONF_NOTIFY,
     CONF_POLL_MINUTES,
     CONF_SETTINGS,
     CONF_STATES,
@@ -43,12 +45,33 @@ from .const import (
     LIMIT_ENTITY,
     LIMIT_FIXED,
     LIMIT_OFF,
+    NOTIFY_ENABLED,
+    NOTIFY_END,
+    NOTIFY_EVENTS,
+    NOTIFY_FAULT,
+    NOTIFY_PANEL,
+    NOTIFY_SESSION_INFO,
+    NOTIFY_START,
+    NOTIFY_STOP_REQUIRED,
+    NOTIFY_TARGETS,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
 )
-from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, guess, vocabulary
+from .states import (
+    CHARGING,
+    CHARGING_FAULT,
+    COMPLETE,
+    CONNECTED,
+    DISCONNECTED,
+    FAULT,
+    guess,
+    is_fault,
+    vocabulary,
+)
 
 CONF_NAME = "name"
+# Meanings that one state of a shared entity may have at once.
+COMPATIBLE = ({CONNECTED, CHARGING}, {CONNECTED, COMPLETE}, {DISCONNECTED, COMPLETE})
 BUTTONS = ["button", "input_button", "script"]
 STATE_DOMAINS = ["binary_sensor", "sensor", "select", "input_select", "input_boolean"]
 NUMBERS = ["sensor", "number", "input_number"]
@@ -57,6 +80,7 @@ CAR_ENTITIES = {
     "soc": NUMBERS,
     "plugged_in": STATE_DOMAINS,
     "charging": STATE_DOMAINS,
+    "fault": STATE_DOMAINS,
     "battery_power": NUMBERS,
     "energy_total": NUMBERS,
     "telemetry": ["sensor"],
@@ -71,6 +95,7 @@ CHARGER_ENTITIES = {
     "stop_button": BUTTONS,
     "connection": STATE_DOMAINS,
     "state": STATE_DOMAINS,
+    "fault": STATE_DOMAINS,
     "power": NUMBERS,
     "energy_total": NUMBERS,
     "current": NUMBERS,
@@ -162,9 +187,37 @@ class EVChargingOptionsFlow(OptionsFlow):
                 errors[CONF_LIMIT_MAX_KW] = "limit_required"
             elif mode == LIMIT_ENTITY and not user_input.get(CONF_LIMIT_ENTITY):
                 errors[CONF_LIMIT_ENTITY] = "entity_required"
+            elif (notify := user_input[CONF_NOTIFY])[NOTIFY_ENABLED]:
+                if not notify.get(NOTIFY_TARGETS) and not notify.get(NOTIFY_PANEL):
+                    errors["base"] = "recipient_required"
             else:
+                # Turning notifications off does not forget how they were set.
+                notify = {**self.config_entry.options.get(CONF_NOTIFY, {}), NOTIFY_ENABLED: False}
+                user_input = {**user_input, CONF_NOTIFY: notify}
+            if not errors:
                 return self.async_create_entry(data=user_input)
         by_entity = _is(CONF_LIMIT_MODE, LIMIT_ENTITY)
+        enabled: FieldCondition = {"field": NOTIFY_ENABLED, "value": True}
+        notify_schema = vol.Schema(
+            {
+                vol.Required(NOTIFY_ENABLED, default=False): selector.BooleanSelector(),
+                OptionalField(NOTIFY_TARGETS, default=[], visible=enabled): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="notify", multiple=True)
+                ),
+                RequiredField(NOTIFY_PANEL, default=False, visible=enabled): selector.BooleanSelector(),
+                RequiredField(
+                    NOTIFY_EVENTS, default=[NOTIFY_FAULT, NOTIFY_STOP_REQUIRED], visible=enabled
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[NOTIFY_FAULT, NOTIFY_START, NOTIFY_END, NOTIFY_STOP_REQUIRED],
+                        multiple=True,
+                        translation_key="notify_events",
+                        mode=selector.SelectSelectorMode.LIST,
+                    )
+                ),
+                RequiredField(NOTIFY_SESSION_INFO, default=True, visible=enabled): selector.BooleanSelector(),
+            }
+        )
         schema = vol.Schema(
             {
                 vol.Required(CONF_LIMIT_MODE, default=LIMIT_OFF): _choice(
@@ -183,6 +236,7 @@ class EVChargingOptionsFlow(OptionsFlow):
                     CONF_LIMIT_MAX_KW, visible=_is(CONF_LIMIT_MODE, LIMIT_FIXED, LIMIT_ENTITY)
                 ): _number(0, 200, 0.1, "kW"),
                 vol.Required(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES): _number(0, 120, 1, "min"),
+                vol.Required(CONF_NOTIFY): section(notify_schema, {"collapsed": False}),
             }
         )
         return self.async_show_form(
@@ -247,6 +301,11 @@ class DeviceFlow(ConfigSubentryFlow):
             if not errors:
                 self._name = name
                 self._entities = {k: user_input[k] for k in self.entity_domains if user_input.get(k)}
+                if self._entities.get("fault") in [
+                    self._entities.get(k) for k in self.state_keys if k != "fault"
+                ]:
+                    # Faults of this entity are chosen together with its other states.
+                    self._entities.pop("fault", None)
                 self._settings = {
                     str(key): user_input[str(key)] for key in self.settings if str(key) in user_input
                 }
@@ -273,53 +332,41 @@ class DeviceFlow(ConfigSubentryFlow):
     async def async_step_states(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose what the states of the selected entities mean."""
         errors: dict[str, str] = {}
+        fields = self._state_fields()
         if user_input is not None:
             # Every entity has its own section in the form, stored data are flat.
-            user_input = {
-                f"{key}_{meaning}": user_input.get(key, {}).get(f"{key}_{meaning}", [])
-                for key, meanings in self.state_keys.items()
-                if key in self._entities
-                for meaning in meanings
+            chosen = {
+                field: list(user_input.get(key, {}).get(field, [])) for field, (key, _) in fields.items()
             }
-            if not all(self._separate(user_input, key) for key in self.state_keys if key in self._entities):
-                errors["base"] = "state_overlap"
-            if not errors:
-                return self._save(user_input)
-
-        stored: Mapping[str, Any] = {}
-        old_entities: Mapping[str, str] = {}
-        if self.source == SOURCE_RECONFIGURE:
-            subentry = self._get_reconfigure_subentry()
-            stored = subentry.data.get(CONF_STATES, {})
-            old_entities = subentry.data.get(CONF_ENTITIES, {})
+            if self._separate(chosen, fields):
+                return self._save(chosen)
+            errors["base"] = "state_overlap"
+        else:
+            chosen = self._suggested_states(fields)
+        self._shown = chosen
 
         schema: dict[Any, Any] = {}
         placeholders: dict[str, str] = {}
-        for key, meanings in self.state_keys.items():
+        for key in self.state_keys:
             if (entity_id := self._entities.get(key)) is None:
                 continue
             state = self.hass.states.get(entity_id)
             placeholders |= {
                 f"{key}_name": state.name if state else entity_id,
-                f"{key}_entity": entity_id,
                 f"{key}_state": state.state if state else "?",
             }
-            keep = old_entities.get(key) == entity_id
-            options, suggested = self._state_options(entity_id, meanings)
-            fields: dict[Any, Any] = {}
-            for meaning in meanings:
-                field = f"{key}_{meaning}"
-                if user_input is not None:
-                    suggested[meaning] = user_input[field]
-                elif keep and field in stored:
-                    suggested[meaning] = list(stored[field])
-                self._shown[field] = suggested[meaning]
-                options = sorted({*options, *suggested[meaning]})
-            for meaning in meanings:
-                marker = vol.Optional(
-                    f"{key}_{meaning}", default=[], description={"suggested_value": suggested[meaning]}
+            own = {field: meaning for field, (owner, meaning) in fields.items() if owner == key}
+            options, _ = self._state_options(entity_id, list(own.values()))
+            options = sorted({*options, *(value for field in own for value in chosen[field])})
+            # Shown only, never stored.
+            part: dict[Any, Any] = {
+                vol.Optional(f"{key}_id"): selector.ConstantSelector(
+                    selector.ConstantSelectorConfig(value=entity_id)
                 )
-                fields[marker] = selector.SelectSelector(
+            }
+            for field in own:
+                marker = vol.Optional(field, default=[], description={"suggested_value": chosen[field]})
+                part[marker] = selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=options,
                         multiple=True,
@@ -327,7 +374,7 @@ class DeviceFlow(ConfigSubentryFlow):
                         mode=selector.SelectSelectorMode.DROPDOWN,
                     )
                 )
-            schema[vol.Required(key)] = section(vol.Schema(fields), {"collapsed": False})
+            schema[vol.Required(key)] = section(vol.Schema(part), {"collapsed": False})
         return self.async_show_form(
             step_id="states",
             data_schema=vol.Schema(schema),
@@ -335,27 +382,68 @@ class DeviceFlow(ConfigSubentryFlow):
             errors=errors,
         )
 
-    def _separate(self, states: dict[str, list[str]], key: str) -> bool:
-        """Leave a state only in the field to which it was just added; return False if unclear."""
-        fields = [f"{key}_{meaning}" for meaning in self.state_keys[key]]
+    def _state_fields(self) -> dict[str, tuple[str, str]]:
+        """Return fields of the form; an entity used twice has its fault only in the last section."""
+        present = [key for key in self.state_keys if key in self._entities]
+        last = {self._entities[key]: key for key in present}
+        return {
+            f"{key}_{meaning}": (key, meaning)
+            for key in present
+            for meaning in self.state_keys[key]
+            if meaning not in (FAULT, CHARGING_FAULT) or last[self._entities[key]] == key
+        }
+
+    def _suggested_states(self, fields: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
+        """Return stored states, or a guess for new entities."""
+        stored: Mapping[str, Any] = {}
+        old_entities: Mapping[str, str] = {}
+        if self.source == SOURCE_RECONFIGURE:
+            data = self._get_reconfigure_subentry().data
+            stored, old_entities = data.get(CONF_STATES, {}), data.get(CONF_ENTITIES, {})
+        result: dict[str, list[str]] = {}
+        guessed: set[str] = set()
+        for field, (key, meaning) in fields.items():
+            entity_id = self._entities[key]
+            if field in stored and old_entities.get(key) == entity_id:
+                result[field] = list(stored[field])
+            else:
+                guessed.add(field)
+                result[field] = self._state_options(entity_id, self.state_keys[key])[1][meaning]
+        for field, (key, meaning) in fields.items():
+            same = [other for other in fields if self._entities[fields[other][0]] == self._entities[key]]
+            if meaning == CONNECTED:
+                # Charging proves the cable, there is no need to choose it here too.
+                implied = {CHARGING, COMPLETE}
+            elif meaning == FAULT and field in guessed:
+                implied = {CONNECTED, DISCONNECTED, CHARGING, COMPLETE, CHARGING_FAULT}
+            else:
+                continue
+            known = {value for other in same if fields[other][1] in implied for value in result[other]}
+            result[field] = [value for value in result[field] if value not in known]
+        return result
+
+    def _separate(self, states: dict[str, list[str]], fields: dict[str, tuple[str, str]]) -> bool:
+        """Leave a state only where it was just added; return False if it is not clear."""
         clear = True
-        for value in {value for field in fields for value in states[field]}:
-            holders = [field for field in fields if value in states[field]]
-            if len(holders) == 1:
+        for first, second in combinations(fields, 2):
+            (key, meaning), (other_key, other_meaning) = fields[first], fields[second]
+            if self._entities[key] != self._entities[other_key]:
                 continue
-            added = [field for field in holders if value not in self._shown.get(field, [])]
-            if len(added) != 1:
-                clear = False
+            if {meaning, other_meaning} in COMPATIBLE:
                 continue
-            for field in holders:
-                if field != added[0]:
-                    states[field] = [item for item in states[field] if item != value]
+            for value in set(states[first]) & set(states[second]):
+                added = [field for field in (first, second) if value not in self._shown.get(field, [])]
+                if len(added) != 1:
+                    clear = False
+                    continue
+                loser = second if added[0] == first else first
+                states[loser] = [item for item in states[loser] if item != value]
         return clear
 
     def _state_options(self, entity_id: str, meanings: list[str]) -> tuple[list[str], dict[str, list[str]]]:
         """Return known states of an entity and a guess what they mean."""
         if entity_id.split(".", 1)[0] in ("binary_sensor", "input_boolean"):
-            active = CONNECTED if CONNECTED in meanings else CHARGING
+            active = meanings[0]
             defaults = {meaning: [] for meaning in meanings}
             defaults[active] = ["on"]
             if DISCONNECTED in meanings:
@@ -366,7 +454,11 @@ class DeviceFlow(ConfigSubentryFlow):
         known = [str(value) for value in raw] if isinstance(raw, (list, tuple)) else []
         options = vocabulary(state.state if state else None, known)
         return options, {
-            meaning: [value for value in options if self._fits(guess(value), meaning, meanings)]
+            meaning: [
+                value
+                for value in options
+                if (is_fault(value) if meaning == FAULT else self._fits(guess(value), meaning, meanings))
+            ]
             for meaning in meanings
         }
 
@@ -396,7 +488,11 @@ class CarFlow(DeviceFlow):
 
     entity_domains = CAR_ENTITIES
     settings = CAR_SETTINGS
-    state_keys = {"plugged_in": [CONNECTED, DISCONNECTED], "charging": [CHARGING]}
+    state_keys = {
+        "plugged_in": [CONNECTED, DISCONNECTED, FAULT, CHARGING_FAULT],
+        "charging": [CHARGING, FAULT, CHARGING_FAULT],
+        "fault": [FAULT, CHARGING_FAULT],
+    }
 
 
 class ChargerFlow(DeviceFlow):
@@ -406,8 +502,9 @@ class ChargerFlow(DeviceFlow):
     settings = CHARGER_SETTINGS
     replaced_by = {"start_button": "switch", "stop_button": "switch"}
     state_keys = {
-        "connection": [CONNECTED, DISCONNECTED],
-        "state": [CHARGING, COMPLETE],
+        "connection": [CONNECTED, DISCONNECTED, FAULT],
+        "state": [CHARGING, COMPLETE, FAULT],
+        "fault": [FAULT],
     }
 
     def _check(self, user_input: dict[str, Any]) -> dict[str, str]:

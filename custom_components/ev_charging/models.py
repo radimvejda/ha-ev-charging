@@ -51,6 +51,11 @@ class Device:
         """Return how late the device may report a change to Home Assistant."""
         return timedelta(seconds=float(self.settings.get("response_seconds") or DEFAULT_RESPONSE_SECONDS))
 
+    @property
+    def reports_faults(self) -> bool:
+        """Return whether any state means a fault."""
+        return any(values for key, values in self.states.items() if key.endswith("_fault"))
+
     def has(self, *keys: str) -> bool:
         """Return whether any of the entities is mapped."""
         return any(self.entities.get(key) for key in keys)

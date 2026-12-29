@@ -10,6 +10,9 @@ DISCONNECTED = "disconnected"
 CONNECTED = "connected"
 CHARGING = "charging"
 COMPLETE = "complete"
+FAULT = "fault"
+# A fault of a car that prevents charging, unlike any other fault of the car.
+CHARGING_FAULT = "charging_fault"
 
 # Vocabulary of the standard Tuya EV charger category.
 TUYA_WORK_STATE = {
@@ -55,6 +58,7 @@ _NOT_CONNECTED = {
     "empty",
 }
 _AMBIGUOUS = {"fault", "faulted", "error", "unknown", "unavailable", "standby", "idle", "offline"}
+_FAULT = {"fault", "faulted", "error", "failure", "alarm", "problem"}
 _COMPLETE = {"charged", "complete", "completed", "finished", "finishing", "full", "done", "end"}
 _CONNECTED = {
     "connected",
@@ -105,6 +109,12 @@ def guess(value: str) -> str | None:
     if "charging" in words:
         return CHARGING
     return None
+
+
+def is_fault(value: str) -> bool:
+    """Guess whether a state reports a fault."""
+    words = set(_tokens(value))
+    return bool(words & _FAULT) and not words & _NEGATION
 
 
 def vocabulary(current: str | None, options: list[str]) -> list[str]:

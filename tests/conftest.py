@@ -17,6 +17,7 @@ STATES = {
     "connection_connected": ["insert", "pause", "charging", "end"],
     "state_charging": ["charging"],
     "state_complete": ["end"],
+    "state_fault": ["fault", "leak"],
 }
 
 
@@ -38,6 +39,7 @@ def car(name="ONE", *, drop=(), capacity=40, **settings):
         "soc": f"sensor.{n}_soc",
         "plugged_in": f"binary_sensor.{n}_plug",
         "charging": f"binary_sensor.{n}_charging",
+        "fault": f"binary_sensor.{n}_fault",
         "force_poll": f"button.{n}_poll",
         "telemetry": f"sensor.{n}_time",
         "battery_power": f"sensor.{n}_power",
@@ -52,6 +54,8 @@ def car(name="ONE", *, drop=(), capacity=40, **settings):
                 "plugged_in_connected": ["on"],
                 "plugged_in_disconnected": ["off"],
                 "charging_charging": ["on"],
+                "fault_fault": ["on"],
+                "fault_charging_fault": ["charging"],
             },
             "settings": {"battery_capacity_kwh": capacity, "phases": 3, **settings},
         },

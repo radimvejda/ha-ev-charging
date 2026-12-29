@@ -26,6 +26,7 @@
             "soc": "Stav baterie (SOC)",
             "plugged_in": "Detekce kabelu",
             "charging": "Detekce nabíjení",
+            "fault": "Entita s chybou",
             "battery_power": "Výkon do baterie",
             "energy_total": "Čítač energie nabité do baterie",
             "telemetry": "Čas poslední telemetrie",
@@ -47,7 +48,8 @@
             "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná."
+            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
           }
         },
         "reconfigure": {
@@ -58,6 +60,7 @@
             "soc": "Stav baterie (SOC)",
             "plugged_in": "Detekce kabelu",
             "charging": "Detekce nabíjení",
+            "fault": "Entita s chybou",
             "battery_power": "Výkon do baterie",
             "energy_total": "Čítač energie nabité do baterie",
             "telemetry": "Čas poslední telemetrie",
@@ -79,33 +82,39 @@
             "stop_button": "Použije se, jen když nejde vypnout nabíječka.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "battery_power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná."
+            "energy_total": "Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+            "fault": "Nepovinné. Vyplň, jen když vůz hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
           }
         },
         "states": {
           "title": "Význam stavů",
-          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně.",
+          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně. Každý stav může mít jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere.",
           "sections": {
             "plugged_in": {
-              "name": "Kabel",
-              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
+              "name": "Kabel: {plugged_in_name}",
+              "description": "Aktuální stav: {plugged_in_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení a chyby sem nepiš, vyber je jen v části Nabíjení. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "plugged_in_connected": "Připojený",
-                "plugged_in_disconnected": "Odpojený"
-              },
-              "data_description": {
-                "plugged_in_connected": "{plugged_in_name}, aktuální stav: {plugged_in_state}\n\n`{plugged_in_entity}`",
-                "plugged_in_disconnected": "{plugged_in_name}, aktuální stav: {plugged_in_state}\n\n`{plugged_in_entity}`"
+                "plugged_in_disconnected": "Odpojený",
+                "plugged_in_fault": "Obecná chyba (jen upozorní)",
+                "plugged_in_charging_fault": "Chyba nabíjení (ukončí nabíjení)"
               }
             },
             "charging": {
-              "name": "Nabíjení",
-              "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
+              "name": "Nabíjení: {charging_name}",
+              "description": "Aktuální stav: {charging_state}. Vyber stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
               "data": {
-                "charging_charging": "Probíhá"
-              },
-              "data_description": {
-                "charging_charging": "{charging_name}, aktuální stav: {charging_state}\n\n`{charging_entity}`"
+                "charging_charging": "Probíhá",
+                "charging_fault": "Obecná chyba (jen upozorní)",
+                "charging_charging_fault": "Chyba nabíjení (ukončí nabíjení)"
+              }
+            },
+            "fault": {
+              "name": "Chyba: {fault_name}",
+              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu, podle toho, zda brání nabíjení.",
+              "data": {
+                "fault_fault": "Obecná chyba (jen upozorní)",
+                "fault_charging_fault": "Chyba nabíjení (ukončí nabíjení)"
               }
             }
           }
@@ -114,7 +123,7 @@
       "error": {
         "name_required": "Zadej název.",
         "name_exists": "Tento název už existuje.",
-        "state_overlap": "Stejný stav je přidaný do dvou polí téže entity. Nech ho jen v jednom.",
+        "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
       }
     },
@@ -135,6 +144,7 @@
             "stop_button": "Tlačítko stop",
             "connection": "Detekce kabelu",
             "state": "Detekce nabíjení",
+            "fault": "Entita s chybou",
             "power": "Výkon",
             "energy_total": "Čítač energie (celkový nebo za relaci)",
             "current": "Proud",
@@ -162,7 +172,8 @@
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "allow_unknown": "Host je vůz, který tu není nastavený. Zapnuto: zbývající dvojice se automaticky nepřiřadí a nerozpoznaný vůz se nabíjí jako host. Vypnuto: nerozpoznané nabíjení se zastaví.",
             "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
-            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné."
+            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "fault": "Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
           }
         },
         "reconfigure": {
@@ -175,6 +186,7 @@
             "stop_button": "Tlačítko stop",
             "connection": "Detekce kabelu",
             "state": "Detekce nabíjení",
+            "fault": "Entita s chybou",
             "power": "Výkon",
             "energy_total": "Čítač energie (celkový nebo za relaci)",
             "current": "Proud",
@@ -202,35 +214,40 @@
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
             "allow_unknown": "Host je vůz, který tu není nastavený. Zapnuto: zbývající dvojice se automaticky nepřiřadí a nerozpoznaný vůz se nabíjí jako host. Vypnuto: nerozpoznané nabíjení se zastaví.",
             "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
-            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné."
+            "power": "Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+            "fault": "Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
           }
         },
         "states": {
           "title": "Význam stavů",
-          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně.",
+          "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně. Každý stav může mít jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere.",
           "sections": {
             "connection": {
-              "name": "Kabel",
-              "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
+              "name": "Kabel: {connection_name}",
+              "description": "Aktuální stav: {connection_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení a chyby sem nepiš, vyber je jen v části Nabíjení. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "connection_connected": "Připojený",
-                "connection_disconnected": "Odpojený"
-              },
-              "data_description": {
-                "connection_connected": "{connection_name}, aktuální stav: {connection_state}\n\n`{connection_entity}`",
-                "connection_disconnected": "{connection_name}, aktuální stav: {connection_state}\n\n`{connection_entity}`"
+                "connection_disconnected": "Odpojený",
+                "connection_fault": "Chyba (nepovinné)"
               }
             },
             "state": {
-              "name": "Nabíjení",
-              "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
+              "name": "Nabíjení: {state_name}",
+              "description": "Aktuální stav: {state_state}. Vyber stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
               "data": {
                 "state_charging": "Probíhá",
-                "state_complete": "Dokončeno (nepovinné)"
+                "state_complete": "Dokončeno (nepovinné)",
+                "state_fault": "Chyba (nepovinné)"
               },
               "data_description": {
-                "state_charging": "{state_name}, aktuální stav: {state_state}\n\n`{state_entity}`",
-                "state_complete": "{state_name}, aktuální stav: {state_state}\n\n`{state_entity}`\n\nStav, kterým nabíječka oznámí konec. Relace se pak ukončí hned, bez čekání na přestávku."
+                "state_complete": "Stav, kterým nabíječka oznámí konec. Relace se pak ukončí hned, bez čekání na přestávku."
+              }
+            },
+            "fault": {
+              "name": "Chyba: {fault_name}",
+              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu.",
+              "data": {
+                "fault_fault": "Chybové stavy"
               }
             }
           }
@@ -239,7 +256,7 @@
       "error": {
         "name_required": "Zadej název.",
         "name_exists": "Tento název už existuje.",
-        "state_overlap": "Stejný stav je přidaný do dvou polí téže entity. Nech ho jen v jednom.",
+        "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
       }
     }
@@ -263,12 +280,31 @@
           "limit_includes_charging": "Zapnuto: hodnota při nabíjení klesá, například limit minus měření na přívodu domu. Vypnuto: hodnota na nabíjení nereaguje.",
           "limit_reserve_kw": "Tolik výkonu zůstane volných.",
           "poll_minutes": "0 funkci vypne."
+        },
+        "sections": {
+          "notify": {
+            "name": "Notifikace",
+            "description": "Chyba nabíječky nebo chyba nabíjení u vozu ukončí nabíjení a nedovolí nové. Obecná chyba vozu jen upozorní. Notifikace zmizí, když přestane platit.",
+            "data": {
+              "notify_enabled": "Posílat notifikace",
+              "notify_targets": "Příjemci",
+              "notify_panel": "Zobrazit i v panelu Oznámení",
+              "notify_events": "Co hlásit",
+              "notify_session_info": "Přidat údaje o nabíjení"
+            },
+            "data_description": {
+              "notify_targets": "Nahradit a odstranit jde notifikace v mobilní aplikaci Home Assistant. Ostatním příjemcům přijde jen běžná zpráva.",
+              "notify_events": "Chyba se hlásí u vozů a nabíječek, které mají ve významu stavů vybrané chybové stavy.",
+              "notify_session_info": "Energie, doba a stav baterie, pokud jsou známé."
+            }
+          }
         }
       }
     },
     "error": {
       "limit_required": "Zadej příkon.",
-      "entity_required": "Vyber entitu."
+      "entity_required": "Vyber entitu.",
+      "recipient_required": "Vyber aspoň jednoho příjemce, nebo zapni panel Oznámení."
     }
   },
   "selector": {
@@ -291,6 +327,14 @@
         "manual": "Vybraný vůz",
         "auto": "Automaticky",
         "guest": "Host"
+      }
+    },
+    "notify_events": {
+      "options": {
+        "fault": "Chyba vozu nebo nabíječky",
+        "start": "Začátek nabíjení",
+        "end": "Konec nabíjení",
+        "stop_required": "Nabíjení je nutné zastavit ručně"
       }
     }
   },
@@ -339,7 +383,8 @@
           "charging": "Nabíjí",
           "paused": "Vůz nenabíjí",
           "limited": "Čeká na výkon nebo povolení",
-          "stopping": "Zastavuje se"
+          "stopping": "Zastavuje se",
+          "fault": "Chyba"
         }
       },
       "assigned_car": {
@@ -442,6 +487,9 @@
     },
     "car_or_guest": {
       "message": "Vyber buď vůz, nebo hosta."
+    },
+    "device_fault": {
+      "message": "{device} hlásí chybu, která brání nabíjení."
     }
   },
   "issues": {
@@ -549,5 +597,39 @@
         }
       }
     }
+  },
+  "common": {
+    "guest": "Host",
+    "unknown_car": "Neznámý vůz",
+    "fault_title": "{device}: chyba",
+    "fault": "Zařízení hlásí chybu.",
+    "fault_state": "Hlášený stav: {state}.",
+    "running": "Probíhá nabíjení: {car}, {charger}.",
+    "start_title": "Nabíjení začalo",
+    "start": "{car} se nabíjí na {charger}.",
+    "soc": "Baterie {soc} %.",
+    "target_soc": "Cíl {soc} %.",
+    "target_energy": "Cíl {energy} kWh.",
+    "end_title": "Nabíjení skončilo",
+    "end": "{car}, {charger}.",
+    "energy": "Dodáno {energy} kWh za {minutes} min.",
+    "duration": "Doba nabíjení {minutes} min.",
+    "soc_change": "Baterie {start} → {end} %.",
+    "stop_title": "Zastav nabíjení ručně",
+    "stop": "{charger} má skončit, ale z Home Assistantu ji nelze vypnout.",
+    "reason_target_reached": "Dosažen cíl.",
+    "reason_target_estimated": "Dosažen odhadovaný cíl.",
+    "reason_target_energy": "Dodána požadovaná energie.",
+    "reason_complete": "Nabíječka ohlásila konec.",
+    "reason_idle": "Vůz přestal nabíjet.",
+    "reason_disconnected": "Kabel byl odpojen.",
+    "reason_car_changed": "Kabel byl odpojen od vozu.",
+    "reason_switched_off": "Nabíječka byla vypnuta.",
+    "reason_time_limit": "Vypršela nejdelší doba nabíjení.",
+    "reason_unidentified": "Vůz se nepodařilo rozpoznat.",
+    "reason_stopped": "Zastaveno ručně.",
+    "reason_fault": "Nabíječka ohlásila chybu.",
+    "interrupted": "Nabíjení bylo ukončeno: {car}.",
+    "reason_car_fault": "Vůz ohlásil chybu nabíjení."
   }
 }

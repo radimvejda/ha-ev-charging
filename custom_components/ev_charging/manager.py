@@ -45,6 +45,7 @@ from .const import (
     EVENT_SESSION_FINISHED,
     EVENT_SESSION_STARTED,
     EVENT_STOP_REQUIRED,
+    FAULT_DELAY,
     IDENTIFY_POLL_INTERVAL,
     IDENTIFY_WINDOW,
     LIMIT_ENTITY,
@@ -70,6 +71,8 @@ from .const import (
 from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
 from .models import Car, Charger, CounterPower, Session
+from .notifications import Notifier
+from .states import CHARGING_FAULT
 from .storage import SessionStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,6 +94,8 @@ class ChargerRuntime:
     charging_at: datetime | None = None
     charging_since: datetime | None = None
     disconnected_since: datetime | None = None
+    # Start of the present fault; an unavailable entity keeps the last fact.
+    fault_since: datetime | None = None
     # After a session the charger may report charging for a while; do not start another one.
     clear_until: datetime | None = None
     command_at: datetime | None = None
@@ -115,6 +120,8 @@ class CarRuntime:
     unplugged_at: datetime | None = None
     charging_at: datetime | None = None
     charging_since: datetime | None = None
+    # Start of the present fault of charging; other faults of the car are only reported.
+    fault_since: datetime | None = None
     last_poll: datetime | None = None
     polling: bool = False
 
@@ -145,12 +152,14 @@ class ChargingManager:
         self._changed = asyncio.Event()
         self._evaluating = False
         self._evaluate_again = False
+        self.notifier = Notifier(hass, self, self._run)
 
     # ------------------------------------------------------------------ setup
 
     async def async_start(self) -> None:
         """Load stored data and start watching entities."""
         await self.store.async_load()
+        await self.notifier.async_load()
         self.store.prune(set(self.cars), set(self.chargers))
         for charger in self.chargers.values():
             if not charger.guest_allowed and self.assign_mode(charger.id) == AssignMode.GUEST:
@@ -247,6 +256,8 @@ class ChargingManager:
             rt.useful_meter.clear()
         if connected is not None:
             rt.connected = connected
+        if (faults := readings.fault_states(self.hass, charger)) is not None:
+            rt.fault_since = (rt.fault_since or now) if faults else None
         if enabled is not None:
             rt.enabled = enabled
 
@@ -262,6 +273,8 @@ class ChargingManager:
             rt.unplugged_at = now
         if charging is True and rt.charging is False and not first:
             rt.charging_at = now
+        if (faults := readings.fault_states(self.hass, car, (CHARGING_FAULT,))) is not None:
+            rt.fault_since = (rt.fault_since or now) if faults else None
         if plugged is not None:
             rt.plugged = plugged
         if charging is not None:
@@ -310,6 +323,7 @@ class ChargingManager:
             self._confirm_stop(charger_id, now)
         self._settle(now)
         self._apply_limits(now)
+        self.notifier.update(now)
         if tick:
             self._periodic_polls(now)
 
@@ -402,6 +416,8 @@ class ChargingManager:
             if car_id not in taken
         ]
         for charger_id, car_id in match(cars, chargers, only_car=len(self.cars) == 1, now=now).items():
+            if self._fault(charger_id, car_id):
+                continue
             _LOGGER.debug("Matched %s to %s", self.cars[car_id].name, self.chargers[charger_id].name)
             self._assign(charger_id, car_id, AssignMode.AUTO)
 
@@ -438,6 +454,8 @@ class ChargingManager:
     def async_assign(self, charger_id: str, mode: AssignMode, car_id: str | None = None) -> None:
         """Assign a car on user's request, or return to automatic matching."""
         now = dt_util.utcnow()
+        if mode is not AssignMode.AUTO:
+            self._check_fault(charger_id, car_id)
         if mode is AssignMode.GUEST:
             self._check_guest(self.chargers[charger_id])
         if mode is AssignMode.AUTO:
@@ -451,6 +469,26 @@ class ChargingManager:
             self._assign(charger_id, car_id, mode)
         self.store.save()
         self._evaluate(now)
+
+    def _fault(self, charger_id: str, car_id: str | None) -> tuple[str, datetime] | None:
+        """Return a fault that prevents charging and since when it lasts."""
+        if since := self.charger_rt[charger_id].fault_since:
+            return "fault", since
+        if car_id and (since := self.car_rt[car_id].fault_since):
+            return "car_fault", since
+        return None
+
+    def _check_fault(self, charger_id: str, car_id: str | None) -> None:
+        if fault := self._fault(charger_id, car_id):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="device_fault",
+                translation_placeholders={
+                    "device": self.chargers[charger_id].name
+                    if fault[0] == "fault"
+                    else self.cars[car_id or ""].name
+                },
+            )
 
     def _check_guest(self, charger: Charger) -> None:
         if not charger.guest_allowed:
@@ -505,6 +543,8 @@ class ChargingManager:
         if session is None:
             if rt.clear_until and now >= rt.clear_until:
                 rt.clear_until = None
+            if self._fault(charger_id, self.assigned_car(charger_id)):
+                return
             if rt.charging and rt.clear_until is None and charger_id not in self.store.stopping:
                 session = self._new_session(charger_id, ORIGIN_EXTERNAL, now)
                 session.state = SessionState.STARTING
@@ -514,6 +554,12 @@ class ChargingManager:
                 self._identify(now)
             else:
                 return
+        if (fault := self._fault(charger_id, session.car_id)) and now - fault[1] >= FAULT_DELAY:
+            self._end(session, fault[0], now)
+            if charger_id in self.store.owned and charger_id not in self.store.stopping:
+                # Charging must not resume without supervision once the fault is gone.
+                self._stop_charger(charger_id, now)
+            return
         if session.state is SessionState.PREPARING:
             return
 
@@ -735,6 +781,7 @@ class ChargingManager:
         record = self.describe(session)
         self.store.add_history(record)
         self.hass.bus.async_fire(EVENT_SESSION_FINISHED, record)
+        self.notifier.finished(record)
 
     def _stop_charger(self, charger_id: str, now: datetime) -> None:
         """Turn the charger off and keep trying until it is confirmed."""
@@ -799,6 +846,7 @@ class ChargingManager:
             raise self._error("session_active", charger)
         if not charger.can_start:
             raise self._error("cannot_start", charger)
+        self._check_fault(charger_id, car_id or (None if guest else self.assigned_car(charger_id)))
         if readings.charger_connected(self.hass, charger) is False:
             raise self._error("not_connected", charger)
         if car_id:
@@ -1023,6 +1071,8 @@ class ChargingManager:
         controlled = load.adjustable and (self.limit_budget is not None or charger.id in self.store.requested)
 
         if session.state is SessionState.LIMITED:
+            if self._fault(charger.id, session.car_id):
+                return  # wait whether the fault lasts
             if blocked_by:
                 session.waiting_for = blocked_by
                 rt.allowed_since = None
@@ -1194,6 +1244,8 @@ class ChargingManager:
             return session.state.value
         if charger_id in self.store.stopping:
             return "stopping"
+        if self.charger_rt[charger_id].fault_since:
+            return "fault"
         return "connected" if self.charger_rt[charger_id].connected else "idle"
 
     def provided_power(self, charger_id: str) -> float | None:

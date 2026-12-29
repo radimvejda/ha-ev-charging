@@ -26,6 +26,7 @@
             "soc": "State of charge",
             "plugged_in": "Cable detection",
             "charging": "Charging detection",
+            "fault": "Entity with a fault",
             "battery_power": "Battery power",
             "energy_total": "Counter of energy charged to the battery",
             "telemetry": "Time of last telemetry",
@@ -47,7 +48,8 @@
             "stop_button": "Used only when the charger cannot be turned off.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
+            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+            "fault": "Optional. Fill in only if the car reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
           }
         },
         "reconfigure": {
@@ -58,6 +60,7 @@
             "soc": "State of charge",
             "plugged_in": "Cable detection",
             "charging": "Charging detection",
+            "fault": "Entity with a fault",
             "battery_power": "Battery power",
             "energy_total": "Counter of energy charged to the battery",
             "telemetry": "Time of last telemetry",
@@ -79,33 +82,39 @@
             "stop_button": "Used only when the charger cannot be turned off.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "battery_power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
+            "energy_total": "Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+            "fault": "Optional. Fill in only if the car reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
           }
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in.",
+          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.",
           "sections": {
             "plugged_in": {
-              "name": "Cable",
-              "description": "Select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault. A state can be in one field only. When you add it to the other one, it is removed from the original one on saving.",
+              "name": "Cable: {plugged_in_name}",
+              "description": "Current state: {plugged_in_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging and faults out here and select them only in the Charging part. Leave out states that say nothing about the cable.",
               "data": {
                 "plugged_in_connected": "Connected",
-                "plugged_in_disconnected": "Disconnected"
-              },
-              "data_description": {
-                "plugged_in_connected": "{plugged_in_name}, current state: {plugged_in_state}\n\n`{plugged_in_entity}`",
-                "plugged_in_disconnected": "{plugged_in_name}, current state: {plugged_in_state}\n\n`{plugged_in_entity}`"
+                "plugged_in_disconnected": "Disconnected",
+                "plugged_in_fault": "General fault (only reported)",
+                "plugged_in_charging_fault": "Charging fault (ends charging)"
               }
             },
             "charging": {
-              "name": "Charging",
-              "description": "Select only the states in which charging is in progress. All others mean that it is not.",
+              "name": "Charging: {charging_name}",
+              "description": "Current state: {charging_state}. Select the states in which charging is in progress. All others mean that it is not.",
               "data": {
-                "charging_charging": "In progress"
-              },
-              "data_description": {
-                "charging_charging": "{charging_name}, current state: {charging_state}\n\n`{charging_entity}`"
+                "charging_charging": "In progress",
+                "charging_fault": "General fault (only reported)",
+                "charging_charging_fault": "Charging fault (ends charging)"
+              }
+            },
+            "fault": {
+              "name": "Fault: {fault_name}",
+              "description": "Current state: {fault_state}. Select the states that mean a fault by whether it prevents charging.",
+              "data": {
+                "fault_fault": "General fault (only reported)",
+                "fault_charging_fault": "Charging fault (ends charging)"
               }
             }
           }
@@ -114,7 +123,7 @@
       "error": {
         "name_required": "Enter a name.",
         "name_exists": "This name is already used.",
-        "state_overlap": "The same state was added to two fields of one entity. Keep it in one only.",
+        "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
         "charger_signal_required": "Select at least a switch, charging detection, power or current."
       }
     },
@@ -135,6 +144,7 @@
             "stop_button": "Stop button",
             "connection": "Cable detection",
             "state": "Charging detection",
+            "fault": "Entity with a fault",
             "power": "Power",
             "energy_total": "Energy counter (total or per session)",
             "current": "Current",
@@ -162,7 +172,8 @@
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
             "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
-            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense."
+            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "fault": "Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
           }
         },
         "reconfigure": {
@@ -175,6 +186,7 @@
             "stop_button": "Stop button",
             "connection": "Cable detection",
             "state": "Charging detection",
+            "fault": "Entity with a fault",
             "power": "Power",
             "energy_total": "Energy counter (total or per session)",
             "current": "Current",
@@ -202,35 +214,40 @@
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
             "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
             "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
-            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense."
+            "power": "Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+            "fault": "Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
           }
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in.",
+          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.",
           "sections": {
             "connection": {
-              "name": "Cable",
-              "description": "Select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault. A state can be in one field only. When you add it to the other one, it is removed from the original one on saving.",
+              "name": "Cable: {connection_name}",
+              "description": "Current state: {connection_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging and faults out here and select them only in the Charging part. Leave out states that say nothing about the cable.",
               "data": {
                 "connection_connected": "Connected",
-                "connection_disconnected": "Disconnected"
-              },
-              "data_description": {
-                "connection_connected": "{connection_name}, current state: {connection_state}\n\n`{connection_entity}`",
-                "connection_disconnected": "{connection_name}, current state: {connection_state}\n\n`{connection_entity}`"
+                "connection_disconnected": "Disconnected",
+                "connection_fault": "Fault (optional)"
               }
             },
             "state": {
-              "name": "Charging",
-              "description": "Select only the states in which charging is in progress. All others mean that it is not. A state can be in one field only. When you add it to the other one, it is removed from the original one on saving.",
+              "name": "Charging: {state_name}",
+              "description": "Current state: {state_state}. Select the states in which charging is in progress. All others mean that it is not.",
               "data": {
                 "state_charging": "In progress",
-                "state_complete": "Complete (optional)"
+                "state_complete": "Complete (optional)",
+                "state_fault": "Fault (optional)"
               },
               "data_description": {
-                "state_charging": "{state_name}, current state: {state_state}\n\n`{state_entity}`",
-                "state_complete": "{state_name}, current state: {state_state}\n\n`{state_entity}`\n\nThe state by which the charger announces the end. The session then ends at once, without waiting for the break."
+                "state_complete": "The state by which the charger announces the end. The session then ends at once, without waiting for the break."
+              }
+            },
+            "fault": {
+              "name": "Fault: {fault_name}",
+              "description": "Current state: {fault_state}. Select the states that mean a fault.",
+              "data": {
+                "fault_fault": "Fault states"
               }
             }
           }
@@ -239,7 +256,7 @@
       "error": {
         "name_required": "Enter a name.",
         "name_exists": "This name is already used.",
-        "state_overlap": "The same state was added to two fields of one entity. Keep it in one only.",
+        "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
         "charger_signal_required": "Select at least a switch, charging detection, power or current."
       }
     }
@@ -263,12 +280,31 @@
           "limit_includes_charging": "On: the value drops when charging runs, for example a limit minus the house meter. Off: the value does not react to charging.",
           "limit_reserve_kw": "This much power stays free.",
           "poll_minutes": "0 turns it off."
+        },
+        "sections": {
+          "notify": {
+            "name": "Notifications",
+            "description": "A fault of a charger or a charging fault of a car ends charging and does not allow a new one. A general fault of a car is only reported. A notification disappears once it no longer applies.",
+            "data": {
+              "notify_enabled": "Send notifications",
+              "notify_targets": "Recipients",
+              "notify_panel": "Show in the Notifications panel too",
+              "notify_events": "What to report",
+              "notify_session_info": "Add charging details"
+            },
+            "data_description": {
+              "notify_targets": "Notifications can be replaced and removed in the Home Assistant mobile app. Other recipients get an ordinary message.",
+              "notify_events": "Faults are reported for cars and chargers that have fault states selected among the meanings of states.",
+              "notify_session_info": "Energy, duration and state of charge when known."
+            }
+          }
         }
       }
     },
     "error": {
       "limit_required": "Enter the power.",
-      "entity_required": "Select the entity."
+      "entity_required": "Select the entity.",
+      "recipient_required": "Select at least one recipient or turn on the Notifications panel."
     }
   },
   "selector": {
@@ -291,6 +327,14 @@
         "manual": "Selected car",
         "auto": "Automatic",
         "guest": "Guest"
+      }
+    },
+    "notify_events": {
+      "options": {
+        "fault": "Fault of a car or charger",
+        "start": "Start of charging",
+        "end": "End of charging",
+        "stop_required": "Charging has to be stopped by hand"
       }
     }
   },
@@ -339,7 +383,8 @@
           "charging": "Charging",
           "paused": "Paused by the car",
           "limited": "Waiting for power or permission",
-          "stopping": "Stopping"
+          "stopping": "Stopping",
+          "fault": "Fault"
         }
       },
       "assigned_car": {
@@ -442,6 +487,9 @@
     },
     "car_or_guest": {
       "message": "Select either a car or a guest."
+    },
+    "device_fault": {
+      "message": "{device} reports a fault that prevents charging."
     }
   },
   "issues": {
@@ -549,5 +597,39 @@
         }
       }
     }
+  },
+  "common": {
+    "guest": "Guest",
+    "unknown_car": "Unknown car",
+    "fault_title": "{device}: fault",
+    "fault": "The device reports a fault.",
+    "fault_state": "Reported state: {state}.",
+    "running": "Charging: {car}, {charger}.",
+    "start_title": "Charging started",
+    "start": "{car} is charging at {charger}.",
+    "soc": "Battery {soc} %.",
+    "target_soc": "Target {soc} %.",
+    "target_energy": "Target {energy} kWh.",
+    "end_title": "Charging finished",
+    "end": "{car}, {charger}.",
+    "energy": "Provided {energy} kWh in {minutes} min.",
+    "duration": "Charging time {minutes} min.",
+    "soc_change": "Battery {start} → {end} %.",
+    "stop_title": "Stop charging by hand",
+    "stop": "{charger} should finish, but it cannot be turned off from Home Assistant.",
+    "reason_target_reached": "Target reached.",
+    "reason_target_estimated": "Estimated target reached.",
+    "reason_target_energy": "Requested energy provided.",
+    "reason_complete": "The charger reported the end.",
+    "reason_idle": "The car stopped charging.",
+    "reason_disconnected": "The cable was disconnected.",
+    "reason_car_changed": "The cable was disconnected from the car.",
+    "reason_switched_off": "The charger was turned off.",
+    "reason_time_limit": "The longest charging time has passed.",
+    "reason_unidentified": "The car was not recognized.",
+    "reason_stopped": "Stopped by hand.",
+    "reason_fault": "The charger reported a fault.",
+    "interrupted": "Charging was ended: {car}.",
+    "reason_car_fault": "The car reported a charging fault."
   }
 }

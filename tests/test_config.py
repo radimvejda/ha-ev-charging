@@ -74,7 +74,9 @@ async def _http(hass, hass_client):
 def _suggested(flow):
     """Return what the form of states offers, in the shape in which it is sent back."""
     return {
-        part["name"]: {f["name"]: f["description"]["suggested_value"] for f in part["schema"]}
+        part["name"]: {
+            f["name"]: f["description"]["suggested_value"] for f in part["schema"] if "description" in f
+        }
         for part in flow["data_schema"]
     }
 
@@ -95,9 +97,11 @@ async def test_add_devices_over_http(hass, hass_client, world):
         "plugged_in": {
             "plugged_in_connected": ["on"],
             "plugged_in_disconnected": ["off"],
+            "plugged_in_fault": [],
+            "plugged_in_charging_fault": [],
         }
     }
-    assert flow["description_placeholders"]["plugged_in_entity"] == "binary_sensor.one_plug"
+    assert flow["data_schema"][0]["schema"][0]["selector"]["constant"]["value"] == "binary_sensor.one_plug"
     assert (await post(url, suggested))["type"] == "create_entry"
 
     world.set("sensor.wb", "charger_free")
@@ -125,25 +129,27 @@ async def test_add_devices_over_http(hass, hass_client, world):
     )
     suggested = _suggested(flow)
     assert suggested == {
+        # States of charging and faults of a shared entity are chosen only once.
         "connection": {
-            "connection_connected": [
-                "charger_charging",
-                "charger_end",
-                "charger_insert",
-                "charger_pause",
-                "charger_wait",
-            ],
+            "connection_connected": ["charger_insert", "charger_pause", "charger_wait"],
             "connection_disconnected": ["charger_free"],
         },
         "state": {
             "state_charging": ["charger_charging"],
             "state_complete": ["charger_end"],
+            "state_fault": ["charger_fault", "charger_free_fault"],
         },
     }
     # Newly added to both fields: only the user can decide.
     wrong = suggested | {
         "connection": suggested["connection"]
         | {"connection_connected": ["mine"], "connection_disconnected": ["mine"]}
+    }
+    assert (await post(url, wrong))["errors"] == {"base": "state_overlap"}
+    # The same applies between sections of the shared entity.
+    wrong = suggested | {
+        "connection": suggested["connection"] | {"connection_connected": ["new"]},
+        "state": suggested["state"] | {"state_fault": ["new"]},
     }
     flow = await post(url, wrong)
     assert flow["errors"] == {"base": "state_overlap"} and _suggested(flow) == wrong
@@ -162,7 +168,12 @@ async def test_add_devices_over_http(hass, hass_client, world):
         both = {**before, f"plugged_in_{new}": ["off", "on"]}
         assert (await post(url, {"plugged_in": both}))["reason"] == "reconfigure_successful"
         sub = hass.config_entries.async_get_entry(entry_id).subentries[sub.subentry_id]
-        assert sub.data["states"] == {f"plugged_in_{new}": ["off", "on"], f"plugged_in_{old}": []}
+        assert sub.data["states"] == {
+            f"plugged_in_{new}": ["off", "on"],
+            f"plugged_in_{old}": [],
+            "plugged_in_fault": [],
+            "plugged_in_charging_fault": [],
+        }
     await world.settle()
 
     entry = hass.config_entries.async_get_entry(entry_id)
@@ -194,6 +205,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
         "limit_includes_charging": True,
         "limit_reserve_kw": 0.5,
         "poll_minutes": 5,
+        "notify": {"notify_enabled": False},
     }
     assert (await post(url, data))["errors"] == {"limit_entity": "entity_required"}
     assert (await post(url, data | {"limit_entity": "sensor.a_power"}))["type"] == "create_entry"
@@ -203,7 +215,32 @@ async def test_add_devices_over_http(hass, hass_client, world):
         flow = await post("options/flow", {"handler": entry_id})
         sent = data | {"limit_mode": mode, "limit_max_kw": 11, "limit_entity": "sensor.a_power"}
         assert (await post(f"options/flow/{flow['flow_id']}", sent))["type"] == "create_entry"
-        assert dict(entry.options) == {"limit_mode": mode, "poll_minutes": 5} | kept
+        assert (
+            dict(entry.options)
+            == {
+                "limit_mode": mode,
+                "poll_minutes": 5,
+                "notify": {"notify_enabled": False},
+            }
+            | kept
+        )
+    # Notifications need a recipient; turning them off keeps how they were set.
+    group = {
+        "notify_enabled": True,
+        "notify_panel": False,
+        "notify_events": ["fault"],
+        "notify_session_info": True,
+    }
+    flow = await post("options/flow", {"handler": entry_id})
+    url = f"options/flow/{flow['flow_id']}"
+    off = {"limit_mode": "off", "poll_minutes": 5}
+    assert (await post(url, off | {"notify": group}))["errors"] == {"base": "recipient_required"}
+    group["notify_targets"] = ["notify.phone"]
+    assert (await post(url, off | {"notify": group}))["type"] == "create_entry"
+    assert entry.options["notify"] == group
+    flow = await post("options/flow", {"handler": entry_id})
+    await post(f"options/flow/{flow['flow_id']}", off | {"notify": {"notify_enabled": False}})
+    assert entry.options["notify"] == group | {"notify_enabled": False}
     await world.settle()
     assert await hass.config_entries.async_unload(entry_id)
 

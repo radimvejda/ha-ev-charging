@@ -35,6 +35,7 @@ STATUSES = [
     "paused",
     "limited",
     "stopping",
+    "fault",
 ]
 
 

@@ -43,6 +43,8 @@ class SessionStore:
         self.stopping: set[str] = set()
         self.history: list[dict[str, Any]] = []
         self.totals: dict[str, dict[str, float]] = {}
+        # Notifications that are now visible, by tag.
+        self.notified: dict[str, dict[str, Any]] = {}
 
     async def async_load(self) -> None:
         """Load stored data."""
@@ -61,6 +63,7 @@ class SessionStore:
         self.stopping = set(data.get("stopping", []))
         self.history = data.get("history", [])
         self.totals = data.get("totals", {})
+        self.notified = data.get("notified", {})
 
     def _import_legacy(self, legacy: dict[str, Any]) -> None:
         by_id = {
@@ -166,6 +169,7 @@ class SessionStore:
             "stopping": sorted(self.stopping),
             "history": self.history,
             "totals": self.totals,
+            "notified": self.notified,
         }
 
     @callback

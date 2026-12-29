@@ -44,6 +44,7 @@ Povinný je u vozu jen název. U nabíječky je potřeba aspoň jeden údaj z t�
 | Stav baterie (SOC) | cíl nabíjení, odhady | `sensor.car_battery_level` |
 | Detekce kabelu | jen zda je kabel připojený | `binary_sensor.car_plug` |
 | Detekce nabíjení | jen zda nabíjení probíhá | `binary_sensor.car_charging` |
+| Entita s chybou | nepovinná; jen když vůz hlásí chyby samostatnou entitou | `sensor.car_fault` |
 | Výkon do baterie | užitečný výkon | `sensor.car_battery_power` |
 | Čítač energie do baterie | užitečná energie | `sensor.car_charged_energy`; když ho vůz nemá, nech prázdné |
 | Čas poslední telemetrie | pozná zastaralé údaje | `sensor.car_last_updated` |
@@ -60,6 +61,7 @@ Povinný je u vozu jen název. U nabíječky je potřeba aspoň jeden údaj z t�
 | Spínač | start a stop; místo něj lze použít tlačítka | `switch.wallbox` |
 | Detekce kabelu | jen zda je kabel připojený | `sensor.wallbox_connection` |
 | Detekce nabíjení | jen zda nabíjení probíhá | `sensor.wallbox_state` |
+| Entita s chybou | nepovinná; jen když nabíječka hlásí chyby samostatnou entitou | `sensor.wallbox_fault` |
 | Výkon | poskytnutý výkon; lze vynechat, když máš čítač energie | `sensor.wallbox_power` |
 | Čítač energie | celkové kWh nebo kWh za relaci; lze vynechat, když máš výkon | `sensor.wallbox_energy` |
 | Proud, napětí | jen zobrazení | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
@@ -88,10 +90,13 @@ Stejně to funguje u vozu pro výkon a energii do baterie.
 
 Každá entita odpovídá jen na jednu otázku. V dalším kroku určíš, co znamenají její stavy:
 
-- **Detekce kabelu:** vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Zvlášť vyber stavy pro odpojený kabel. Stavy, které o kabelu nic neříkají, například poruchu, vynech.
-- **Detekce nabíjení:** vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá. U nabíječky můžeš navíc určit stav „dokončeno“, relace se pak ukončí bez čekání na přestávku.
+- **Kabel:** vyber stavy pro připojený a odpojený kabel. Stavy, které o kabelu nic neříkají, vynech.
+- **Nabíjení:** vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá. U nabíječky můžeš navíc určit stav „dokončeno“, relace se pak ukončí bez čekání na přestávku.
+- **Chyba:** nepovinná, viz [Chyby](#chyby). Vybírá se u každé entity, která chybu hlásí.
 
-Pokud zařízení hlásí obojí jednou entitou, vyber ji v obou polích. Obvyklé stavy, včetně stavů nabíječek Tuya, se předvyplní. Chybějící hodnotu můžeš napsat ručně.
+Pokud zařízení hlásí kabel i nabíjení jednou entitou, vyber ji v obou polích. Stavy nabíjení a chyby pak zadáš jen v části Nabíjení. Připojený kabel při nabíjení a po jeho dokončení si integrace odvodí sama.
+
+Každý stav má jen jeden význam. Když ho přidáš do jiného pole, z původního se při uložení odebere. Obvyklé stavy, včetně stavů nabíječek Tuya, se předvyplní. Chybějící hodnotu můžeš napsat ručně.
 
 Výsledek vznikne z kombinace obou odpovědí nabíječky:
 
@@ -152,6 +157,31 @@ Spustíš ho tlačítkem **Nabíjet hosta** u nabíječky, nebo akcí `start_cha
 
 **Poskytnutá a užitečná energie.** Poskytnutá je z nabíječky. Užitečná je z čítače vozu; když chybí, z rozdílu SOC a kapacity, a nakonec z výkonu vozu. Použitý způsob je v atributu `source`. Při SOC po celých procentech je u baterie 60 kWh přesnost zhruba ±0,6 kWh, u krátkých nabíjení je proto účinnost jen orientační.
 
+## Chyby
+
+| Chyba | Co se stane |
+|---|---|
+| nabíječky | nabíjení skončí a do odeznění nejde spustit nové ani přiřadit vůz |
+| vozu, chyba nabíjení | totéž, ale jen pro tento vůz |
+| vozu, obecná | jen přijde notifikace, nabíjení pokračuje |
+
+Nabíjení ukončí až chyba, která trvá aspoň 10 sekund. Nové nabíjení se nespustí hned od jejího začátku. Když je entita s chybou nedostupná, platí poslední známý stav.
+
+Nabíječku, kterou zapnula integrace, chyba také vypne, aby se po odeznění nezačalo nabíjet bez dozoru. Nabíjení pak spusť znovu.
+
+Chyba má přednost před ostatními stavy. Integrace nenahrazuje ochrany v nabíječce ani ve voze.
+
+## Notifikace
+
+Zapínají se v nastavení integrace. Lze hlásit chybu, začátek a konec nabíjení a potřebu zastavit nabíjení ručně, volitelně i s energií, dobou a stavem baterie.
+
+- **Příjemci** jsou entity `notify`, jedna nebo více. Navíc lze zapnout panel Oznámení v Home Assistantu.
+- **Mobilní aplikace a panel Oznámení:** každá notifikace má stálé ID, nová tedy nahradí starou. Chyba zmizí, když odezní. Začátek nabíjení nahradí jeho konec, a pokud konec nehlásíš, notifikace zmizí. Konec zůstane do dalšího nabíjení.
+- **Ostatní příjemci**, například Telegram, dostanou běžnou zprávu. Entity `notify` v Home Assistantu nahrazení ani odstranění neumějí.
+- Konec se ohlásí po načtení posledních údajů vozu, nejvýš za 3 minuty.
+
+ID mají tvar `ev_charging_fault_…`, `ev_charging_session_…` a `ev_charging_stop_…`, na konci je ID vozu nebo nabíječky.
+
 ## Omezovač celkového příkonu
 
 Volitelně v **Konfigurovat** na stránce integrace:
@@ -205,7 +235,7 @@ data:
 
 Události: `ev_charging_session_started`, `ev_charging_session_finished`, `ev_charging_stop_required`.
 
-Notifikace a další pravidla patří do packages, příklad je v `packages/ev_charging_example.yaml`.
+Vlastní pravidla a jinak formulované notifikace patří do packages, příklad je v `packages/ev_charging_example.yaml`. Nezapínej stejné notifikace na obou místech, přišly by dvakrát.
 
 ## Rozhraní pro řízení zvenku
 
