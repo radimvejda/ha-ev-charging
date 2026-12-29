@@ -93,12 +93,11 @@ async def test_add_devices_over_http(hass, hass_client, world):
     suggested = _suggested(flow)
     assert suggested == {
         "plugged_in": {
-            "plugged_in_id": "binary_sensor.one_plug",
             "plugged_in_connected": ["on"],
             "plugged_in_disconnected": ["off"],
         }
     }
-    assert flow["description_placeholders"]["plugged_in_state"] == "off"
+    assert flow["description_placeholders"]["plugged_in_entity"] == "binary_sensor.one_plug"
     assert (await post(url, suggested))["type"] == "create_entry"
 
     world.set("sensor.wb", "charger_free")
@@ -127,7 +126,6 @@ async def test_add_devices_over_http(hass, hass_client, world):
     suggested = _suggested(flow)
     assert suggested == {
         "connection": {
-            "connection_id": "sensor.wb",
             "connection_connected": [
                 "charger_charging",
                 "charger_end",
@@ -138,7 +136,6 @@ async def test_add_devices_over_http(hass, hass_client, world):
             "connection_disconnected": ["charger_free"],
         },
         "state": {
-            "state_id": "sensor.wb",
             "state_charging": ["charger_charging"],
             "state_complete": ["charger_end"],
         },
@@ -172,9 +169,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
     assert {c.name for c in entry.runtime_data.cars.values()} == {"ONE"}
     # Stored flat and without the current, which the control entity replaced.
     stored = next(s for s in entry.subentries.values() if s.title == "Charger one").data
-    assert stored["states"] == {
-        key: value for part in suggested.values() for key, value in part.items() if not key.endswith("_id")
-    }
+    assert stored["states"] == {key: value for part in suggested.values() for key, value in part.items()}
     assert "max_current" not in stored["settings"]
     sub = next(s for s in entry.subentries.values() if s.title == "Charger one")
     result = await hass.config_entries.subentries.async_init(

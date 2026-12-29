@@ -87,26 +87,25 @@
           "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně.",
           "sections": {
             "plugged_in": {
-              "name": "Kabel: {plugged_in_name}",
+              "name": "Kabel",
               "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
               "data": {
-                "plugged_in_id": "Entita",
                 "plugged_in_connected": "Připojený",
                 "plugged_in_disconnected": "Odpojený"
               },
               "data_description": {
-                "plugged_in_id": "`{plugged_in_entity}`\n\nAktuální stav: {plugged_in_state}"
+                "plugged_in_connected": "{plugged_in_name}, aktuální stav: {plugged_in_state}\n\n`{plugged_in_entity}`",
+                "plugged_in_disconnected": "{plugged_in_name}, aktuální stav: {plugged_in_state}\n\n`{plugged_in_entity}`"
               }
             },
             "charging": {
-              "name": "Nabíjení: {charging_name}",
+              "name": "Nabíjení",
               "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá.",
               "data": {
-                "charging_id": "Entita",
                 "charging_charging": "Probíhá"
               },
               "data_description": {
-                "charging_id": "`{charging_entity}`\n\nAktuální stav: {charging_state}"
+                "charging_charging": "{charging_name}, aktuální stav: {charging_state}\n\n`{charging_entity}`"
               }
             }
           }
@@ -211,28 +210,27 @@
           "description": "Přiřaď význam stavům vybraných entit. Hodnotu, která v nabídce chybí, můžeš napsat ručně.",
           "sections": {
             "connection": {
-              "name": "Kabel: {connection_name}",
+              "name": "Kabel",
               "description": "Vyber všechny stavy, při kterých je kabel připojený, tedy i ty, při kterých se nabíjí. Stavy, které o kabelu nic neříkají, například poruchu, vynech. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
               "data": {
-                "connection_id": "Entita",
                 "connection_connected": "Připojený",
                 "connection_disconnected": "Odpojený"
               },
               "data_description": {
-                "connection_id": "`{connection_entity}`\n\nAktuální stav: {connection_state}"
+                "connection_connected": "{connection_name}, aktuální stav: {connection_state}\n\n`{connection_entity}`",
+                "connection_disconnected": "{connection_name}, aktuální stav: {connection_state}\n\n`{connection_entity}`"
               }
             },
             "state": {
-              "name": "Nabíjení: {state_name}",
+              "name": "Nabíjení",
               "description": "Vyber jen stavy, při kterých nabíjení probíhá. Všechny ostatní znamenají, že neprobíhá. Každý stav může být jen v jednom poli. Když ho přidáš do druhého, z původního se při uložení odebere.",
               "data": {
-                "state_id": "Entita",
                 "state_charging": "Probíhá",
                 "state_complete": "Dokončeno (nepovinné)"
               },
               "data_description": {
-                "state_id": "`{state_entity}`\n\nAktuální stav: {state_state}",
-                "state_complete": "Stav, kterým nabíječka oznámí konec. Relace se pak ukončí hned, bez čekání na přestávku."
+                "state_charging": "{state_name}, aktuální stav: {state_state}\n\n`{state_entity}`",
+                "state_complete": "{state_name}, aktuální stav: {state_state}\n\n`{state_entity}`\n\nStav, kterým nabíječka oznámí konec. Relace se pak ukončí hned, bez čekání na přestávku."
               }
             }
           }

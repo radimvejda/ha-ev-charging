@@ -87,26 +87,25 @@
           "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in.",
           "sections": {
             "plugged_in": {
-              "name": "Cable: {plugged_in_name}",
+              "name": "Cable",
               "description": "Select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault. A state can be in one field only. When you add it to the other one, it is removed from the original one on saving.",
               "data": {
-                "plugged_in_id": "Entity",
                 "plugged_in_connected": "Connected",
                 "plugged_in_disconnected": "Disconnected"
               },
               "data_description": {
-                "plugged_in_id": "`{plugged_in_entity}`\n\nCurrent state: {plugged_in_state}"
+                "plugged_in_connected": "{plugged_in_name}, current state: {plugged_in_state}\n\n`{plugged_in_entity}`",
+                "plugged_in_disconnected": "{plugged_in_name}, current state: {plugged_in_state}\n\n`{plugged_in_entity}`"
               }
             },
             "charging": {
-              "name": "Charging: {charging_name}",
+              "name": "Charging",
               "description": "Select only the states in which charging is in progress. All others mean that it is not.",
               "data": {
-                "charging_id": "Entity",
                 "charging_charging": "In progress"
               },
               "data_description": {
-                "charging_id": "`{charging_entity}`\n\nCurrent state: {charging_state}"
+                "charging_charging": "{charging_name}, current state: {charging_state}\n\n`{charging_entity}`"
               }
             }
           }
@@ -211,28 +210,27 @@
           "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in.",
           "sections": {
             "connection": {
-              "name": "Cable: {connection_name}",
+              "name": "Cable",
               "description": "Select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault. A state can be in one field only. When you add it to the other one, it is removed from the original one on saving.",
               "data": {
-                "connection_id": "Entity",
                 "connection_connected": "Connected",
                 "connection_disconnected": "Disconnected"
               },
               "data_description": {
-                "connection_id": "`{connection_entity}`\n\nCurrent state: {connection_state}"
+                "connection_connected": "{connection_name}, current state: {connection_state}\n\n`{connection_entity}`",
+                "connection_disconnected": "{connection_name}, current state: {connection_state}\n\n`{connection_entity}`"
               }
             },
             "state": {
-              "name": "Charging: {state_name}",
+              "name": "Charging",
               "description": "Select only the states in which charging is in progress. All others mean that it is not. A state can be in one field only. When you add it to the other one, it is removed from the original one on saving.",
               "data": {
-                "state_id": "Entity",
                 "state_charging": "In progress",
                 "state_complete": "Complete (optional)"
               },
               "data_description": {
-                "state_id": "`{state_entity}`\n\nCurrent state: {state_state}",
-                "state_complete": "The state by which the charger announces the end. The session then ends at once, without waiting for the break."
+                "state_charging": "{state_name}, current state: {state_state}\n\n`{state_entity}`",
+                "state_complete": "{state_name}, current state: {state_state}\n\n`{state_entity}`\n\nThe state by which the charger announces the end. The session then ends at once, without waiting for the break."
               }
             }
           }

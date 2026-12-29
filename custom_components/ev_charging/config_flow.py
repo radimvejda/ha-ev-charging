@@ -306,12 +306,7 @@ class DeviceFlow(ConfigSubentryFlow):
             }
             keep = old_entities.get(key) == entity_id
             options, suggested = self._state_options(entity_id, meanings)
-            # Shown only, never stored.
-            fields: dict[Any, Any] = {
-                vol.Optional(
-                    f"{key}_id", description={"suggested_value": entity_id}
-                ): selector.EntitySelector({"read_only": True})
-            }
+            fields: dict[Any, Any] = {}
             for meaning in meanings:
                 field = f"{key}_{meaning}"
                 if user_input is not None:
