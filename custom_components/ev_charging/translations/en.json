@@ -552,6 +552,9 @@
     },
     "target_too_low": {
       "message": "The car already has {soc} %. Enter a higher target, or stop charging."
+    },
+    "car_known": {
+      "message": "The session at {charger} already has its car: {car}. A car can be selected while charging only when it is unknown."
     }
   },
   "issues": {

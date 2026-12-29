@@ -21,6 +21,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 - Devices with values of the running session are named **charging session** and have their own group **Charging sessions** on the page of the integration. Entity IDs and history are kept.
 - **Guest** is shown among cars on the page of the integration. It is still turned on in the main settings and never counts as a configured car when a car is matched. Entity IDs, history and totals are kept.
+- While charging, a car can be selected at the charger or at the car only when it is unknown. A known car, or a guest started on purpose, stays until charging ends. This applies to the action `assign_car` too.
 - **Last charging** is named **End of the last charging**, because it changes only when charging ends.
 - A start waits at most 5 s for fresh data from the car instead of 30 s. The state of charge at the start is corrected when the data come later.
 - The README and the changelog are in English. The example of rules in `packages` is available in both English and Czech.
@@ -28,7 +29,6 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Fixed
 
-- When the car is changed while charging, the target set for the previous car no longer applies to the new one.
 - **Requested current** takes over a change made elsewhere at once. Previously it waited up to a minute after a change made in the integration, and ignored such changes while charging with the limiter.
 - Notifications follow a change of the system language at once. Previously they kept the old language until the integration was reloaded.
 

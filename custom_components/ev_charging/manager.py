@@ -473,10 +473,6 @@ class ChargingManager:
         session.start_soc = session.snapshots.get(car_id) if car_id else None
         session.start_soc_verified = False
         session.useful = type(session.useful)()
-        if car_id and session.target_soc is not None:
-            if session.target_car not in (None, car_id):
-                session.target_soc = None
-            session.target_car = car_id
         self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
             now = dt_util.utcnow()
@@ -487,6 +483,7 @@ class ChargingManager:
     def async_assign(self, charger_id: str, mode: AssignMode, car_id: str | None = None) -> None:
         """Assign a car on user's request, or return to automatic matching."""
         now = dt_util.utcnow()
+        self._check_known(charger_id, mode, car_id)
         if mode is not AssignMode.AUTO:
             self._check_fault(charger_id, car_id)
         if mode is AssignMode.GUEST:
@@ -502,6 +499,22 @@ class ChargingManager:
             self._assign(charger_id, car_id, mode)
         self.store.save()
         self._evaluate(now)
+
+    def _check_known(self, charger_id: str, mode: AssignMode, car_id: str | None) -> None:
+        """Refuse to change a car or a guest that a running session already has."""
+        session = self.sessions.get(charger_id)
+        if session is None or (session.car_id is None and not session.guest):
+            return
+        if mode is AssignMode.GUEST if session.guest else car_id == session.car_id:
+            return
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="car_known",
+            translation_placeholders={
+                "charger": self.chargers[charger_id].name,
+                "car": self.session_car_name(session) or "",
+            },
+        )
 
     @callback
     def async_assign_charger(self, car_id: str, charger_id: str | None) -> None:
@@ -922,7 +935,6 @@ class ChargingManager:
         self.store.stopping.discard(charger_id)
         session = self._new_session(charger_id, ORIGIN_MANUAL, now)
         session.target_soc = target_soc
-        session.target_car = session.car_id
         session.target_energy = target_energy
         async_dispatcher_send(self.hass, SIGNAL_UPDATE)
         if session.car_id:
@@ -1036,7 +1048,6 @@ class ChargingManager:
             raise self._error("no_session", self.chargers[charger_id])
         if target_soc is not None:
             session.target_soc = target_soc
-            session.target_car = session.car_id
         if target_energy is not None:
             session.target_energy = target_energy or None
         self.store.save()

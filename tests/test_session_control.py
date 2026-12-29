@@ -46,33 +46,60 @@ async def test_target_of_session(hass, world):
     assert _state(hass, world, "number", "session_target_soc") == "unavailable"
 
 
-async def test_car_changed_while_charging(hass, world):
+async def test_only_unknown_car_can_be_selected(hass, world):
     m = await world.setup(car(), car("Two", capacity=60), charger())
     world.set("sensor.two_soc", 30)
     m.async_set_car_target(world.id("Two"), 60)
-    # The car can be chosen before the start.
+    # Free choice before the start
     await world.plug(None)
     await _select(hass, world, "ONE")
-    assert _state(hass, world, "sensor", "session_car") == "unknown"
-    await world.act("start_charging", charger="A", target_soc=80)
+    await _select(hass, world, "guest")
+    await _select(hass, world, "auto")
     await world.charge(None)
     await world.wait(600)
+    assert _state(hass, world, "sensor", "session_car") == "unknown"
     world.set("sensor.a_energy", 102, unit_of_measurement="kWh")
     world.set("sensor.two_soc", 33)
     world.fresh("two")
     await world.settle()
     await _select(hass, world, "Two")
     session = world.session()
-    assert _state(hass, world, "sensor", "session_car") == "Two"
     assert session.car_id == world.id("Two") and session.start_soc == 30
-    assert m.session_target(session) == 60
+    assert _state(hass, world, "sensor", "session_car") == "Two"
+    assert m.session_target(session) == 60 and session.provided.kwh == 2
     assert m.useful_energy(session) == (pytest.approx(1.8), "soc")
-    assert session.provided.kwh == 2
-    # Automatic matching in between keeps the target of the same car.
-    await world.act("set_target", charger="A", target_soc=75)
-    await _select(hass, world, "auto")
+    for option in ("ONE", "guest", "auto"):
+        with pytest.raises(ServiceValidationError):
+            await _select(hass, world, option)
+    with pytest.raises(ServiceValidationError):
+        m.async_assign_charger(world.id("ONE"), world.id("A"))
+    with pytest.raises(ServiceValidationError):
+        m.async_assign_charger(world.id("Two"), None)
     await _select(hass, world, "Two")
-    assert m.session_target(world.session()) == 75
-    await _select(hass, world, "guest")
-    assert world.session().guest and _state(hass, world, "sensor", "session_car") == "Guest"
+    assert world.session().car_id == world.id("Two")
+    # Free again once the cable is out
+    world.set("sensor.a_state", "free")
+    await world.wait(30)
+    assert not world.session() and m.assigned_car(world.id("A")) is None
+
+
+async def test_guest_started_on_purpose_stays(hass, world):
+    await world.setup(car(), charger())
+    await world.plug(None)
+    await world.act("start_charging", charger="A", guest=True)
+    await world.charge(None)
+    assert _state(hass, world, "sensor", "session_car") == "Guest"
     assert _state(hass, world, "number", "session_target_soc") == "unavailable"
+    with pytest.raises(ServiceValidationError):
+        await _select(hass, world, "ONE")
+    await _select(hass, world, "guest")
+    assert world.session().guest
+
+
+async def test_matched_car_stays(hass, world):
+    m = await world.setup(car(), car("Two"), charger())
+    await world.plug()
+    await world.charge()
+    assert m.assign_mode(world.id("A")) == "auto" and world.session().car_id == world.id("ONE")
+    with pytest.raises(ServiceValidationError):
+        await _select(hass, world, "Two")

@@ -552,6 +552,9 @@
     },
     "target_too_low": {
       "message": "Vůz má už {soc} %. Zadej vyšší cíl, nebo nabíjení zastav."
+    },
+    "car_known": {
+      "message": "Na nabíječce {charger} běží nabíjecí relace, ve které už je {car}. Vůz lze během nabíjení vybrat, jen když je neznámý."
     }
   },
   "issues": {
