@@ -1,0 +1,95 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Constants for EV Charging."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from enum import StrEnum
+from typing import Final
+
+from homeassistant.const import Platform
+
+DOMAIN: Final = "ev_charging"
+PLATFORMS: Final = [Platform.BUTTON, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
+
+STORAGE_KEY: Final = "ev_charging_runtime"
+STORAGE_VERSION: Final = 2
+
+SUBENTRY_CAR: Final = "car"
+SUBENTRY_CHARGER: Final = "charger"
+
+EVENT_SESSION_STARTED: Final = "ev_charging_session_started"
+EVENT_SESSION_FINISHED: Final = "ev_charging_session_finished"
+EVENT_STOP_REQUIRED: Final = "ev_charging_stop_required"
+
+# Subentry data keys
+CONF_ENTITIES: Final = "entities"
+CONF_STATES: Final = "states"
+CONF_SETTINGS: Final = "settings"
+CONF_LEGACY_ID: Final = "legacy_id"
+
+# Load limiter options
+CONF_LIMIT_MODE: Final = "limit_mode"
+CONF_LIMIT_MAX_KW: Final = "limit_max_kw"
+CONF_LIMIT_ENTITY: Final = "limit_entity"
+CONF_LIMIT_INCLUDES_CHARGING: Final = "limit_includes_charging"
+CONF_LIMIT_RESERVE_KW: Final = "limit_reserve_kw"
+CONF_POLL_MINUTES: Final = "poll_minutes"
+
+LIMIT_OFF: Final = "off"
+LIMIT_FIXED: Final = "fixed"
+LIMIT_ENTITY: Final = "entity"
+
+HOME_ZONE: Final = "zone.home"
+DEFAULT_POLL_MINUTES: Final = 5
+DEFAULT_IDLE_MINUTES: Final = 30
+
+VOLTAGE: Final = 230
+# Share of charger energy that normally reaches the battery. Used for forecasts only.
+ASSUMED_EFFICIENCY: Final = 0.9
+CHARGING_POWER_KW: Final = 0.3
+CHARGING_CURRENT_A: Final = 3.0
+
+TICK: Final = timedelta(seconds=10)
+DISCONNECT_DEBOUNCE: Final = timedelta(seconds=10)
+CAR_LEFT_DELAY: Final = timedelta(seconds=120)
+DEFAULT_RESPONSE_SECONDS: Final = 180
+MATCH_WINDOW: Final = timedelta(seconds=DEFAULT_RESPONSE_SECONDS)
+IDENTIFY_WINDOW: Final = timedelta(minutes=5)
+IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
+TELEMETRY_START_WAIT: Final = 30
+RECENT_TELEMETRY: Final = timedelta(minutes=2)
+TELEMETRY_STALE: Final = timedelta(minutes=30)
+SETTLE_TIMEOUT: Final = timedelta(minutes=3)
+SWITCH_CONFIRM: Final = timedelta(seconds=60)
+COMMAND_RETRY: Final = timedelta(seconds=30)
+CAR_START_DELAY: Final = timedelta(seconds=45)
+CLEAR_TIMEOUT: Final = timedelta(minutes=5)
+
+LIMIT_SUSPEND_AFTER: Final = timedelta(seconds=30)
+LIMIT_RESUME_AFTER: Final = timedelta(seconds=120)
+LIMIT_RAISE_AFTER: Final = timedelta(seconds=60)
+LIMIT_LOWER_HOLDOFF: Final = timedelta(seconds=15)
+LIMIT_ENTITY_GRACE: Final = timedelta(seconds=60)
+
+HISTORY_LIMIT: Final = 2000
+
+
+class SessionState(StrEnum):
+    """Lifecycle of one charging session."""
+
+    PREPARING = "preparing"
+    STARTING = "starting"
+    CHARGING = "charging"
+    PAUSED = "paused"
+    LIMITED = "limited"
+    SETTLING = "settling"
+
+
+class AssignMode(StrEnum):
+    """How the car on a charger was determined."""
+
+    AUTO = "auto"
+    MANUAL = "manual"
+    GUEST = "guest"

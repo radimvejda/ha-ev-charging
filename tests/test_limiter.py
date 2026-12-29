@@ -1,0 +1,121 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Total limit and control from outside."""
+
+from custom_components.ev_charging.limiter import Load, allocate
+
+from .conftest import car, charger
+
+
+def test_allocate():
+    def load(name, **kw):
+        return Load(id=name, **({"min_current": 8, "max_current": 16, "kw_per_amp": 0.69} | kw))
+
+    assert allocate(22.1, [load("A"), load("B")]) == {"A": 16, "B": 16}
+    assert allocate(14, [load("A"), load("B")]) == {"A": 10, "B": 10}
+    assert allocate(10, [load("A"), load("B")]) == {"A": 14, "B": None}
+    assert allocate(5, [load("A"), load("B")]) == {"A": None, "B": None}
+    assert allocate(14, [load("A", adjustable=False), load("B")]) == {"A": 16, "B": None}
+    assert allocate(20, [load("A", max_current=9), load("B")]) == {"A": 9, "B": 16}
+    assert allocate(9, [load("A", kw_per_amp=0.23), load("B")]) == {"A": 11, "B": 9}
+
+
+async def test_fixed_limit_two_chargers(world):
+    await world.setup(car(), car("Two"), charger(), charger("B"), limit_mode="fixed", limit_max_kw=14)
+
+    def limit(name):
+        return float(world.hass.states.get(f"number.{name}_limit").state)
+
+    await world.plug("one", "a")
+    await world.act("start_charging", charger="A")
+    await world.charge("one", "a")
+    assert limit("a") == 16
+    await world.wait(300)
+    await world.plug("two", "b")
+    await world.act("start_charging", charger="B")
+    assert (limit("a"), limit("b")) == (10, 10)
+    # The new charger gets its current before it is turned on.
+    assert world.calls.index(("turn_on", "switch.b")) > world.calls.index(("set", 10))
+    await world.charge("two", "b")
+    await world.act("stop_charging", charger="B")
+    await world.pause("two", "b")
+    await world.wait(80)
+    assert limit("a") == 16 and limit("b") == 16
+
+
+async def test_limit_too_low_waits_and_resumes(world):
+    m = await world.setup(car(), car("Two"), charger(), charger("B"), limit_mode="fixed", limit_max_kw=10)
+    await world.plug("one", "a")
+    await world.act("start_charging", charger="A")
+    await world.charge("one", "a")
+    await world.wait(300)
+    await world.plug("two", "b")
+    await world.act("start_charging", charger="B")
+    assert m.status(world.id("B")) == "limited" and ("turn_on", "switch.b") not in world.calls
+    await world.act("stop_charging", charger="A")
+    assert ("turn_on", "switch.b") in world.calls
+
+
+async def test_entity_limit(world):
+    world.set("sensor.free", 12000, unit_of_measurement="W")
+    await world.setup(car(), charger(), limit_mode="entity", limit_entity="sensor.free", limit_reserve_kw=0.5)
+
+    def limit():
+        return float(world.hass.states.get("number.a_limit").state)
+
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    # The meter already contains 11 kW of charging, so nothing changes.
+    world.set("sensor.free", 1000, unit_of_measurement="W")
+    await world.wait(60)
+    assert limit() == 16
+    world.set("sensor.free", -2000, unit_of_measurement="W")
+    await world.wait(10)
+    assert limit() == 12
+    world.set("sensor.a_power", 8280, unit_of_measurement="W")
+    world.set("sensor.free", 720, unit_of_measurement="W")
+    await world.wait(120)
+    assert limit() == 12
+    world.set("sensor.free", -5000, unit_of_measurement="W")
+    await world.wait(20)
+    assert limit() == 8 and world.session().state == "charging"
+    await world.wait(30)
+    assert world.session().state == "limited"
+    await world.pause()
+    world.set("sensor.free", 9000, unit_of_measurement="W")
+    await world.wait(60)
+    assert world.session().state == "limited"
+    session_id = world.session().id
+    await world.wait(80)
+    assert world.session().state == "starting" and world.session().id == session_id
+    world.set("sensor.free", "unavailable")
+    await world.wait(120)
+    assert limit() == 8 and world.session().state != "limited"
+
+
+async def test_outside_control(hass, world):
+    m = await world.setup(car(), charger())
+
+    def find(domain, key):
+        return next(e for e in hass.states.async_entity_ids(domain) if key in e)
+
+    permission, current = find("switch", "allowed"), find("number", "requested")
+    state = hass.states.get(current)
+    assert (state.attributes["min"], state.attributes["max"]) == (8, 16)
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    m.async_set_requested_current(world.id("A"), 10)
+    await world.settle()
+    assert ("set", 10) in world.calls
+    m.async_set_allowed(world.id("A"), False)
+    await world.settle()
+    assert hass.states.get(permission).state == "off"
+    assert world.session().state == "limited" and world.session().waiting_for == "permission"
+    await world.pause()
+    await world.wait(4000)
+    assert world.session()
+    m.async_set_allowed(world.id("A"), True)
+    await world.settle()
+    assert hass.states.get("switch.a").state == "on"

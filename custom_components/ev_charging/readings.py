@@ -1,0 +1,149 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Reading of mapped entities with unit conversion."""
+
+from __future__ import annotations
+
+from datetime import datetime
+import math
+
+from homeassistant.components.zone import in_zone
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfEnergy, UnitOfPower
+from homeassistant.core import HomeAssistant, State
+from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
+
+from .const import CHARGING_CURRENT_A, CHARGING_POWER_KW, HOME_ZONE
+from .models import Car, Charger, Device
+from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED
+
+
+def state_of(hass: HomeAssistant, entity_id: str | None) -> State | None:
+    """Return a usable state or None."""
+    if not entity_id or (state := hass.states.get(entity_id)) is None:
+        return None
+    return None if state.state in ("unknown", "unavailable", "none", "None", "") else state
+
+
+def number(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    """Return a finite numeric state."""
+    if (state := state_of(hass, entity_id)) is None:
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _converted(hass: HomeAssistant, entity_id: str | None, converter, target: str) -> float | None:
+    if (value := number(hass, entity_id)) is None:
+        return None
+    unit = hass.states.get(entity_id).attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    if unit in converter.VALID_UNITS:
+        return converter.convert(value, unit, target)
+    return value
+
+
+def power_kw(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    """Return power in kW; a missing unit is read as kW."""
+    return _converted(hass, entity_id, PowerConverter, UnitOfPower.KILO_WATT)
+
+
+def energy_kwh(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    """Return energy in kWh; a missing unit is read as kWh."""
+    return _converted(hass, entity_id, EnergyConverter, UnitOfEnergy.KILO_WATT_HOUR)
+
+
+def _meaning(hass: HomeAssistant, device: Device, key: str) -> str | None:
+    """Translate the state of an entity by the user's configuration."""
+    if (state := state_of(hass, device.entities.get(key))) is None:
+        return None
+    for meaning in (CHARGING, COMPLETE, CONNECTED, DISCONNECTED):
+        if state.state in device.states.get(f"{key}_{meaning}", []):
+            return meaning
+    return None
+
+
+def charger_enabled(hass: HomeAssistant, charger: Charger) -> bool | None:
+    """Return state of the charger switch."""
+    state = state_of(hass, charger.entities.get("switch"))
+    return None if state is None else state.state == "on"
+
+
+def _reports_charging(hass: HomeAssistant, device: Device, key: str) -> bool | None:
+    """Return the answer of a charging entity; every state not chosen as charging means it does not charge."""
+    if not (charging := device.states.get(f"{key}_{CHARGING}")):
+        return None
+    if (state := state_of(hass, device.entities.get(key))) is None:
+        return None
+    return state.state in charging
+
+
+def charger_charging(hass: HomeAssistant, charger: Charger) -> bool | None:
+    """Return whether the charger itself reports charging."""
+    votes: list[bool] = []
+    if (reported := _reports_charging(hass, charger, "state")) is not None:
+        votes.append(reported)
+    if (power := power_kw(hass, charger.entities.get("power"))) is not None:
+        votes.append(power >= CHARGING_POWER_KW)
+    if not votes and (current := number(hass, charger.entities.get("current"))) is not None:
+        votes.append(current >= CHARGING_CURRENT_A)
+    return any(votes) if votes else None
+
+
+def charger_complete(hass: HomeAssistant, charger: Charger) -> bool:
+    """Return whether the charger reports a finished charge."""
+    return _meaning(hass, charger, "state") == COMPLETE
+
+
+def charger_connected(hass: HomeAssistant, charger: Charger) -> bool | None:
+    """Return whether a car is connected, from the cable and the charging entity together.
+
+    The cable entity decides. Reported charging proves a cable even when the cable entity lags behind.
+    """
+    if _reports_charging(hass, charger, "state"):
+        return True
+    if (cable := _meaning(hass, charger, "connection")) is not None:
+        return cable == CONNECTED
+    return True if charger_charging(hass, charger) else None
+
+
+def car_plugged(hass: HomeAssistant, car: Car) -> bool | None:
+    """Return whether the car reports a connected cable."""
+    meaning = _meaning(hass, car, "plugged_in")
+    return None if meaning is None else meaning == CONNECTED
+
+
+def car_charging(hass: HomeAssistant, car: Car) -> bool | None:
+    """Return whether the car reports charging."""
+    return _reports_charging(hass, car, "charging")
+
+
+def car_away(hass: HomeAssistant, car: Car, charger: Charger) -> bool:
+    """Return True only when the car is known to be outside the charger's zone.
+
+    A missing location or zone never excludes the car.
+    """
+    if (state := state_of(hass, car.entities.get("tracker"))) is None:
+        return False
+    lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
+    if lat is None or lon is None:
+        return state.state == "not_home" and charger.zone == HOME_ZONE
+    zone = hass.states.get(charger.zone)
+    return zone is not None and not in_zone(zone, lat, lon)
+
+
+def telemetry_time(hass: HomeAssistant, car: Car) -> datetime | None:
+    """Return when the car last delivered its state of charge."""
+    if car.has("telemetry"):
+        state = state_of(hass, car.entities["telemetry"])
+        if state is None:
+            return None
+        # The value itself is the best source; it survives a restart of Home Assistant.
+        parsed = dt_util.parse_datetime(state.state)
+        if parsed is not None and parsed.tzinfo is not None:
+            return min(parsed, state.last_changed)
+        return state.last_changed
+    state = state_of(hass, car.entities.get("soc"))
+    return state.last_reported if state else None

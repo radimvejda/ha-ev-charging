@@ -1,0 +1,52 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Start and stop buttons."""
+
+from __future__ import annotations
+
+from homeassistant.components.button import ButtonEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import EVChargingConfigEntry
+from .entity import EVEntity
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: EVChargingConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+) -> None:
+    """Add buttons the charger can support."""
+    manager = entry.runtime_data
+    for charger in manager.chargers.values():
+        entities: list[EVEntity] = []
+        if charger.can_start:
+            entities.append(StartButton(manager, charger, "start"))
+            if charger.guest_allowed:
+                entities.append(StartGuestButton(manager, charger, "start_guest"))
+        if charger.can_stop:
+            entities.append(StopButton(manager, charger, "stop"))
+        async_add_entities(entities, config_subentry_id=charger.id)
+
+
+class StartButton(EVEntity, ButtonEntity):
+    """Start charging."""
+
+    async def async_press(self) -> None:
+        """Start a session."""
+        await self.manager.async_start_charging(self.device_id_key)
+
+
+class StartGuestButton(EVEntity, ButtonEntity):
+    """Start charging of a car that is not configured."""
+
+    async def async_press(self) -> None:
+        """Start a session of a guest."""
+        await self.manager.async_start_charging(self.device_id_key, guest=True)
+
+
+class StopButton(EVEntity, ButtonEntity):
+    """Stop charging."""
+
+    async def async_press(self) -> None:
+        """Stop the session."""
+        self.manager.async_stop_charging(self.device_id_key)

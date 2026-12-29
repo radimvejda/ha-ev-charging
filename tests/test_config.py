@@ -1,0 +1,286 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Configuration, migration and presentation."""
+
+from datetime import timedelta
+import json
+from pathlib import Path
+
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.template import Template
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from homeassistant.util.yaml import load_yaml_dict
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.ev_charging.models import Energy
+from custom_components.ev_charging.states import guess
+
+from .conftest import car, charger
+
+
+@pytest.mark.parametrize(
+    ("value", "meaning"),
+    [
+        ("disconnected", "disconnected"),
+        ("Unplugged", "disconnected"),
+        ("no_vehicle", "disconnected"),
+        ("not_connected", "disconnected"),
+        ("Available", "disconnected"),
+        ("charger_free", "disconnected"),
+        ("connected", "connected"),
+        ("not_charging", "connected"),
+        ("SuspendedEV", "connected"),
+        ("waiting_for_charging", "connected"),
+        ("controlpi_9v_pwm", "connected"),
+        ("charging", "charging"),
+        ("charger_charging", "charging"),
+        ("charged", "complete"),
+        ("charger_end", "complete"),
+        ("charging_error", None),
+        ("standby", None),
+        ("charger_free_fault", None),
+    ],
+)
+def test_guess(value, meaning):
+    assert guess(value) == meaning
+
+
+def test_energy_counter():
+    now = dt_util.utcnow()
+    energy = Energy()
+    for minute, value in ((0, 100), (5, 100.8), (6, 100.7), (10, 0), (10, 100.7), (20, 101.7)):
+        energy.add_counter(value, now + timedelta(minutes=minute))
+    assert round(energy.counter, 2) == 1.8
+    session = Energy()
+    for minute, value in ((0, 7.5), (5, 0.4), (10, 1.2)):
+        session.add_counter(value, now + timedelta(minutes=minute))
+    assert round(session.counter, 2) == 1.2
+
+
+async def _http(hass, hass_client):
+    assert await async_setup_component(hass, "config", {})
+    client = await hass_client()
+
+    async def post(url, data):
+        response = await client.post(f"/api/config/config_entries/{url}", json=data)
+        assert response.status == 200, await response.text()
+        return await response.json()
+
+    return post
+
+
+async def test_add_devices_over_http(hass, hass_client, world):
+    post = await _http(hass, hass_client)
+    flow = await post("flow", {"handler": "ev_charging"})
+    entry = (await post(f"flow/{flow['flow_id']}", {}))["result"]
+    entry_id = entry["entry_id"]
+    flow = await post("subentries/flow", {"handler": [entry_id, "car"]})
+    url = f"subentries/flow/{flow['flow_id']}"
+    flow = await post(
+        url, {"name": "ONE", "phases": "3", "soc": "sensor.one_soc", "plugged_in": "binary_sensor.one_plug"}
+    )
+    assert flow["step_id"] == "states"
+    suggested = {f["name"]: f["description"]["suggested_value"] for f in flow["data_schema"]}
+    assert suggested == {"plugged_in_connected": ["on"], "plugged_in_disconnected": ["off"]}
+    assert (await post(url, suggested))["type"] == "create_entry"
+
+    world.set("sensor.wb", "charger_free")
+    base = {
+        "name": "Charger one",
+        "phases": "3",
+        "max_current": 16,
+        "allow_unknown": True,
+        "response_seconds": 60,
+        "idle_minutes": 30,
+        "max_minutes": 0,
+    }
+    flow = await post("subentries/flow", {"handler": [entry_id, "charger"]})
+    url = f"subentries/flow/{flow['flow_id']}"
+    assert (await post(url, base))["errors"] == {"base": "charger_signal_required"}
+    flow = await post(
+        url,
+        base
+        | {
+            "switch": "switch.a",
+            "connection": "sensor.wb",
+            "state": "sensor.wb",
+            "current_limit": "number.a_limit",
+        },
+    )
+    suggested = {f["name"]: f["description"]["suggested_value"] for f in flow["data_schema"]}
+    assert suggested == {
+        "connection_connected": [
+            "charger_charging",
+            "charger_end",
+            "charger_insert",
+            "charger_pause",
+            "charger_wait",
+        ],
+        "connection_disconnected": ["charger_free"],
+        "state_charging": ["charger_charging"],
+        "state_complete": ["charger_end"],
+    }
+    wrong = suggested | {"connection_connected": ["charger_free"]}
+    assert (await post(url, wrong))["errors"] == {"base": "state_overlap"}
+    assert (await post(url, suggested))["type"] == "create_entry"
+    await world.settle()
+
+    entry = hass.config_entries.async_get_entry(entry_id)
+    assert {c.name for c in entry.runtime_data.cars.values()} == {"ONE"}
+    sub = next(s for s in entry.subentries.values() if s.title == "Charger one")
+    result = await hass.config_entries.subentries.async_init(
+        (entry_id, "charger"), context={"source": "reconfigure", "subentry_id": sub.subentry_id}
+    )
+    values = {str(k): (k.description or {}).get("suggested_value") for k in result["data_schema"].schema}
+    assert values["name"] == "Charger one" and values["switch"] == "switch.a" and values["phases"] == "3"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], base | {"name": "Wallbox", "phases": "1", "switch": "switch.a"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await world.settle()
+    assert [(c.name, c.phases, dict(c.entities)) for c in entry.runtime_data.chargers.values()] == [
+        ("Wallbox", 1, {"switch": "switch.a"})
+    ]
+
+    flow = await post("options/flow", {"handler": entry_id})
+    url = f"options/flow/{flow['flow_id']}"
+    data = {
+        "limit_mode": "entity",
+        "limit_includes_charging": True,
+        "limit_reserve_kw": 0.5,
+        "poll_minutes": 5,
+    }
+    assert (await post(url, data))["errors"] == {"limit_entity": "entity_required"}
+    assert (await post(url, data | {"limit_entity": "sensor.a_power"}))["type"] == "create_entry"
+    await world.settle()
+    assert await hass.config_entries.async_unload(entry_id)
+
+
+async def test_migration(hass, hass_storage, world):
+    hass_storage["ev_charging_runtime"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": "ev_charging_runtime",
+        "data": {
+            "pairs": {"WB": "one"},
+            "sessions": {},
+            "history": [
+                {
+                    "session_id": "x",
+                    "car_id": "one",
+                    "charger_id": "WB",
+                    "started_at": "2026-12-01T10:00:00+00:00",
+                    "ended_at": "2026-12-01T12:00:00+00:00",
+                    "energy_charged_kwh": 20.0,
+                    "start_soc": 20.0,
+                    "final_soc": 60.0,
+                }
+            ],
+        },
+    }
+    entry = MockConfigEntry(
+        domain="ev_charging",
+        version=1,
+        options={
+            "cars": {
+                "one": {
+                    "name": "ONE",
+                    "battery_capacity_kwh": 60,
+                    "entities": {
+                        "soc": "sensor.one_soc",
+                        "plugged_in": "binary_sensor.one_plug",
+                        "telemetry_last_updated": "sensor.one_time",
+                    },
+                    "state_rules": {"plugged_values": ["on"]},
+                }
+            },
+            "chargers": {
+                "WB": {
+                    "name": "Charger one",
+                    "entities": {"switch": "switch.a", "state": "sensor.a_state"},
+                    "state_rules": {
+                        "state_connected_values": ["insert", "charging"],
+                        "state_charging_values": ["charging"],
+                    },
+                }
+            },
+        },
+    )
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create("sensor", "ev_charging", "ev_pairs", config_entry=entry)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await world.settle()
+    m = entry.runtime_data
+    assert (entry.version, entry.minor_version, dict(entry.options)) == (2, 2, {})
+    one, wallbox = next(iter(m.cars.values())), next(iter(m.chargers.values()))
+    assert one.entities["telemetry"] == "sensor.one_time" and one.states["plugged_in_disconnected"] == ["off"]
+    # One entity answered both questions, so it is used for both.
+    assert wallbox.entities["connection"] == wallbox.entities["state"] == "sensor.a_state"
+    assert wallbox.states["connection_connected"] == ["insert", "charging"]
+    assert wallbox.states["state_charging"] == ["charging"] and "state_connected" not in wallbox.states
+    assert m.store.totals[one.id] == {
+        "sessions": 1,
+        "energy_provided": 20.0,
+        "energy_useful": 0.0,
+        "charging_minutes": 120.0,
+    }
+    assert not er.async_get(hass).async_get_entity_id("sensor", "ev_charging", "ev_pairs")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_history_action_and_entities(hass, world):
+    await world.setup(car(), charger(), limit_mode="fixed", limit_max_kw=20)
+    await world.plug()
+    for energy in (105, 112):
+        await world.act("start_charging", charger="A")
+        await world.charge()
+        await world.wait(600)
+        world.set("sensor.a_energy", energy, unit_of_measurement="kWh")
+        await world.act("stop_charging", charger="A")
+        await world.pause()
+        await world.wait(200)
+    result = await hass.services.async_call(
+        "ev_charging", "get_history", {"car": "one", "limit": 1}, blocking=True, return_response=True
+    )
+    assert result["summary"]["sessions"] == 2 and result["summary"]["energy_provided"] == 12
+    assert result["by_charger"]["A"]["sessions"] == 2 and len(result["sessions"]) == 1
+    names = {
+        s.entity_id: s.state
+        for s in hass.states.async_all()
+        if s.entity_id.split(".")[1].startswith(("a_", "one_", "ev_"))
+    }
+    readme = (Path(__file__).parent.parent / "README.md").read_text()
+    card = readme.split("content: |\n")[1].split("```")[0].replace("\n  ", "\n")
+    rendered = Template(card, hass).async_render()
+    assert rendered.count("| ONE | A |") == 2
+    example = load_yaml_dict(str(Path(__file__).parent.parent / "packages/ev_charging_example.yaml"))
+    seen = []
+    hass.services.async_register("notify", "notify", lambda call: seen.append(call.data["message"]))
+    assert await async_setup_component(hass, "automation", example)
+    hass.bus.async_fire("ev_charging_session_finished", result["sessions"][0])
+    await world.settle()
+    assert "7.0 kWh" in seen[0]
+    assert names["sensor.a_total_provided_energy"] == "12.0" and names["sensor.one_number_of_sessions"] == "2"
+
+
+async def test_diagnostics(hass, world):
+    from custom_components.ev_charging.diagnostics import async_get_config_entry_diagnostics
+
+    await world.setup(car(), charger())
+    json.dumps(await async_get_config_entry_diagnostics(hass, world.entry))
+
+
+def test_translations_complete():
+    folder = Path(__file__).parent.parent / "custom_components/ev_charging/translations"
+
+    def keys(value, path=""):
+        return (
+            {path}
+            if not isinstance(value, dict)
+            else {k for n, v in value.items() for k in keys(v, f"{path}.{n}")}
+        )
+
+    en, cs = (json.loads((folder / f"{lang}.json").read_text()) for lang in ("en", "cs"))
+    assert keys(en) == keys(cs)

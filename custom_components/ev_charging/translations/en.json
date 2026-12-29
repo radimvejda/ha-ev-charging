@@ -1,0 +1,511 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EV Charging",
+        "description": "Creates the integration. Cars and chargers are added afterwards on its page."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only one instance is possible."
+    }
+  },
+  "config_subentries": {
+    "car": {
+      "entry_type": "Car",
+      "initiate_flow": {
+        "user": "Add car",
+        "reconfigure": "Change"
+      },
+      "step": {
+        "user": {
+          "title": "Add car",
+          "description": "Only the name is required. Functions without the needed entity are left out.",
+          "data": {
+            "name": "Name",
+            "soc": "State of charge",
+            "plugged_in": "Cable detection",
+            "charging": "Charging detection",
+            "battery_power": "Battery power",
+            "energy_total": "Counter of energy charged to the battery",
+            "telemetry": "Time of last telemetry",
+            "force_poll": "Refresh telemetry",
+            "tracker": "Location",
+            "start_button": "Start charging",
+            "stop_button": "Stop charging",
+            "battery_capacity_kwh": "Usable battery capacity",
+            "phases": "Phases of the on-board charger",
+            "response_seconds": "Longest response time"
+          },
+          "data_description": {
+            "plugged_in": "Only decides whether the cable is connected.",
+            "charging": "Only decides whether charging is in progress.",
+            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
+            "force_poll": "Button or script that asks the car for fresh data.",
+            "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
+            "start_button": "Used only when the car does not start by itself after the charger is enabled.",
+            "stop_button": "Used only when the charger cannot be turned off.",
+            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+          }
+        },
+        "reconfigure": {
+          "title": "Change",
+          "description": "Only the name is required. Functions without the needed entity are left out.",
+          "data": {
+            "name": "Name",
+            "soc": "State of charge",
+            "plugged_in": "Cable detection",
+            "charging": "Charging detection",
+            "battery_power": "Battery power",
+            "energy_total": "Counter of energy charged to the battery",
+            "telemetry": "Time of last telemetry",
+            "force_poll": "Refresh telemetry",
+            "tracker": "Location",
+            "start_button": "Start charging",
+            "stop_button": "Stop charging",
+            "battery_capacity_kwh": "Usable battery capacity",
+            "phases": "Phases of the on-board charger",
+            "response_seconds": "Longest response time"
+          },
+          "data_description": {
+            "plugged_in": "Only decides whether the cable is connected.",
+            "charging": "Only decides whether charging is in progress.",
+            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
+            "force_poll": "Button or script that asks the car for fresh data.",
+            "tracker": "Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
+            "start_button": "Used only when the car does not start by itself after the charger is enabled.",
+            "stop_button": "Used only when the charger cannot be turned off.",
+            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+          }
+        },
+        "states": {
+          "title": "Meaning of states",
+          "description": "Current values: {current}\n\n**Cable:** select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault.\n\n**Charging:** select only the states in which charging is in progress. All others mean that it is not.\n\nA value missing from the list can be typed in.",
+          "data": {
+            "plugged_in_connected": "Cable: connected",
+            "plugged_in_disconnected": "Cable: disconnected",
+            "charging_charging": "Charging: in progress"
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "name_exists": "This name is already used.",
+        "state_overlap": "One state cannot have two meanings of the same entity.",
+        "charger_signal_required": "Select at least a switch, charging detection, power or current."
+      }
+    },
+    "charger": {
+      "entry_type": "Charger",
+      "initiate_flow": {
+        "user": "Add charger",
+        "reconfigure": "Change"
+      },
+      "step": {
+        "user": {
+          "title": "Add charger",
+          "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed.",
+          "data": {
+            "name": "Name",
+            "switch": "Charger switch",
+            "start_button": "Start button",
+            "stop_button": "Stop button",
+            "connection": "Cable detection",
+            "state": "Charging detection",
+            "power": "Power",
+            "energy_total": "Energy counter",
+            "current": "Current",
+            "voltage": "Voltage",
+            "current_limit": "Charging current control",
+            "phases": "Connected phases",
+            "max_current": "Current when it cannot be controlled",
+            "allow_unknown": "Allow a guest",
+            "idle_minutes": "End the session after a pause of",
+            "max_minutes": "Longest charging time",
+            "response_seconds": "Longest response time",
+            "zone": "Zone of the charger"
+          },
+          "data_description": {
+            "connection": "Only decides whether the cable is connected.",
+            "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
+            "start_button": "Only for chargers without a switch.",
+            "stop_button": "Only for chargers without a switch.",
+            "energy_total": "Total or per-session counter; resets are handled.",
+            "current_limit": "The range of current is read from this entity.",
+            "phases": "How the charger is wired. Used to convert current to power.",
+            "max_current": "Used only without a control entity, for the total power limit.",
+            "idle_minutes": "0 turns it off.",
+            "max_minutes": "0 means no limit.",
+            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
+            "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
+            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically."
+          }
+        },
+        "reconfigure": {
+          "title": "Change",
+          "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed.",
+          "data": {
+            "name": "Name",
+            "switch": "Charger switch",
+            "start_button": "Start button",
+            "stop_button": "Stop button",
+            "connection": "Cable detection",
+            "state": "Charging detection",
+            "power": "Power",
+            "energy_total": "Energy counter",
+            "current": "Current",
+            "voltage": "Voltage",
+            "current_limit": "Charging current control",
+            "phases": "Connected phases",
+            "max_current": "Current when it cannot be controlled",
+            "allow_unknown": "Allow a guest",
+            "idle_minutes": "End the session after a pause of",
+            "max_minutes": "Longest charging time",
+            "response_seconds": "Longest response time",
+            "zone": "Zone of the charger"
+          },
+          "data_description": {
+            "connection": "Only decides whether the cable is connected.",
+            "state": "Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
+            "start_button": "Only for chargers without a switch.",
+            "stop_button": "Only for chargers without a switch.",
+            "energy_total": "Total or per-session counter; resets are handled.",
+            "current_limit": "The range of current is read from this entity.",
+            "phases": "How the charger is wired. Used to convert current to power.",
+            "max_current": "Used only without a control entity, for the total power limit.",
+            "idle_minutes": "0 turns it off.",
+            "max_minutes": "0 means no limit.",
+            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
+            "allow_unknown": "A guest is a car that is not configured here. On: the last remaining pair is not matched automatically and an unidentified car charges as a guest. Off: unidentified charging is stopped.",
+            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically."
+          }
+        },
+        "states": {
+          "title": "Meaning of states",
+          "description": "Current values: {current}\n\n**Cable:** select all states in which the cable is connected, including those in which it charges. Leave out states that say nothing about the cable, such as a fault.\n\n**Charging:** select only the states in which charging is in progress. All others mean that it is not.\n\nA value missing from the list can be typed in.",
+          "data": {
+            "connection_connected": "Cable: connected",
+            "connection_disconnected": "Cable: disconnected",
+            "state_charging": "Charging: in progress",
+            "state_complete": "Charging: complete (optional)"
+          },
+          "data_description": {
+            "state_complete": "The state by which the charger announces the end. The session then ends at once, without waiting for the break."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "name_exists": "This name is already used.",
+        "state_overlap": "One state cannot have two meanings of the same entity.",
+        "charger_signal_required": "Select at least a switch, charging detection, power or current."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Common options",
+        "description": "The limiter shares power between chargers. It does not replace a circuit breaker or protection in the charger.",
+        "data": {
+          "limit_mode": "Limit of total charging power",
+          "limit_max_kw": "Highest power for charging",
+          "limit_entity": "Entity with remaining power",
+          "limit_includes_charging": "The remaining power already accounts for charging",
+          "limit_reserve_kw": "Reserve",
+          "poll_minutes": "Refresh car data while charging every"
+        },
+        "data_description": {
+          "limit_max_kw": "Required for a fixed limit. With an entity it is an optional upper bound.",
+          "limit_entity": "How many kW or W can still be taken. A negative value means that the limit is exceeded.",
+          "limit_includes_charging": "On: the value drops when charging runs, for example a limit minus the house meter. Off: the value does not react to charging.",
+          "limit_reserve_kw": "Kept free in the entity mode.",
+          "poll_minutes": "0 turns it off."
+        }
+      }
+    },
+    "error": {
+      "limit_required": "Enter the power.",
+      "entity_required": "Select the entity."
+    }
+  },
+  "selector": {
+    "limit_mode": {
+      "options": {
+        "off": "No limit",
+        "fixed": "Fixed value",
+        "entity": "By an entity"
+      }
+    },
+    "phases": {
+      "options": {
+        "1": "1 phase",
+        "2": "2 phases",
+        "3": "3 phases"
+      }
+    },
+    "assign_mode": {
+      "options": {
+        "manual": "Selected car",
+        "auto": "Automatic",
+        "guest": "Guest"
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "start": {
+        "name": "Start charging"
+      },
+      "stop": {
+        "name": "Stop charging"
+      },
+      "start_guest": {
+        "name": "Charge a guest"
+      }
+    },
+    "number": {
+      "target_soc": {
+        "name": "Target charge"
+      },
+      "requested_current": {
+        "name": "Requested current"
+      }
+    },
+    "select": {
+      "car_selection": {
+        "name": "Car selection",
+        "state": {
+          "auto": "Automatic",
+          "guest": "Guest"
+        }
+      }
+    },
+    "switch": {
+      "charging_allowed": {
+        "name": "Charging allowed"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "idle": "Idle",
+          "connected": "Car connected",
+          "preparing": "Preparing",
+          "starting": "Starting",
+          "charging": "Charging",
+          "paused": "Paused by the car",
+          "limited": "Waiting for power or permission",
+          "stopping": "Stopping"
+        }
+      },
+      "assigned_car": {
+        "name": "Connected car"
+      },
+      "car_charger": {
+        "name": "Charger"
+      },
+      "last_session": {
+        "name": "Last charging"
+      },
+      "power_provided": {
+        "name": "Provided power"
+      },
+      "power_useful": {
+        "name": "Useful power"
+      },
+      "session_start": {
+        "name": "Session start"
+      },
+      "session_duration": {
+        "name": "Session charging time"
+      },
+      "start_soc": {
+        "name": "Session start charge"
+      },
+      "current_soc": {
+        "name": "Session current charge"
+      },
+      "session_target_soc": {
+        "name": "Session target charge"
+      },
+      "energy_provided": {
+        "name": "Session provided energy"
+      },
+      "energy_useful": {
+        "name": "Session useful energy"
+      },
+      "efficiency": {
+        "name": "Session efficiency"
+      },
+      "energy_needed": {
+        "name": "Energy needed to target"
+      },
+      "expected_end": {
+        "name": "Expected end"
+      },
+      "total_sessions": {
+        "name": "Number of sessions",
+        "unit_of_measurement": "sessions"
+      },
+      "total_energy_provided": {
+        "name": "Total provided energy"
+      },
+      "total_energy_useful": {
+        "name": "Total useful energy"
+      },
+      "total_charging_minutes": {
+        "name": "Total charging time"
+      },
+      "recent_sessions": {
+        "name": "Running sessions",
+        "unit_of_measurement": "sessions"
+      },
+      "limit_budget": {
+        "name": "Power available for charging"
+      }
+    }
+  },
+  "exceptions": {
+    "session_active": {
+      "message": "{charger} already has a running session."
+    },
+    "cannot_start": {
+      "message": "{charger} cannot be started from Home Assistant."
+    },
+    "cannot_stop": {
+      "message": "Neither {charger} nor the car can be stopped from Home Assistant."
+    },
+    "not_connected": {
+      "message": "No car is connected to {charger}."
+    },
+    "no_session": {
+      "message": "{charger} has no running session."
+    },
+    "car_in_use": {
+      "message": "{car} is already charging at {charger}."
+    },
+    "not_loaded": {
+      "message": "EV Charging is not loaded."
+    },
+    "unknown_device": {
+      "message": "Unknown car or charger: {device}."
+    },
+    "car_required": {
+      "message": "Select a car for the manual mode."
+    },
+    "guest_forbidden": {
+      "message": "{charger} does not allow guests."
+    },
+    "car_or_guest": {
+      "message": "Select either a car or a guest."
+    }
+  },
+  "issues": {
+    "stop_failed": {
+      "title": "{charger} does not turn off",
+      "description": "Home Assistant repeatedly asked {charger} to stop but its switch did not confirm it. Check the charger; charging may still be running."
+    }
+  },
+  "services": {
+    "start_charging": {
+      "name": "Start charging",
+      "description": "Creates a session and turns the charger on.",
+      "fields": {
+        "charger": {
+          "name": "Charger",
+          "description": "Device or its name."
+        },
+        "car": {
+          "name": "Car",
+          "description": "Device or its name."
+        },
+        "target_soc": {
+          "name": "Target charge",
+          "description": "Only for this session."
+        },
+        "target_energy": {
+          "name": "Target energy",
+          "description": "Provided energy after which charging stops."
+        },
+        "guest": {
+          "name": "Guest",
+          "description": "The charging car is not configured here."
+        }
+      }
+    },
+    "stop_charging": {
+      "name": "Stop charging",
+      "description": "Turns the charger off and ends the session.",
+      "fields": {
+        "charger": {
+          "name": "Charger",
+          "description": "Device or its name."
+        }
+      }
+    },
+    "set_target": {
+      "name": "Set target",
+      "description": "Changes the target of the running session.",
+      "fields": {
+        "charger": {
+          "name": "Charger",
+          "description": "Device or its name."
+        },
+        "target_soc": {
+          "name": "Target charge",
+          "description": "Only for this session."
+        },
+        "target_energy": {
+          "name": "Target energy",
+          "description": "Provided energy after which charging stops."
+        }
+      }
+    },
+    "assign_car": {
+      "name": "Assign car",
+      "description": "Determines which car is connected to the charger.",
+      "fields": {
+        "charger": {
+          "name": "Charger",
+          "description": "Device or its name."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Selected car, automatic matching, or a guest."
+        },
+        "car": {
+          "name": "Car",
+          "description": "Device or its name."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Get history",
+      "description": "Returns finished sessions and their summary by car and charger.",
+      "fields": {
+        "car": {
+          "name": "Car",
+          "description": "Device or its name."
+        },
+        "charger": {
+          "name": "Charger",
+          "description": "Device or its name."
+        },
+        "start": {
+          "name": "From",
+          "description": "Sessions started at or after this time."
+        },
+        "end": {
+          "name": "To",
+          "description": "Sessions started before this time."
+        },
+        "limit": {
+          "name": "Number of sessions",
+          "description": "The summary always covers all matching sessions."
+        }
+      }
+    }
+  }
+}

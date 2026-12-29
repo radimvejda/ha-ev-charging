@@ -1,0 +1,30 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {"default": "mdi:ev-station"},
+      "assigned_car": {"default": "mdi:car-electric"},
+      "car_charger": {"default": "mdi:ev-plug-type2"},
+      "session_target_soc": {"default": "mdi:battery-charging-high"},
+      "start_soc": {"default": "mdi:battery-low"},
+      "efficiency": {"default": "mdi:percent"},
+      "last_session": {"default": "mdi:history"},
+      "recent_sessions": {"default": "mdi:format-list-bulleted"},
+      "total_sessions": {"default": "mdi:counter"},
+      "limit_budget": {"default": "mdi:transmission-tower"}
+    },
+    "select": {"car_selection": {"default": "mdi:car-search"}},
+    "number": {
+      "target_soc": {"default": "mdi:battery-charging-high"},
+      "requested_current": {"default": "mdi:current-ac"}
+    },
+    "button": {"start": {"default": "mdi:play"}, "start_guest": {"default": "mdi:account-arrow-right"}, "stop": {"default": "mdi:stop"}},
+    "switch": {"charging_allowed": {"default": "mdi:play-pause"}}
+  },
+  "services": {
+    "start_charging": {"service": "mdi:play"},
+    "stop_charging": {"service": "mdi:stop"},
+    "set_target": {"service": "mdi:battery-charging-high"},
+    "assign_car": {"service": "mdi:car-search"},
+    "get_history": {"service": "mdi:history"}
+  }
+}

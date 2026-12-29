@@ -1,0 +1,67 @@
+start_charging:
+  fields:
+    charger: &charger
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: ev_charging
+    car: &car
+      selector:
+        device:
+          filter:
+            - integration: ev_charging
+    guest:
+      selector:
+        boolean:
+    target_soc: &soc
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+    target_energy: &energy
+      selector:
+        number:
+          min: 0
+          max: 300
+          step: 0.1
+          unit_of_measurement: kWh
+stop_charging:
+  fields:
+    charger: *charger
+set_target:
+  fields:
+    charger: *charger
+    target_soc: *soc
+    target_energy: *energy
+assign_car:
+  fields:
+    charger: *charger
+    mode:
+      default: manual
+      selector:
+        select:
+          translation_key: assign_mode
+          options:
+            - manual
+            - auto
+            - guest
+    car: *car
+get_history:
+  fields:
+    car: *car
+    charger: *car
+    start:
+      selector:
+        datetime:
+    end:
+      selector:
+        datetime:
+    limit:
+      default: 50
+      selector:
+        number:
+          min: 0
+          max: 2000
+          mode: box

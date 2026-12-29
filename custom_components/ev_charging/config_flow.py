@@ -1,0 +1,360 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Setup of the integration, cars, chargers and the load limiter."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    ConfigSubentryFlow,
+    OptionsFlow,
+    SubentryFlowResult,
+)
+from homeassistant.core import callback
+from homeassistant.helpers import selector
+import voluptuous as vol
+
+from .const import (
+    CONF_ENTITIES,
+    CONF_LEGACY_ID,
+    CONF_LIMIT_ENTITY,
+    CONF_LIMIT_INCLUDES_CHARGING,
+    CONF_LIMIT_MAX_KW,
+    CONF_LIMIT_MODE,
+    CONF_LIMIT_RESERVE_KW,
+    CONF_POLL_MINUTES,
+    CONF_SETTINGS,
+    CONF_STATES,
+    DEFAULT_IDLE_MINUTES,
+    DEFAULT_POLL_MINUTES,
+    DEFAULT_RESPONSE_SECONDS,
+    DOMAIN,
+    HOME_ZONE,
+    LIMIT_ENTITY,
+    LIMIT_FIXED,
+    LIMIT_OFF,
+    SUBENTRY_CAR,
+    SUBENTRY_CHARGER,
+)
+from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, guess, vocabulary
+
+CONF_NAME = "name"
+BUTTONS = ["button", "input_button", "script"]
+STATE_DOMAINS = ["binary_sensor", "sensor", "select", "input_select", "input_boolean"]
+NUMBERS = ["sensor", "number", "input_number"]
+
+CAR_ENTITIES = {
+    "soc": NUMBERS,
+    "plugged_in": STATE_DOMAINS,
+    "charging": STATE_DOMAINS,
+    "battery_power": NUMBERS,
+    "energy_total": NUMBERS,
+    "telemetry": ["sensor"],
+    "force_poll": BUTTONS,
+    "tracker": ["device_tracker", "person"],
+    "start_button": BUTTONS,
+    "stop_button": BUTTONS,
+}
+CHARGER_ENTITIES = {
+    "switch": ["switch", "input_boolean"],
+    "start_button": BUTTONS,
+    "stop_button": BUTTONS,
+    "connection": STATE_DOMAINS,
+    "state": STATE_DOMAINS,
+    "power": NUMBERS,
+    "energy_total": NUMBERS,
+    "current": NUMBERS,
+    "voltage": NUMBERS,
+    "current_limit": ["number", "input_number"],
+}
+
+
+def _number(low: float, high: float, step: float, unit: str) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=low, max=high, step=step, unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX
+        )
+    )
+
+
+def _choice(options: list[str], key: str) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=options, translation_key=key, mode=selector.SelectSelectorMode.DROPDOWN
+        )
+    )
+
+
+PHASES = _choice(["1", "2", "3"], "phases")
+RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
+CAR_SETTINGS: dict[Any, Any] = {
+    vol.Optional("battery_capacity_kwh"): _number(0, 250, 0.1, "kWh"),
+    vol.Required("phases", default="3"): PHASES,
+    RESPONSE: _number(10, 1800, 1, "s"),
+}
+CHARGER_SETTINGS: dict[Any, Any] = {
+    vol.Required("phases", default="3"): PHASES,
+    vol.Required("max_current", default=16): _number(6, 80, 1, "A"),
+    vol.Required("allow_unknown", default=True): selector.BooleanSelector(),
+    vol.Required("zone", default=HOME_ZONE): selector.EntitySelector(
+        selector.EntitySelectorConfig(domain="zone")
+    ),
+    RESPONSE: _number(10, 1800, 1, "s"),
+    vol.Required("idle_minutes", default=DEFAULT_IDLE_MINUTES): _number(0, 1440, 1, "min"),
+    vol.Required("max_minutes", default=0): _number(0, 5760, 1, "min"),
+}
+
+
+class EVChargingConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Create the single entry."""
+
+    VERSION = 2
+    MINOR_VERSION = 2
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Confirm the setup."""
+        if user_input is not None:
+            return self.async_create_entry(title="EV Charging", data={})
+        return self.async_show_form(step_id="user")
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return flow of common options."""
+        return EVChargingOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Cars and chargers are added separately."""
+        return {SUBENTRY_CAR: CarFlow, SUBENTRY_CHARGER: ChargerFlow}
+
+
+class EVChargingOptionsFlow(OptionsFlow):
+    """Common options, mainly the load limiter."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Edit options."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            mode = user_input[CONF_LIMIT_MODE]
+            if mode == LIMIT_FIXED and not user_input.get(CONF_LIMIT_MAX_KW):
+                errors[CONF_LIMIT_MAX_KW] = "limit_required"
+            elif mode == LIMIT_ENTITY and not user_input.get(CONF_LIMIT_ENTITY):
+                errors[CONF_LIMIT_ENTITY] = "entity_required"
+            else:
+                return self.async_create_entry(data=user_input)
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_LIMIT_MODE, default=LIMIT_OFF): _choice(
+                    [LIMIT_OFF, LIMIT_FIXED, LIMIT_ENTITY], "limit_mode"
+                ),
+                vol.Optional(CONF_LIMIT_MAX_KW): _number(0, 200, 0.1, "kW"),
+                vol.Optional(CONF_LIMIT_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain=NUMBERS)
+                ),
+                vol.Required(CONF_LIMIT_INCLUDES_CHARGING, default=True): selector.BooleanSelector(),
+                vol.Required(CONF_LIMIT_RESERVE_KW, default=0.5): _number(0, 50, 0.1, "kW"),
+                vol.Required(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES): _number(0, 120, 1, "min"),
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or self.config_entry.options),
+            errors=errors,
+        )
+
+
+class DeviceFlow(ConfigSubentryFlow):
+    """Two steps shared by cars and chargers: entities, then meaning of their states."""
+
+    entity_domains: Mapping[str, list[str]]
+    settings: Mapping[Any, Any]
+    state_keys: Mapping[str, list[str]]
+
+    def __init__(self) -> None:
+        """Prepare values carried between steps."""
+        self._name = ""
+        self._entities: dict[str, str] = {}
+        self._settings: dict[str, Any] = {}
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Add a new device."""
+        return await self._step_entities("user", user_input, {})
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Change an existing device; present values are filled in."""
+        subentry = self._get_reconfigure_subentry()
+        current = {
+            CONF_NAME: subentry.title,
+            **subentry.data.get(CONF_ENTITIES, {}),
+            **subentry.data.get(CONF_SETTINGS, {}),
+        }
+        current["phases"] = str(current.get("phases", 3))
+        return await self._step_entities("reconfigure", user_input, current)
+
+    def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
+        return {}
+
+    async def _step_entities(
+        self, step_id: str, user_input: dict[str, Any] | None, current: dict[str, Any]
+    ) -> SubentryFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = user_input[CONF_NAME].strip()
+            own_id = self._reconfigure_subentry_id if self.source == SOURCE_RECONFIGURE else None
+            if not name:
+                errors[CONF_NAME] = "name_required"
+            elif any(
+                sub.subentry_type == self._subentry_type
+                and sub.title.casefold() == name.casefold()
+                and sub.subentry_id != own_id
+                for sub in self._get_entry().subentries.values()
+            ):
+                errors[CONF_NAME] = "name_exists"
+            else:
+                errors = self._check(user_input)
+            if not errors:
+                self._name = name
+                self._entities = {k: user_input[k] for k in self.entity_domains if user_input.get(k)}
+                self._settings = {
+                    str(key): user_input[str(key)] for key in self.settings if str(key) in user_input
+                }
+                self._settings["phases"] = int(self._settings["phases"])
+                if any(key in self._entities for key in self.state_keys):
+                    return await self.async_step_states()
+                return self._save({})
+        schema = {
+            vol.Required(CONF_NAME): selector.TextSelector(),
+            **{
+                vol.Optional(key): selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
+                for key, domains in self.entity_domains.items()
+            },
+            **self.settings,
+        }
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), user_input or current),
+            errors=errors,
+        )
+
+    async def async_step_states(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Choose what the states of the selected entities mean."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            for key, meanings in self.state_keys.items():
+                chosen = [value for m in meanings for value in user_input.get(f"{key}_{m}", [])]
+                if len(chosen) != len(set(chosen)):
+                    errors["base"] = "state_overlap"
+            if not errors:
+                return self._save(user_input)
+
+        stored: Mapping[str, Any] = {}
+        old_entities: Mapping[str, str] = {}
+        if self.source == SOURCE_RECONFIGURE:
+            subentry = self._get_reconfigure_subentry()
+            stored = subentry.data.get(CONF_STATES, {})
+            old_entities = subentry.data.get(CONF_ENTITIES, {})
+
+        schema: dict[Any, Any] = {}
+        suggested: dict[str, Any] = {}
+        placeholders = {"current": "–"}
+        present: list[str] = []
+        for key, meanings in self.state_keys.items():
+            if (entity_id := self._entities.get(key)) is None:
+                continue
+            state = self.hass.states.get(entity_id)
+            present.append(f"{entity_id}: {state.state if state else '?'}")
+            keep = old_entities.get(key) == entity_id
+            options, defaults = self._state_options(entity_id, meanings)
+            for meaning in meanings:
+                field = f"{key}_{meaning}"
+                suggested[field] = list(stored[field]) if keep and field in stored else defaults[meaning]
+                options = sorted({*options, *suggested[field]})
+            for meaning in meanings:
+                schema[vol.Optional(f"{key}_{meaning}", default=[])] = selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=options,
+                        multiple=True,
+                        custom_value=True,
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                )
+        placeholders["current"] = ", ".join(present) or "–"
+        return self.async_show_form(
+            step_id="states",
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), user_input or suggested),
+            description_placeholders=placeholders,
+            errors=errors,
+        )
+
+    def _state_options(self, entity_id: str, meanings: list[str]) -> tuple[list[str], dict[str, list[str]]]:
+        """Return known states of an entity and a guess what they mean."""
+        if entity_id.split(".", 1)[0] in ("binary_sensor", "input_boolean"):
+            active = CONNECTED if CONNECTED in meanings else CHARGING
+            defaults = {meaning: [] for meaning in meanings}
+            defaults[active] = ["on"]
+            if DISCONNECTED in meanings:
+                defaults[DISCONNECTED] = ["off"]
+            return ["off", "on"], defaults
+        state = self.hass.states.get(entity_id)
+        raw = state.attributes.get("options") if state else None
+        known = [str(value) for value in raw] if isinstance(raw, (list, tuple)) else []
+        options = vocabulary(state.state if state else None, known)
+        return options, {
+            meaning: [value for value in options if self._fits(guess(value), meaning, meanings)]
+            for meaning in meanings
+        }
+
+    @staticmethod
+    def _fits(guessed: str | None, meaning: str, meanings: list[str]) -> bool:
+        if guessed == meaning:
+            return True
+        # Charging and complete also prove a cable; one entity may answer both questions.
+        return meaning == CONNECTED and guessed in (CHARGING, COMPLETE) and guessed not in meanings
+
+    def _save(self, states: dict[str, Any]) -> SubentryFlowResult:
+        data: dict[str, Any] = {
+            CONF_ENTITIES: self._entities,
+            CONF_STATES: states,
+            CONF_SETTINGS: self._settings,
+        }
+        if self.source == SOURCE_RECONFIGURE:
+            subentry = self._get_reconfigure_subentry()
+            if legacy := subentry.data.get(CONF_LEGACY_ID):
+                data[CONF_LEGACY_ID] = legacy
+            return self.async_update_and_abort(self._get_entry(), subentry, title=self._name, data=data)
+        return self.async_create_entry(title=self._name, data=data)
+
+
+class CarFlow(DeviceFlow):
+    """Add or change a car."""
+
+    entity_domains = CAR_ENTITIES
+    settings = CAR_SETTINGS
+    state_keys = {"plugged_in": [CONNECTED, DISCONNECTED], "charging": [CHARGING]}
+
+
+class ChargerFlow(DeviceFlow):
+    """Add or change a charger."""
+
+    entity_domains = CHARGER_ENTITIES
+    settings = CHARGER_SETTINGS
+    state_keys = {
+        "connection": [CONNECTED, DISCONNECTED],
+        "state": [CHARGING, COMPLETE],
+    }
+
+    def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
+        # Without any of these the integration could neither start nor notice charging.
+        if not any(user_input.get(key) for key in ("switch", "state", "power", "current")):
+            return {"base": "charger_signal_required"}
+        return {}

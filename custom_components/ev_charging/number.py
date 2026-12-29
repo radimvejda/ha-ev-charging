@@ -1,0 +1,79 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Target state of charge and requested current."""
+
+from __future__ import annotations
+
+from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
+from homeassistant.const import PERCENTAGE, UnitOfElectricCurrent
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import EVChargingConfigEntry
+from .entity import EVEntity
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: EVChargingConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+) -> None:
+    """Add a target for cars that report their state of charge."""
+    manager = entry.runtime_data
+    for car in manager.cars.values():
+        if car.has("soc"):
+            async_add_entities([TargetSoc(manager, car, "target_soc")], config_subentry_id=car.id)
+    for charger in manager.chargers.values():
+        if charger.has("current_limit"):
+            async_add_entities(
+                [RequestedCurrent(manager, charger, "requested_current")], config_subentry_id=charger.id
+            )
+
+
+class RequestedCurrent(EVEntity, NumberEntity):
+    """Upper bound of charging current for automations; the total limit has priority."""
+
+    _attr_device_class = NumberDeviceClass.CURRENT
+    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
+
+    @property
+    def native_min_value(self) -> float:
+        """Return the minimum of the control entity."""
+        return self.manager.current_range(self.device_id_key)[0]
+
+    @property
+    def native_max_value(self) -> float:
+        """Return the maximum of the control entity."""
+        return self.manager.current_range(self.device_id_key)[1]
+
+    @property
+    def native_step(self) -> float:
+        """Return the step of the control entity."""
+        return self.manager.current_range(self.device_id_key)[2]
+
+    @property
+    def native_value(self) -> float:
+        """Return the requested current."""
+        low, high, _ = self.manager.current_range(self.device_id_key)
+        return max(low, min(high, self.manager.store.requested.get(self.device_id_key, high)))
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Store the request."""
+        self.manager.async_set_requested_current(self.device_id_key, value)
+
+
+class TargetSoc(EVEntity, NumberEntity):
+    """State of charge at which charging stops; 100 leaves it to the car."""
+
+    _attr_native_min_value = 20
+    _attr_native_max_value = 100
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_mode = NumberMode.SLIDER
+
+    @property
+    def native_value(self) -> float:
+        """Return the stored target."""
+        return self.manager.store.targets.get(self.device_id_key, 100)
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Store the target."""
+        self.manager.async_set_car_target(self.device_id_key, value)

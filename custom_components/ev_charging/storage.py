@@ -1,0 +1,178 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Persistent sessions, assignments, history and statistics."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_LEGACY_ID, HISTORY_LIMIT, STORAGE_KEY, STORAGE_VERSION
+from .models import Session
+
+EMPTY_TOTALS = {"sessions": 0, "energy_provided": 0.0, "energy_useful": 0.0, "charging_minutes": 0.0}
+
+
+class _Store(Store[dict[str, Any]]):
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Keep data of 0.2.0; they are converted once the devices are known."""
+        return {"legacy": old_data}
+
+
+class SessionStore:
+    """Data that survive a restart."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Prepare empty data."""
+        self._store = _Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self._entry = entry
+        self.sessions: dict[str, Session] = {}
+        self.settling: list[Session] = []
+        self.assignments: dict[str, dict[str, Any]] = {}
+        self.targets: dict[str, float] = {}
+        self.requested: dict[str, float] = {}
+        self.paused: set[str] = set()
+        self.owned: set[str] = set()
+        self.stopping: set[str] = set()
+        self.history: list[dict[str, Any]] = []
+        self.totals: dict[str, dict[str, float]] = {}
+
+    async def async_load(self) -> None:
+        """Load stored data."""
+        data = await self._store.async_load() or {}
+        if legacy := data.get("legacy"):
+            self._import_legacy(legacy)
+            self.save()
+            return
+        self.sessions = {key: Session.from_dict(value) for key, value in data.get("sessions", {}).items()}
+        self.settling = [Session.from_dict(value) for value in data.get("settling", [])]
+        self.assignments = data.get("assignments", {})
+        self.targets = data.get("targets", {})
+        self.requested = data.get("requested", {})
+        self.paused = set(data.get("paused", []))
+        self.owned = set(data.get("owned", []))
+        self.stopping = set(data.get("stopping", []))
+        self.history = data.get("history", [])
+        self.totals = data.get("totals", {})
+
+    def _import_legacy(self, legacy: dict[str, Any]) -> None:
+        by_id = {
+            (sub.subentry_type, sub.data[CONF_LEGACY_ID]): sub
+            for sub in self._entry.subentries.values()
+            if sub.data.get(CONF_LEGACY_ID)
+        }
+        for old in legacy.get("history", []):
+            start, end = old.get("started_at"), old.get("ended_at")
+            if not start or not end:
+                continue
+            car = by_id.get(("car", old.get("car_id")))
+            charger = by_id.get(("charger", old.get("charger_id")))
+            minutes = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() / 60
+            self.add_history(
+                {
+                    "session_id": old.get("session_id"),
+                    "charger_id": charger.subentry_id if charger else None,
+                    "charger": charger.title if charger else old.get("charger_id"),
+                    "car_id": car.subentry_id if car else None,
+                    "car": car.title if car else old.get("car_id"),
+                    "guest": False,
+                    "origin": "imported",
+                    "start": start,
+                    "end": end,
+                    "end_reason": old.get("end_reason"),
+                    "charging_minutes": round(minutes, 1),
+                    "start_soc": old.get("start_soc"),
+                    "start_soc_verified": bool(old.get("start_soc_valid")),
+                    "end_soc": old.get("final_soc"),
+                    "end_soc_verified": bool(old.get("final_telemetry_fresh")),
+                    "target_soc": old.get("target_soc"),
+                    "energy_provided": old.get("energy_charged_kwh"),
+                    "energy_useful": None,
+                    "energy_useful_source": None,
+                    "efficiency": None,
+                }
+            )
+
+    def prune(self, cars: set[str], chargers: set[str]) -> None:
+        """Forget state of removed devices. History stays."""
+        self.sessions = {k: v for k, v in self.sessions.items() if k in chargers}
+        for session in (*self.sessions.values(), *self.settling):
+            if session.car_id not in cars:
+                session.car_id = None
+        self.assignments = {
+            key: value
+            for key, value in self.assignments.items()
+            if key in chargers and (value.get("car") is None or value["car"] in cars)
+        }
+        self.targets = {k: v for k, v in self.targets.items() if k in cars}
+        self.requested = {k: v for k, v in self.requested.items() if k in chargers}
+        self.paused &= chargers
+        self.owned &= chargers
+        self.stopping &= chargers
+
+    def add_history(self, record: dict[str, Any]) -> None:
+        """Store a finished session and add it to lifetime totals."""
+        self.history.append(record)
+        del self.history[:-HISTORY_LIMIT]
+        for key in (record["car_id"], record["charger_id"]):
+            if key is None:
+                continue
+            totals = self.totals.setdefault(key, dict(EMPTY_TOTALS))
+            totals["sessions"] += 1
+            for name in ("energy_provided", "energy_useful", "charging_minutes"):
+                totals[name] += record.get(name) or 0
+        self.save()
+
+    def last(self, key: str, device_id: str) -> dict[str, Any] | None:
+        """Return the last session of a car or charger."""
+        return next((r for r in reversed(self.history) if r[key] == device_id), None)
+
+    def query(
+        self,
+        car_id: str | None = None,
+        charger_id: str | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return matching sessions, newest first."""
+
+        def matches(record: dict[str, Any]) -> bool:
+            began = dt_util.parse_datetime(record["start"])
+            return (
+                (car_id is None or record["car_id"] == car_id)
+                and (charger_id is None or record["charger_id"] == charger_id)
+                and (start is None or (began is not None and began >= start))
+                and (end is None or (began is not None and began < end))
+            )
+
+        return [record for record in reversed(self.history) if matches(record)]
+
+    def _as_dict(self) -> dict[str, Any]:
+        return {
+            "sessions": {key: value.as_dict() for key, value in self.sessions.items()},
+            "settling": [value.as_dict() for value in self.settling],
+            "assignments": self.assignments,
+            "targets": self.targets,
+            "requested": self.requested,
+            "paused": sorted(self.paused),
+            "owned": sorted(self.owned),
+            "stopping": sorted(self.stopping),
+            "history": self.history,
+            "totals": self.totals,
+        }
+
+    @callback
+    def save(self) -> None:
+        """Save soon; Home Assistant also writes pending data when it stops."""
+        self._store.async_delay_save(self._as_dict, 2)
+
+    async def async_flush(self) -> None:
+        """Save immediately."""
+        await self._store.async_save(self._as_dict())

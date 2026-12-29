@@ -1,0 +1,1270 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Assignment of cars to chargers and lifecycle of charging sessions.
+
+All decisions are made in ``_evaluate``. It is synchronous and compares the stored
+sessions with the current entity states, so a missed event, an unavailable entity or
+a restart is corrected by the next pass instead of leaving a session stuck.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from . import readings
+from .const import (
+    ASSUMED_EFFICIENCY,
+    CAR_LEFT_DELAY,
+    CAR_START_DELAY,
+    CHARGING_POWER_KW,
+    CLEAR_TIMEOUT,
+    COMMAND_RETRY,
+    CONF_LIMIT_ENTITY,
+    CONF_LIMIT_INCLUDES_CHARGING,
+    CONF_LIMIT_MAX_KW,
+    CONF_LIMIT_MODE,
+    CONF_LIMIT_RESERVE_KW,
+    CONF_POLL_MINUTES,
+    DEFAULT_IDLE_MINUTES,
+    DEFAULT_POLL_MINUTES,
+    DISCONNECT_DEBOUNCE,
+    DOMAIN,
+    EVENT_SESSION_FINISHED,
+    EVENT_SESSION_STARTED,
+    EVENT_STOP_REQUIRED,
+    IDENTIFY_POLL_INTERVAL,
+    IDENTIFY_WINDOW,
+    LIMIT_ENTITY,
+    LIMIT_ENTITY_GRACE,
+    LIMIT_FIXED,
+    LIMIT_LOWER_HOLDOFF,
+    LIMIT_OFF,
+    LIMIT_RAISE_AFTER,
+    LIMIT_RESUME_AFTER,
+    LIMIT_SUSPEND_AFTER,
+    RECENT_TELEMETRY,
+    SETTLE_TIMEOUT,
+    SUBENTRY_CAR,
+    SUBENTRY_CHARGER,
+    SWITCH_CONFIRM,
+    TELEMETRY_STALE,
+    TELEMETRY_START_WAIT,
+    TICK,
+    VOLTAGE,
+    AssignMode,
+    SessionState,
+)
+from .limiter import Load, allocate
+from .matching import CarEvidence, ChargerEvidence, match
+from .models import Car, Charger, Session
+from .storage import SessionStore
+
+_LOGGER = logging.getLogger(__name__)
+
+SIGNAL_UPDATE = f"{DOMAIN}_update"
+RUNNING = (SessionState.STARTING, SessionState.CHARGING, SessionState.PAUSED)
+ORIGIN_EXTERNAL = "external"
+ORIGIN_MANUAL = "manual"
+
+
+@dataclass(kw_only=True)
+class ChargerRuntime:
+    """Volatile facts about a charger."""
+
+    connected: bool | None = None
+    charging: bool | None = None
+    enabled: bool | None = None
+    connected_at: datetime | None = None
+    charging_at: datetime | None = None
+    charging_since: datetime | None = None
+    disconnected_since: datetime | None = None
+    # After a session the charger may report charging for a while; do not start another one.
+    clear_until: datetime | None = None
+    command_at: datetime | None = None
+    failed_stops: int = 0
+    limit_sent: float | None = None
+    limit_changed: datetime | None = None
+    blocked_since: datetime | None = None
+    allowed_since: datetime | None = None
+    command_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+@dataclass(kw_only=True)
+class CarRuntime:
+    """Volatile facts about a car."""
+
+    plugged: bool | None = None
+    charging: bool | None = None
+    plugged_at: datetime | None = None
+    unplugged_at: datetime | None = None
+    charging_at: datetime | None = None
+    charging_since: datetime | None = None
+    last_poll: datetime | None = None
+    polling: bool = False
+
+
+class ChargingManager:
+    """Runtime of the integration."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Read configured devices."""
+        self.hass = hass
+        self.entry = entry
+        self.cars: dict[str, Car] = {}
+        self.chargers: dict[str, Charger] = {}
+        for subentry in entry.subentries.values():
+            if subentry.subentry_type == SUBENTRY_CAR:
+                self.cars[subentry.subentry_id] = Car.from_subentry(subentry)
+            elif subentry.subentry_type == SUBENTRY_CHARGER:
+                self.chargers[subentry.subentry_id] = Charger.from_subentry(subentry)
+        self.store = SessionStore(hass, entry)
+        self.charger_rt = {charger_id: ChargerRuntime() for charger_id in self.chargers}
+        self.car_rt = {car_id: CarRuntime() for car_id in self.cars}
+        self.limit_budget: float | None = None
+        self._limit_lost: datetime | None = None
+        self._ranges: dict[str, tuple[float, float, float]] = {}
+        self._last_budget: float | None = None
+        self._unsubs: list[Callable[[], None]] = []
+        self._stopped = False
+        self._changed = asyncio.Event()
+        self._evaluating = False
+        self._evaluate_again = False
+
+    # ------------------------------------------------------------------ setup
+
+    async def async_start(self) -> None:
+        """Load stored data and start watching entities."""
+        await self.store.async_load()
+        self.store.prune(set(self.cars), set(self.chargers))
+        for charger in self.chargers.values():
+            if not charger.guest_allowed and self.assign_mode(charger.id) == AssignMode.GUEST:
+                self.store.assignments.pop(charger.id)
+        for charger_id, session in list(self.sessions.items()):
+            if session.state is SessionState.PREPARING:
+                self.sessions.pop(charger_id)
+
+        now = dt_util.utcnow()
+        for charger_id in self.chargers:
+            self._observe_charger(charger_id, now, first=True)
+        for car_id in self.cars:
+            self._observe_car(car_id, now, first=True)
+
+        watched = {
+            entity_id
+            for device in (*self.cars.values(), *self.chargers.values())
+            for entity_id in device.entities.values()
+        }
+        if entity_id := self.entry.options.get(CONF_LIMIT_ENTITY):
+            watched.add(entity_id)
+        if watched:
+            self._unsubs.append(
+                async_track_state_change_event(self.hass, sorted(watched), self._state_changed)
+            )
+        self._unsubs.append(async_track_time_interval(self.hass, self._tick, TICK))
+        self._evaluate(now)
+
+    async def async_stop(self) -> None:
+        """Stop watching and store everything."""
+        self._stopped = True
+        self._changed.set()
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+        await self.store.async_flush()
+
+    @property
+    def sessions(self) -> dict[str, Session]:
+        """Return active sessions by charger."""
+        return self.store.sessions
+
+    @property
+    def options(self) -> Any:
+        """Return integration options."""
+        return self.entry.options
+
+    # ------------------------------------------------------------ observation
+
+    @callback
+    def _state_changed(self, event: Event[EventStateChangedData]) -> None:
+        self._evaluate(dt_util.utcnow())
+
+    @callback
+    def _tick(self, _now: datetime) -> None:
+        self._evaluate(dt_util.utcnow(), tick=True)
+
+    def _observe_charger(self, charger_id: str, now: datetime, first: bool = False) -> None:
+        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        enabled = readings.charger_enabled(self.hass, charger)
+        charging = readings.charger_charging(self.hass, charger)
+        connected = readings.charger_connected(self.hass, charger)
+
+        if charging is None and not charger.has("state", "power", "current"):
+            # Limited mode: only a switch is known, so rely on the car or on the switch.
+            car = self.cars.get(self.assigned_car(charger_id) or "")
+            charging = readings.car_charging(self.hass, car) if car else None
+            if charging is None:
+                charging = enabled if connected is not False else False
+            elif enabled is False:
+                charging = False
+
+        # Only a change seen while running is an edge. Unavailable entities keep the last fact.
+        if charging is True and rt.charging is False and not first:
+            rt.charging_at = now
+        if connected is True and rt.connected is False and not first:
+            rt.connected_at = now
+        if enabled is True and rt.enabled is False:
+            rt.clear_until = None
+        if charging is False:
+            rt.clear_until = None
+        if connected is False:
+            rt.disconnected_since = rt.disconnected_since or now
+        else:
+            rt.disconnected_since = None
+        if charging is not None:
+            if charging is not rt.charging:
+                rt.charging_since = now
+            rt.charging = charging
+        if connected is not None:
+            rt.connected = connected
+        if enabled is not None:
+            rt.enabled = enabled
+
+    def _observe_car(self, car_id: str, now: datetime, first: bool = False) -> None:
+        car, rt = self.cars[car_id], self.car_rt[car_id]
+        plugged = readings.car_plugged(self.hass, car)
+        charging = readings.car_charging(self.hass, car)
+        if plugged is True:
+            if rt.plugged is False and not first:
+                rt.plugged_at = now
+            rt.unplugged_at = None
+        elif plugged is False and rt.plugged is True:
+            rt.unplugged_at = now
+        if charging is True and rt.charging is False and not first:
+            rt.charging_at = now
+        if plugged is not None:
+            rt.plugged = plugged
+        if charging is not None:
+            if charging is not rt.charging:
+                rt.charging_since = now
+            rt.charging = charging
+
+    # -------------------------------------------------------------- main pass
+
+    @callback
+    def _evaluate(self, now: datetime, tick: bool = False) -> None:
+        """Bring stored state in line with reality."""
+        if self._stopped:
+            return
+        # A command may change an entity immediately; finish this pass before the next one.
+        if self._evaluating:
+            self._evaluate_again = True
+            return
+        self._evaluating = True
+        try:
+            for _ in range(5):
+                self._evaluate_again = False
+                self._pass(now, tick)
+                tick = False
+                if not self._evaluate_again:
+                    break
+        finally:
+            self._evaluating = False
+        self._changed.set()
+        async_dispatcher_send(self.hass, SIGNAL_UPDATE)
+
+    def _pass(self, now: datetime, tick: bool) -> None:
+        for car_id in self.cars:
+            self._observe_car(car_id, now)
+        for charger_id in self.chargers:
+            was_connected = self.charger_rt[charger_id].connected
+            self._observe_charger(charger_id, now)
+            if was_connected is False and self.charger_rt[charger_id].connected:
+                self._poll_candidates(charger_id, now)
+
+        for charger_id in self.chargers:
+            self._release_assignment(charger_id, now)
+        self._identify(now)
+        for charger_id in self.chargers:
+            self._update_session(charger_id, now)
+            self._confirm_stop(charger_id, now)
+        self._settle(now)
+        self._apply_limits(now)
+        if tick:
+            self._periodic_polls(now)
+
+    def _disconnected(self, charger_id: str, now: datetime) -> bool:
+        rt = self.charger_rt[charger_id]
+        return rt.disconnected_since is not None and now - rt.disconnected_since >= DISCONNECT_DEBOUNCE
+
+    def _car_left(self, charger_id: str, now: datetime) -> bool:
+        """Return whether the assigned car says it was unplugged from this charger."""
+        car_id = self.assigned_car(charger_id)
+        if car_id is None:
+            return False
+        car_rt, rt = self.car_rt[car_id], self.charger_rt[charger_id]
+        since = dt_util.parse_datetime(self.store.assignments[charger_id].get("since") or "")
+        if car_rt.unplugged_at is None or (since and car_rt.unplugged_at < since):
+            return False
+        if readings.charger_connected(self.hass, self.chargers[charger_id]) is None and not rt.charging:
+            return True
+        return now - car_rt.unplugged_at >= CAR_LEFT_DELAY
+
+    # ------------------------------------------------------------- assignment
+
+    def assigned_car(self, charger_id: str) -> str | None:
+        """Return the car on a charger."""
+        assignment = self.store.assignments.get(charger_id)
+        return assignment.get("car") if assignment else None
+
+    def assign_mode(self, charger_id: str) -> str | None:
+        """Return how the car was determined."""
+        assignment = self.store.assignments.get(charger_id)
+        return assignment.get("mode") if assignment else None
+
+    def _release_assignment(self, charger_id: str, now: datetime) -> None:
+        disconnected = self._disconnected(charger_id, now)
+        if not disconnected and not self._car_left(charger_id, now):
+            return
+        session = self.sessions.get(charger_id)
+        if session and session.state is not SessionState.PREPARING:
+            self._end(session, "disconnected" if disconnected else "car_changed", now)
+            if not disconnected:
+                # The cable is in another car, which may already be charging.
+                self.charger_rt[charger_id].clear_until = None
+        if disconnected and charger_id in self.store.owned and charger_id not in self.store.stopping:
+            self._stop_charger(charger_id, now)
+        if self.store.assignments.pop(charger_id, None):
+            self.store.save()
+
+    def _identify(self, now: datetime) -> None:
+        chargers = [
+            ChargerEvidence(
+                id=charger_id,
+                connected=(
+                    readings.charger_connected(self.hass, self.chargers[charger_id])
+                    if self.chargers[charger_id].has("connection")
+                    # Without a connection entity only a running session proves a car.
+                    else charger_id in self.sessions
+                ),
+                charging=rt.charging if charger_id in self.sessions else None,
+                reported=readings.charger_charging(self.hass, self.chargers[charger_id]),
+                connected_at=rt.connected_at,
+                charging_at=rt.charging_at,
+                reported_since=rt.charging_since,
+                response=self.chargers[charger_id].response,
+                guest_allowed=self.chargers[charger_id].guest_allowed,
+            )
+            for charger_id, rt in self.charger_rt.items()
+            if charger_id not in self.store.assignments
+        ]
+        if not any(charger.occupied for charger in chargers):
+            return
+        taken = {a["car"] for a in self.store.assignments.values() if a.get("car")}
+        cars = [
+            CarEvidence(
+                id=car_id,
+                plugged=rt.plugged,
+                charging=rt.charging,
+                away_from=frozenset(
+                    charger.id
+                    for charger in self.chargers.values()
+                    if readings.car_away(self.hass, self.cars[car_id], charger)
+                ),
+                plugged_at=rt.plugged_at,
+                charging_at=rt.charging_at,
+                charging_since=rt.charging_since,
+                telemetry_at=readings.telemetry_time(self.hass, self.cars[car_id]),
+                has_signals=self.cars[car_id].has("plugged_in", "charging"),
+                response=self.cars[car_id].response,
+            )
+            for car_id, rt in self.car_rt.items()
+            if car_id not in taken
+        ]
+        for charger_id, car_id in match(cars, chargers, only_car=len(self.cars) == 1, now=now).items():
+            _LOGGER.debug("Matched %s to %s", self.cars[car_id].name, self.chargers[charger_id].name)
+            self._assign(charger_id, car_id, AssignMode.AUTO)
+
+    def _identify_window(self, charger_id: str) -> timedelta:
+        """Return how long to look for the car after something happened at the charger."""
+        slowest = [device.response for device in (self.chargers[charger_id], *self.cars.values())]
+        return max(IDENTIFY_WINDOW, *slowest)
+
+    def _assign(self, charger_id: str, car_id: str | None, mode: AssignMode) -> None:
+        self.store.assignments[charger_id] = {
+            "car": car_id,
+            "mode": mode.value,
+            "since": dt_util.utcnow().isoformat(),
+        }
+        if session := self.sessions.get(charger_id):
+            self._set_session_car(session, car_id)
+        self.store.save()
+
+    def _set_session_car(self, session: Session, car_id: str | None) -> None:
+        if session.car_id == car_id and car_id is not None:
+            return
+        session.car_id = car_id
+        session.guest = self.assign_mode(session.charger_id) == AssignMode.GUEST
+        session.start_soc = session.snapshots.get(car_id) if car_id else None
+        session.start_soc_verified = False
+        session.useful = type(session.useful)()
+        if car_id:
+            now = dt_util.utcnow()
+            session.useful.add_counter(self._car_energy(car_id), now)
+            self._poll(car_id, now)
+
+    @callback
+    def async_assign(self, charger_id: str, mode: AssignMode, car_id: str | None = None) -> None:
+        """Assign a car on user's request, or return to automatic matching."""
+        now = dt_util.utcnow()
+        if mode is AssignMode.GUEST:
+            self._check_guest(self.chargers[charger_id])
+        if mode is AssignMode.AUTO:
+            self.store.assignments.pop(charger_id, None)
+            if session := self.sessions.get(charger_id):
+                self._set_session_car(session, None)
+            self._poll_candidates(charger_id, now)
+        else:
+            if car_id:
+                self._free_car(charger_id, car_id)
+            self._assign(charger_id, car_id, mode)
+        self.store.save()
+        self._evaluate(now)
+
+    def _check_guest(self, charger: Charger) -> None:
+        if not charger.guest_allowed:
+            raise self._error("guest_forbidden", charger)
+
+    def _free_car(self, charger_id: str, car_id: str) -> None:
+        for other_id, assignment in list(self.store.assignments.items()):
+            if other_id == charger_id or assignment.get("car") != car_id:
+                continue
+            if other_id in self.sessions:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="car_in_use",
+                    translation_placeholders={
+                        "car": self.cars[car_id].name,
+                        "charger": self.chargers[other_id].name,
+                    },
+                )
+            self.store.assignments.pop(other_id)
+
+    # --------------------------------------------------------------- sessions
+
+    def _new_session(self, charger_id: str, origin: str, now: datetime) -> Session:
+        session = Session(charger_id=charger_id, origin=origin, created=now)
+        session.snapshots = {
+            car_id: soc
+            for car_id, car in self.cars.items()
+            if (soc := readings.number(self.hass, car.entities.get("soc"))) is not None
+        }
+        session.provided.add_counter(self._charger_energy(charger_id), now)
+        self.sessions[charger_id] = session
+        self.charger_rt[charger_id].clear_until = None
+        # A previous session on this charger must not count energy of the new one.
+        for old in list(self.store.settling):
+            if old.charger_id == charger_id:
+                self._finish(old, now)
+        session.guest = self.assign_mode(charger_id) == AssignMode.GUEST
+        if car_id := self.assigned_car(charger_id):
+            self._set_session_car(session, car_id)
+        self.store.save()
+        return session
+
+    def _charger_energy(self, charger_id: str) -> float | None:
+        return readings.energy_kwh(self.hass, self.chargers[charger_id].entities.get("energy_total"))
+
+    def _car_energy(self, car_id: str) -> float | None:
+        return readings.energy_kwh(self.hass, self.cars[car_id].entities.get("energy_total"))
+
+    def _update_session(self, charger_id: str, now: datetime) -> None:
+        rt = self.charger_rt[charger_id]
+        session = self.sessions.get(charger_id)
+        if session is None:
+            if rt.clear_until and now >= rt.clear_until:
+                rt.clear_until = None
+            if rt.charging and rt.clear_until is None and charger_id not in self.store.stopping:
+                session = self._new_session(charger_id, ORIGIN_EXTERNAL, now)
+                session.state = SessionState.STARTING
+                session.enabled_at = now
+                if session.car_id is None:
+                    self._poll_candidates(charger_id, now)
+                self._identify(now)
+            else:
+                return
+        if session.state is SessionState.PREPARING:
+            return
+
+        charger = self.chargers[charger_id]
+        self._account(session, now)
+        if rt.enabled and readings.charger_enabled(self.hass, charger):
+            session.enabled_seen = True
+
+        if session.state is SessionState.LIMITED:
+            if rt.charging and rt.enabled is not False and charger_id not in self.store.stopping:
+                # Somebody enabled the charger although it was waiting.
+                session.state = SessionState.CHARGING
+        elif rt.charging:
+            if session.charging_started is None:
+                session.charging_started = now
+                self.hass.bus.async_fire(EVENT_SESSION_STARTED, self.describe(session))
+            session.state = SessionState.CHARGING
+            session.idle_since = None
+        else:
+            if session.state is SessionState.CHARGING:
+                session.state = SessionState.PAUSED
+            session.idle_since = session.idle_since or now
+            self._assist_start(session, now)
+
+        if reason := self._end_reason(session, now):
+            self._end(session, reason, now)
+        elif reason := self._stop_reason(session, now):
+            self._request_stop(session, reason, now)
+
+    def _account(self, session: Session, now: datetime) -> None:
+        """Add energy, time and state of charge to a session."""
+        charger = self.chargers[session.charger_id]
+        rt = self.charger_rt[session.charger_id]
+        session.provided.add_counter(self._charger_energy(session.charger_id), now)
+        if session.ended is None:
+            session.provided.add_power(
+                readings.power_kw(self.hass, charger.entities.get("power")) if rt.charging else None, now
+            )
+            if rt.charging and session.accounted_at:
+                seconds = (now - session.accounted_at).total_seconds()
+                if 0 < seconds <= 120:
+                    session.charging_seconds += seconds
+            session.accounted_at = now
+        if (car := self.cars.get(session.car_id or "")) is None:
+            return
+        session.useful.add_counter(self._car_energy(car.id), now)
+        if session.ended is None:
+            session.useful.add_power(
+                readings.power_kw(self.hass, car.entities.get("battery_power")) if rt.charging else None,
+                now,
+            )
+        if not session.start_soc_verified and session.ended is None:
+            soc = readings.number(self.hass, car.entities.get("soc"))
+            updated = readings.telemetry_time(self.hass, car)
+            # Accept a slightly late first reading: a few minutes change SOC by about 1 %.
+            if (
+                soc is not None
+                and updated
+                and updated >= session.created - RECENT_TELEMETRY
+                and (session.start_soc is None or (session.provided.kwh or 0) < 0.5)
+                and now - (session.charging_started or now) <= IDENTIFY_WINDOW
+            ):
+                session.start_soc = soc
+                session.start_soc_verified = True
+            elif session.start_soc is None:
+                session.start_soc = session.snapshots.get(car.id, soc)
+
+    def _assist_start(self, session: Session, now: datetime) -> None:
+        """Press the car's own start button when the charger alone was not enough."""
+        car = self.cars.get(session.car_id or "")
+        if (
+            car
+            and car.has("start_button")
+            and not session.car_start_sent
+            and session.origin != ORIGIN_EXTERNAL
+            and session.charging_started is None
+            and session.enabled_at
+            and now - session.enabled_at >= CAR_START_DELAY
+        ):
+            session.car_start_sent = True
+            self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
+
+    def _end_reason(self, session: Session, now: datetime) -> str | None:
+        """Return a reason when charging already ended by itself."""
+        charger = self.chargers[session.charger_id]
+        rt = self.charger_rt[session.charger_id]
+        if session.state is SessionState.LIMITED:
+            return None
+        if readings.charger_enabled(self.hass, charger) is False and not rt.charging:
+            if session.enabled_seen:
+                return "switched_off"
+            if session.enabled_at and now - session.enabled_at >= SWITCH_CONFIRM:
+                return "start_failed"
+        if rt.charging:
+            return None
+        if session.charging_started and readings.charger_complete(self.hass, charger):
+            return "complete"
+        idle = float(charger.settings.get("idle_minutes", DEFAULT_IDLE_MINUTES))
+        if idle > 0 and session.idle_since and now - session.idle_since >= timedelta(minutes=idle):
+            return "idle"
+        return None
+
+    def session_target(self, session: Session) -> float | None:
+        """Return the target state of charge, None when not limited by the integration."""
+        target = session.target_soc
+        if target is None and session.car_id:
+            target = self.store.targets.get(session.car_id)
+        return target
+
+    def _stop_reason(self, session: Session, now: datetime) -> str | None:
+        """Return a reason why charging has to be stopped."""
+        charger = self.chargers[session.charger_id]
+        provided = session.provided.kwh
+        if session.target_energy and provided is not None and provided >= session.target_energy:
+            return "target_energy"
+        limit = float(charger.settings.get("max_minutes") or 0)
+        if limit and session.charging_seconds >= limit * 60:
+            return "time_limit"
+        if (
+            session.car_id is None
+            and not session.guest
+            and not charger.guest_allowed
+            and session.charging_started
+            and now - session.charging_started >= self._identify_window(charger.id)
+        ):
+            return "unidentified"
+        target = self.session_target(session)
+        car = self.cars.get(session.car_id or "")
+        if car is None or target is None or target >= 100:
+            return None
+        soc = readings.number(self.hass, car.entities.get("soc"))
+        updated = readings.telemetry_time(self.hass, car)
+        if soc is not None and updated and updated >= session.created and now - updated < TELEMETRY_STALE:
+            return "target_reached" if soc >= target else None
+        # The car went silent: estimate from delivered energy instead of charging forever.
+        if session.start_soc is not None and car.capacity > 0 and provided is not None and provided >= 0.5:
+            estimate = session.start_soc + provided * ASSUMED_EFFICIENCY / car.capacity * 100
+            if estimate >= target:
+                return "target_estimated"
+        return None
+
+    def _request_stop(self, session: Session, reason: str, now: datetime) -> bool:
+        """Stop charging and end the session. Return False if nothing can be controlled."""
+        charger = self.chargers[session.charger_id]
+        car = self.cars.get(session.car_id or "")
+        if charger.can_stop:
+            self._stop_charger(charger.id, now)
+        elif car and car.has("stop_button"):
+            self._run(self._press(car.entities["stop_button"]), f"stop charging of {car.name}")
+        else:
+            if not session.stop_announced:
+                session.stop_announced = True
+                self.hass.bus.async_fire(EVENT_STOP_REQUIRED, self.describe(session) | {"reason": reason})
+            return False
+        self._end(session, reason, now)
+        return True
+
+    def _end(self, session: Session, reason: str, now: datetime) -> None:
+        charger_id = session.charger_id
+        self._account(session, now)
+        self.sessions.pop(charger_id, None)
+        session.state = SessionState.SETTLING
+        session.ended = now
+        session.end_reason = reason
+        rt = self.charger_rt[charger_id]
+        rt.clear_until = now + CLEAR_TIMEOUT if rt.charging else None
+        rt.blocked_since = rt.allowed_since = None
+        if reason == "start_failed":
+            # Never leave a charger enabled that would later charge without supervision.
+            self._stop_charger(charger_id, now)
+        if session.original_limit is not None:
+            self._send_limit(charger_id, session.original_limit, now)
+            rt.limit_sent = None
+        self.store.settling.append(session)
+        if session.car_id:
+            self._poll(session.car_id, now, force=True)
+        if self.assign_mode(charger_id) in (AssignMode.AUTO, AssignMode.GUEST) and not self.chargers[
+            charger_id
+        ].has("connection"):
+            self.store.assignments.pop(charger_id, None)
+        self.store.save()
+
+    def _settle(self, now: datetime) -> None:
+        """Wait shortly for final readings before a session goes to the history."""
+        for session in list(self.store.settling):
+            if session.charger_id not in self.chargers:
+                self._finish(session, now)
+                continue
+            self._account(session, now)
+            car = self.cars.get(session.car_id or "")
+            ended = session.ended or now
+            if now - ended >= SETTLE_TIMEOUT or (
+                now - ended >= timedelta(seconds=30)
+                and (
+                    car is None
+                    or not car.has("soc")
+                    or ((at := readings.telemetry_time(self.hass, car)) and at > ended)
+                )
+            ):
+                self._finish(session, now)
+            elif car:
+                self._poll(car.id, now)
+
+    def _finish(self, session: Session, now: datetime) -> None:
+        self.store.settling.remove(session)
+        if car := self.cars.get(session.car_id or ""):
+            session.end_soc = readings.number(self.hass, car.entities.get("soc"))
+            updated = readings.telemetry_time(self.hass, car)
+            session.end_soc_verified = bool(updated and session.ended and updated > session.ended)
+        if session.charging_started is None:
+            self.store.save()
+            return
+        record = self.describe(session)
+        self.store.add_history(record)
+        self.hass.bus.async_fire(EVENT_SESSION_FINISHED, record)
+
+    def _stop_charger(self, charger_id: str, now: datetime) -> None:
+        """Turn the charger off and keep trying until it is confirmed."""
+        rt = self.charger_rt[charger_id]
+        if not self.chargers[charger_id].can_stop:
+            return
+        self.store.stopping.add(charger_id)
+        rt.failed_stops = 0
+        rt.command_at = now
+        self.store.save()
+        self._run(self._set_enabled(charger_id, False), "stop charger")
+
+    def _confirm_stop(self, charger_id: str, now: datetime) -> None:
+        if charger_id not in self.store.stopping:
+            return
+        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        enabled = readings.charger_enabled(self.hass, charger)
+        issue_id = f"stop_failed_{charger_id}"
+        if enabled is False or (not charger.has("switch") and rt.charging is not True):
+            self.store.stopping.discard(charger_id)
+            self.store.owned.discard(charger_id)
+            self.store.save()
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        if rt.command_at is None or now - rt.command_at >= COMMAND_RETRY:
+            rt.command_at = now
+            rt.failed_stops += 1
+            self._run(self._set_enabled(charger_id, False), "stop charger")
+            if rt.failed_stops == 3:
+                _LOGGER.error("Charger %s does not confirm that it is off", charger.name)
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.ERROR,
+                    translation_key="stop_failed",
+                    translation_placeholders={"charger": charger.name},
+                )
+
+    # ---------------------------------------------------------- user commands
+
+    async def async_start_charging(
+        self,
+        charger_id: str,
+        car_id: str | None = None,
+        target_soc: float | None = None,
+        target_energy: float | None = None,
+        guest: bool = False,
+    ) -> None:
+        """Start charging on user's request."""
+        charger = self.chargers[charger_id]
+        now = dt_util.utcnow()
+        active = self.sessions.get(charger_id)
+        if guest and active and active.car_id is None:
+            # Already charging without a car: only confirm that it is a guest.
+            self.async_assign(charger_id, AssignMode.GUEST)
+            active.target_energy = target_energy or active.target_energy
+            self.store.save()
+            return
+        if active:
+            raise self._error("session_active", charger)
+        if not charger.can_start:
+            raise self._error("cannot_start", charger)
+        if readings.charger_connected(self.hass, charger) is False:
+            raise self._error("not_connected", charger)
+        if car_id:
+            self._free_car(charger_id, car_id)
+            self._assign(charger_id, car_id, AssignMode.MANUAL)
+        elif guest:
+            self._check_guest(charger)
+            self._assign(charger_id, None, AssignMode.GUEST)
+
+        # A pending stop is replaced by the new request.
+        self.store.stopping.discard(charger_id)
+        session = self._new_session(charger_id, ORIGIN_MANUAL, now)
+        session.target_soc = target_soc
+        session.target_energy = target_energy
+        async_dispatcher_send(self.hass, SIGNAL_UPDATE)
+        if session.car_id:
+            await self._wait_for_telemetry(session)
+        else:
+            self._poll_candidates(charger_id, now)
+
+        # Stop, unplugging or a reload may have come while waiting.
+        if self._stopped or self.sessions.get(charger_id) is not session:
+            return
+        now = dt_util.utcnow()
+        # The limiter releases the charger, now or once there is enough power.
+        session.state = SessionState.LIMITED
+        self.charger_rt[charger_id].allowed_since = None
+        self._evaluate(now)
+        self.store.save()
+
+    async def _wait_for_telemetry(self, session: Session) -> None:
+        car = self.cars[session.car_id or ""]
+        if not car.has("force_poll", "soc"):
+            return
+        self._poll(car.id, dt_util.utcnow(), force=True)
+        if not car.has("force_poll"):
+            return
+
+        def ready() -> bool:
+            updated = readings.telemetry_time(self.hass, car)
+            return (
+                self._stopped
+                or self.sessions.get(session.charger_id) is not session
+                or (updated is not None and updated >= session.created - RECENT_TELEMETRY)
+            )
+
+        try:
+            async with asyncio.timeout(TELEMETRY_START_WAIT):
+                while not ready():
+                    self._changed.clear()
+                    await self._changed.wait()
+        except TimeoutError:
+            _LOGGER.debug("%s did not deliver fresh data before the start", car.name)
+
+    @callback
+    def async_stop_charging(self, charger_id: str, reason: str = "stopped") -> None:
+        """Stop charging on user's request."""
+        charger = self.chargers[charger_id]
+        now = dt_util.utcnow()
+        if session := self.sessions.get(charger_id):
+            if session.state is SessionState.PREPARING:
+                self._stop_charger(charger_id, now)
+                self._end(session, reason, now)
+            elif not self._request_stop(session, reason, now):
+                raise self._error("cannot_stop", charger)
+        elif charger.can_stop:
+            self._stop_charger(charger_id, now)
+        self._evaluate(now)
+
+    @callback
+    def async_set_target(
+        self, charger_id: str, target_soc: float | None, target_energy: float | None
+    ) -> None:
+        """Change target of the running session."""
+        if (session := self.sessions.get(charger_id)) is None:
+            raise self._error("no_session", self.chargers[charger_id])
+        if target_soc is not None:
+            session.target_soc = target_soc
+        if target_energy is not None:
+            session.target_energy = target_energy or None
+        self.store.save()
+        self._evaluate(dt_util.utcnow())
+
+    @callback
+    def async_set_car_target(self, car_id: str, target_soc: float) -> None:
+        """Change the default target of a car, including its running session."""
+        self.store.targets[car_id] = target_soc
+        for session in self.sessions.values():
+            if session.car_id == car_id:
+                session.target_soc = None
+        self.store.save()
+        self._evaluate(dt_util.utcnow())
+
+    @callback
+    def async_set_allowed(self, charger_id: str, allowed: bool) -> None:
+        """Pause or release charging from outside, e.g. by surplus power control."""
+        if allowed:
+            self.store.paused.discard(charger_id)
+        else:
+            self.store.paused.add(charger_id)
+        self.store.save()
+        self._evaluate(dt_util.utcnow())
+
+    @callback
+    def async_set_requested_current(self, charger_id: str, current: float) -> None:
+        """Set the current wanted from outside; the limiter may lower it."""
+        self.store.requested[charger_id] = current
+        self.store.save()
+        self._evaluate(dt_util.utcnow())
+
+    @staticmethod
+    def _error(key: str, charger: Charger) -> ServiceValidationError:
+        return ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key=key,
+            translation_placeholders={"charger": charger.name},
+        )
+
+    # ---------------------------------------------------------------- limiter
+
+    def _kw_per_amp(self, charger_id: str) -> float:
+        car = self.cars.get(self.assigned_car(charger_id) or "")
+        phases = min(self.chargers[charger_id].phases, car.phases if car else 3)
+        return VOLTAGE * phases / 1000
+
+    def _session_power(self, session: Session) -> float:
+        """Return measured or, without a meter, assumed charging power in kW."""
+        charger, rt = self.chargers[session.charger_id], self.charger_rt[session.charger_id]
+        if not rt.charging:
+            return 0.0
+        power = readings.power_kw(self.hass, charger.entities.get("power"))
+        if power is not None:
+            return max(0.0, power)
+        current = readings.number(self.hass, charger.entities.get("current_limit"))
+        return (current or charger.max_current) * self._kw_per_amp(charger.id)
+
+    def current_range(self, charger_id: str) -> tuple[float, float, float]:
+        """Return lowest and highest current and its step as offered by the control entity."""
+        charger = self.chargers[charger_id]
+        state = readings.state_of(self.hass, charger.entities.get("current_limit"))
+        if state is None:
+            return self._ranges.get(charger_id, (charger.min_current, charger.max_current, 1.0))
+        low = float(state.attributes.get("min") or charger.min_current)
+        high = float(state.attributes.get("max") or charger.max_current)
+        step = max(0.1, float(state.attributes.get("step") or 1))
+        self._ranges[charger_id] = (low, max(low, high), step)
+        return self._ranges[charger_id]
+
+    def _load(self, charger_id: str) -> Load:
+        charger = self.chargers[charger_id]
+        adjustable = charger.has("current_limit")
+        low, high, step = self.current_range(charger_id)
+        if adjustable and (requested := self.store.requested.get(charger_id)) is not None:
+            high = min(high, max(low, requested))
+        session = self.sessions.get(charger_id)
+        if adjustable and session and session.state is SessionState.PAUSED and session.charging_started:
+            # A car that takes nothing keeps only the minimum reserved.
+            high = low
+        return Load(
+            id=charger_id,
+            min_current=low,
+            max_current=high,
+            step=step,
+            kw_per_amp=self._kw_per_amp(charger_id),
+            adjustable=adjustable,
+        )
+
+    def _total_budget(self, now: datetime) -> float | None:
+        """Return power allowed for all chargers in kW, None when not limited."""
+        mode = self.options.get(CONF_LIMIT_MODE, LIMIT_OFF)
+        fixed = float(self.options.get(CONF_LIMIT_MAX_KW) or 0)
+        if mode == LIMIT_FIXED:
+            return fixed if fixed > 0 else None
+        if mode != LIMIT_ENTITY:
+            return None
+        value = readings.power_kw(self.hass, self.options.get(CONF_LIMIT_ENTITY))
+        if value is None:
+            self._limit_lost = self._limit_lost or now
+            if now - self._limit_lost < LIMIT_ENTITY_GRACE and self._last_budget is not None:
+                return self._last_budget
+            # Unknown headroom: running chargers drop to the minimum, nothing new starts.
+            return sum(
+                load.min_current * load.kw_per_amp
+                for charger_id, session in self.sessions.items()
+                if session.state in RUNNING and (load := self._load(charger_id)).adjustable
+            )
+        self._limit_lost = None
+        if self.options.get(CONF_LIMIT_INCLUDES_CHARGING, True):
+            value += sum(self._session_power(session) for session in self.sessions.values())
+        value -= float(self.options.get(CONF_LIMIT_RESERVE_KW) or 0)
+        if fixed > 0:
+            value = min(value, fixed)
+        self._last_budget = value
+        return value
+
+    def _apply_limits(self, now: datetime) -> None:
+        """Set current of running chargers, suspend and resume them."""
+        self.limit_budget = self._total_budget(now)
+        active = [s for s in self.sessions.values() if s.state is not SessionState.PREPARING]
+        # Chargers that cannot be stopped come first, their load is a given fact.
+        active.sort(key=lambda s: (self.chargers[s.charger_id].can_stop, s.created))
+        loads = {session.charger_id: self._load(session.charger_id) for session in active}
+        # A charger paused from outside must not reserve a part of the total limit.
+        wanted = [load for charger_id, load in loads.items() if not self._paused(charger_id)]
+        allowed: dict[str, float | None] = (
+            {load.id: load.max_current for load in wanted}
+            if self.limit_budget is None
+            else allocate(self.limit_budget, wanted)
+        )
+        for session in active:
+            self._apply_limit(session, allowed.get(session.charger_id), loads[session.charger_id], now)
+
+    def _paused(self, charger_id: str) -> bool:
+        charger = self.chargers[charger_id]
+        return charger_id in self.store.paused and charger.can_start and charger.can_stop
+
+    def _apply_limit(self, session: Session, limit: float | None, load: Load, now: datetime) -> None:
+        charger, rt = self.chargers[session.charger_id], self.charger_rt[session.charger_id]
+        paused = self._paused(charger.id)
+        blocked_by = "permission" if paused else ("limit" if limit is None else None)
+        controlled = load.adjustable and (self.limit_budget is not None or charger.id in self.store.requested)
+
+        if session.state is SessionState.LIMITED:
+            if blocked_by:
+                session.waiting_for = blocked_by
+                rt.allowed_since = None
+                return
+            rt.allowed_since = rt.allowed_since or now
+            # Only power that was short needs time to prove that it is back.
+            if (
+                session.enabled_at is not None
+                and session.waiting_for == "limit"
+                and now - rt.allowed_since < LIMIT_RESUME_AFTER
+            ):
+                return
+            session.waiting_for = None
+            session.state = SessionState.STARTING
+            session.enabled_at = now
+            session.enabled_seen = False
+            session.idle_since = None
+            rt.blocked_since = rt.allowed_since = None
+            self.store.stopping.discard(charger.id)
+            self.store.owned.add(charger.id)
+            self.store.save()
+            current = limit if controlled else None
+            if current is not None:
+                self._remember_limit(session)
+                rt.limit_sent, rt.limit_changed = current, now
+            self._run(self._enable(session, current), "enable charger")
+            return
+
+        if blocked_by:
+            rt.blocked_since = rt.blocked_since or now
+            if (paused or now - rt.blocked_since >= LIMIT_SUSPEND_AFTER) and (
+                charger.can_stop and charger.can_start
+            ):
+                session.state = SessionState.LIMITED
+                session.waiting_for = blocked_by
+                rt.blocked_since = rt.allowed_since = None
+                self._stop_charger(charger.id, now)
+                return
+            limit = load.min_current
+        else:
+            rt.blocked_since = None
+        if not controlled or limit is None:
+            return
+        present = readings.number(self.hass, charger.entities.get("current_limit"))
+        if present is None:
+            present = rt.limit_sent
+        if present is not None and abs(present - limit) < load.step / 2:
+            return
+        since = now - rt.limit_changed if rt.limit_changed else None
+        lowering = present is None or limit < present
+        raise_after = LIMIT_RAISE_AFTER if self.limit_budget is not None else LIMIT_LOWER_HOLDOFF
+        if since is not None and since < (LIMIT_LOWER_HOLDOFF if lowering else raise_after):
+            return
+        self._remember_limit(session)
+        self._send_limit(charger.id, limit, now)
+
+    def _remember_limit(self, session: Session) -> None:
+        if session.original_limit is None:
+            entity_id = self.chargers[session.charger_id].entities.get("current_limit")
+            session.original_limit = readings.number(self.hass, entity_id)
+
+    # --------------------------------------------------------------- commands
+
+    def _run(self, coro: Coroutine[Any, Any, None], what: str) -> None:
+        async def guarded() -> None:
+            try:
+                await coro
+            except HomeAssistantError as err:
+                _LOGGER.warning("Could not %s: %s", what, err)
+            except Exception:
+                _LOGGER.exception("Could not %s", what)
+
+        self.entry.async_create_background_task(self.hass, guarded(), f"{DOMAIN} {what}")
+
+    async def _press(self, entity_id: str) -> None:
+        domain = entity_id.split(".", 1)[0]
+        service = "turn_on" if domain == "script" else "press"
+        await self.hass.services.async_call(domain, service, {"entity_id": entity_id}, blocking=True)
+
+    async def _set_enabled(self, charger_id: str, enabled: bool) -> None:
+        charger = self.chargers[charger_id]
+        async with self.charger_rt[charger_id].command_lock:
+            # Commands are queued; skip one that a later decision has already replaced.
+            if enabled == (charger_id in self.store.stopping):
+                return
+            if switch := charger.entities.get("switch"):
+                await self.hass.services.async_call(
+                    switch.split(".", 1)[0],
+                    "turn_on" if enabled else "turn_off",
+                    {"entity_id": switch},
+                    blocking=True,
+                )
+            elif button := charger.entities.get("start_button" if enabled else "stop_button"):
+                await self._press(button)
+
+    async def _enable(self, session: Session, current: float | None) -> None:
+        if current is not None:
+            await self._set_current(session.charger_id, current)
+        if self.sessions.get(session.charger_id) is session and session.state in RUNNING:
+            await self._set_enabled(session.charger_id, True)
+
+    def _send_limit(self, charger_id: str, current: float, now: datetime) -> None:
+        rt = self.charger_rt[charger_id]
+        rt.limit_sent, rt.limit_changed = current, now
+        self._run(self._set_current(charger_id, current), "set charging current")
+
+    async def _set_current(self, charger_id: str, current: float) -> None:
+        entity_id = self.chargers[charger_id].entities["current_limit"]
+        await self.hass.services.async_call(
+            entity_id.split(".", 1)[0],
+            "set_value",
+            {"entity_id": entity_id, "value": current},
+            blocking=True,
+        )
+
+    # -------------------------------------------------------------- telemetry
+
+    def _poll(self, car_id: str, now: datetime, force: bool = False) -> None:
+        """Ask one car for fresh data. A failure never affects other cars."""
+        car, rt = self.cars[car_id], self.car_rt[car_id]
+        if not car.has("force_poll") or rt.polling:
+            return
+        minimum = timedelta(seconds=10) if force else IDENTIFY_POLL_INTERVAL
+        if rt.last_poll and now - rt.last_poll < minimum:
+            return
+        rt.last_poll = now
+        rt.polling = True
+
+        async def poll() -> None:
+            try:
+                async with asyncio.timeout(60):
+                    await self._press(car.entities["force_poll"])
+            except TimeoutError:
+                _LOGGER.warning("Polling of %s timed out", car.name)
+            finally:
+                rt.polling = False
+
+        self._run(poll(), f"poll {car.name}")
+
+    def _poll_candidates(self, charger_id: str, now: datetime) -> None:
+        if charger_id in self.store.assignments:
+            if car_id := self.assigned_car(charger_id):
+                self._poll(car_id, now)
+            return
+        taken = {a["car"] for a in self.store.assignments.values() if a.get("car")}
+        for car_id in self.cars:
+            if car_id not in taken:
+                self._poll(car_id, now)
+
+    def _periodic_polls(self, now: datetime) -> None:
+        interval = timedelta(minutes=float(self.options.get(CONF_POLL_MINUTES, DEFAULT_POLL_MINUTES)))
+        for charger_id, rt in self.charger_rt.items():
+            session = self.sessions.get(charger_id)
+            if session and session.car_id and interval:
+                last = self.car_rt[session.car_id].last_poll
+                if rt.charging and (last is None or now - last >= interval):
+                    self._poll(session.car_id, now)
+            elif charger_id not in self.store.assignments:
+                # Look for the car only shortly after something happened at the charger.
+                since = max((t for t in (rt.connected_at, rt.charging_at) if t), default=None)
+                if since and now - since <= self._identify_window(charger_id):
+                    self._poll_candidates(charger_id, now)
+
+    # ----------------------------------------------------------- presentation
+
+    def status(self, charger_id: str) -> str:
+        """Return state of a charger for the user."""
+        if session := self.sessions.get(charger_id):
+            return session.state.value
+        if charger_id in self.store.stopping:
+            return "stopping"
+        return "connected" if self.charger_rt[charger_id].connected else "idle"
+
+    def provided_power(self, charger_id: str) -> float | None:
+        """Return power delivered by the charger in kW."""
+        return readings.power_kw(self.hass, self.chargers[charger_id].entities.get("power"))
+
+    def useful_power(self, charger_id: str) -> float | None:
+        """Return power stored to the battery in kW."""
+        car = self.cars.get(self.assigned_car(charger_id) or "")
+        if car is None or charger_id not in self.sessions:
+            return None
+        power = readings.power_kw(self.hass, car.entities.get("battery_power"))
+        if power is None:
+            return None
+        return abs(power) if self.charger_rt[charger_id].charging else 0.0
+
+    def soc(self, session: Session) -> float | None:
+        """Return state of charge of the session's car."""
+        car = self.cars.get(session.car_id or "")
+        return readings.number(self.hass, car.entities.get("soc")) if car else None
+
+    def useful_energy(self, session: Session) -> tuple[float | None, str | None]:
+        """Return energy stored in the battery and the way it was determined."""
+        if (car := self.cars.get(session.car_id or "")) is None:
+            return None, None
+        if session.useful.last_value is not None:
+            return session.useful.counter, "counter"
+        soc = session.end_soc if session.end_soc is not None else self.soc(session)
+        if soc is not None and session.start_soc is not None and car.capacity > 0:
+            return max(0.0, (soc - session.start_soc) * car.capacity / 100), "soc"
+        if session.useful.integral > 0:
+            return session.useful.integral, "power"
+        return None, None
+
+    def forecast(self, session: Session) -> tuple[float | None, datetime | None]:
+        """Return energy still needed from the charger and the expected end."""
+        car, soc = self.cars.get(session.car_id or ""), self.soc(session)
+        needed: float | None = None
+        if car and soc is not None and car.capacity > 0:
+            target = self.session_target(session) or 100
+            needed = max(0.0, target - soc) * car.capacity / 100 / ASSUMED_EFFICIENCY
+        if session.target_energy:
+            left = max(0.0, session.target_energy - (session.provided.kwh or 0))
+            needed = left if needed is None else min(needed, left)
+        if needed is None:
+            return None, None
+        power = self.provided_power(session.charger_id)
+        if power is None and (useful := self.useful_power(session.charger_id)):
+            power = useful / ASSUMED_EFFICIENCY
+        if not power or power < CHARGING_POWER_KW:
+            return needed, None
+        return needed, dt_util.utcnow() + timedelta(hours=needed / power)
+
+    def describe(self, session: Session) -> dict[str, Any]:
+        """Return a self-contained record for events and history."""
+        car = self.cars.get(session.car_id or "")
+        charger = self.chargers.get(session.charger_id)
+        useful, source = self.useful_energy(session)
+        provided = session.provided.kwh
+        return {
+            "session_id": session.id,
+            "charger_id": session.charger_id,
+            "charger": charger.name if charger else None,
+            "car_id": session.car_id,
+            "car": car.name if car else None,
+            # Without a car a finished session belongs to a guest, if guests are allowed.
+            "guest": session.guest
+            or bool(session.ended and session.car_id is None and charger and charger.guest_allowed),
+            "origin": session.origin,
+            "start": (session.charging_started or session.created).isoformat(),
+            "end": session.ended.isoformat() if session.ended else None,
+            "end_reason": session.end_reason,
+            "charging_minutes": round(session.charging_seconds / 60, 1),
+            "start_soc": session.start_soc,
+            "start_soc_verified": session.start_soc_verified,
+            "end_soc": session.end_soc,
+            "end_soc_verified": session.end_soc_verified,
+            "target_soc": self.session_target(session),
+            "energy_provided": None if provided is None else round(provided, 3),
+            "energy_useful": None if useful is None else round(useful, 3),
+            "energy_useful_source": source,
+            "efficiency": efficiency(provided, useful),
+        }
+
+
+def efficiency(provided: float | None, useful: float | None) -> float | None:
+    """Return charging efficiency in percent once there is enough energy to tell."""
+    if provided is None or useful is None or provided < 1:
+        return None
+    return round(useful / provided * 100, 1)
