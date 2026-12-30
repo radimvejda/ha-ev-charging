@@ -470,52 +470,52 @@
         "name": "Výkon z nabíječky"
       },
       "session_power_provided": {
-        "name": "Aktuální výkon z nabíječky"
+        "name": "Výkon z nabíječky"
       },
       "power_useful": {
-        "name": "Aktuální výkon do baterie"
+        "name": "Výkon do baterie"
       },
       "session_car": {
         "name": "Aktuální vůz"
       },
       "session_start": {
-        "name": "Počátek nabíjení"
+        "name": "Čas počátku"
       },
       "session_duration": {
-        "name": "Doba nabíjení"
+        "name": "Čas strávený nabíjením"
       },
       "start_soc": {
-        "name": "Počáteční SOC"
+        "name": "SOC na začátku"
       },
       "current_soc": {
-        "name": "Aktuální SOC"
+        "name": "SOC aktuální"
       },
       "energy_provided": {
-        "name": "Nabito z nabíječky"
+        "name": "Energie z nabíječky nabitá"
       },
       "energy_useful": {
-        "name": "Nabito do baterie"
+        "name": "Energie do baterie nabitá"
       },
       "efficiency": {
-        "name": "Účinnost nabíjení"
+        "name": "Energetická účinnost"
       },
       "energy_needed": {
-        "name": "Zbývá z nabíječky"
+        "name": "Energie z nabíječky zbývající"
       },
       "energy_needed_useful": {
-        "name": "Zbývá do baterie"
+        "name": "Energie do baterie zbývající"
       },
       "charged_soc": {
-        "name": "Nabité SOC"
+        "name": "SOC nabité"
       },
       "remaining_soc": {
-        "name": "Zbývající SOC"
+        "name": "SOC zbývající"
       },
       "remaining_time": {
-        "name": "Zbývající čas"
+        "name": "Čas zbývající"
       },
       "expected_end": {
-        "name": "Předpokládaný konec"
+        "name": "Čas předpokládaného konce"
       },
       "total_sessions": {
         "name": "Počet nabíjení",

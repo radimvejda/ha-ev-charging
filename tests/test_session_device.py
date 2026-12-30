@@ -102,19 +102,29 @@ async def test_choice_during_session(hass, world):
 
 @pytest.mark.parametrize("language", ["cs", "en"])
 def test_order(language):
-    """The device page sorts entities by name: the present first, what remains last."""
+    """The device page sorts entities by name: values of the same kind have to be together."""
     path = Path(__file__).parent.parent / f"custom_components/ev_charging/translations/{language}.json"
     names = json.loads(path.read_text())["entity"]["sensor"]
     ordered = sorted(
         SESSION_ENTITIES["sensor"],
         key=lambda key: unicodedata.normalize("NFD", names[key]["name"]).encode("ascii", "ignore").lower(),
     )
-    remaining = {"energy_needed", "energy_needed_useful", "remaining_soc", "remaining_time"}
-    current = {"session_car", "session_charger", "current_soc"}
-    current |= {"session_power_provided", "power_useful"}
-    assert set(ordered[-4:]) == remaining
-    first = ordered[:5] if language == "cs" else ordered[2:7]
-    assert set(first) == current
+    time = ["session_start", "expected_end", "session_duration", "remaining_time"]
+    to_battery = ["energy_useful", "energy_needed_useful"]
+    from_charger = ["energy_provided", "energy_needed"]
+    if language == "cs":
+        expected = [
+            *("session_charger", "session_car", *time, "efficiency", *to_battery, *from_charger),
+            *("current_soc", "start_soc", "charged_soc", "remaining_soc"),
+            *("power_useful", "session_power_provided"),
+        ]
+    else:
+        expected = [
+            *("session_car", "session_charger", "efficiency", *from_charger, *to_battery),
+            *("session_power_provided", "power_useful"),
+            *("start_soc", "charged_soc", "current_soc", "remaining_soc", *time),
+        ]
+    assert ordered == expected
 
 
 @pytest.mark.parametrize("version", ["0.5", "0.6.0", "0.6.1"])

@@ -470,52 +470,52 @@
         "name": "Power from the charger"
       },
       "session_power_provided": {
-        "name": "Current power from the charger"
+        "name": "Power from the charger"
       },
       "power_useful": {
-        "name": "Current power to the battery"
+        "name": "Power to the battery"
       },
       "session_car": {
         "name": "Current car"
       },
       "session_start": {
-        "name": "Beginning"
+        "name": "Time of beginning"
       },
       "session_duration": {
-        "name": "Duration of charging"
+        "name": "Time spent charging"
       },
       "start_soc": {
-        "name": "Beginning charge"
+        "name": "State of charge at start"
       },
       "current_soc": {
-        "name": "Current charge"
+        "name": "State of charge now"
       },
       "energy_provided": {
-        "name": "Delivered from the charger"
+        "name": "Energy from the charger, delivered"
       },
       "energy_useful": {
-        "name": "Delivered to the battery"
+        "name": "Energy to the battery, delivered"
       },
       "efficiency": {
-        "name": "Efficiency"
+        "name": "Energy efficiency"
       },
       "energy_needed": {
-        "name": "Remaining from the charger"
+        "name": "Energy from the charger, remaining"
       },
       "energy_needed_useful": {
-        "name": "Remaining to the battery"
+        "name": "Energy to the battery, remaining"
       },
       "charged_soc": {
-        "name": "Delivered charge"
+        "name": "State of charge gained"
       },
       "remaining_soc": {
-        "name": "Remaining charge"
+        "name": "State of charge remaining"
       },
       "remaining_time": {
-        "name": "Remaining time"
+        "name": "Time until the end"
       },
       "expected_end": {
-        "name": "Expected end"
+        "name": "Time of expected end"
       },
       "total_sessions": {
         "name": "Number of sessions",

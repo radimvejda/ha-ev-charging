@@ -6,6 +6,16 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.11.0 (2026-12-30)
+
+### Changed
+
+- Entities of the session are named so that Home Assistant, which sorts them by name, shows values of the same kind together. **Current car** or **Current charger** stays first. This replaces the names from 0.7.1. Entity IDs do not change and names you have set yourself stay; an installation that adds a new car or charger gets IDs made from the new names.
+  - Energy: **Energy efficiency**, **Energy from the charger, delivered** and **remaining**, **Energy to the battery, delivered** and **remaining**
+  - Power: **Power from the charger**, **Power to the battery**
+  - State of charge: **State of charge at start**, **gained**, **now** (only at the charger), **remaining**
+  - Time: **Time of beginning**, **Time of expected end**, **Time spent charging**, **Time until the end**
+
 ## 0.10.0 (2026-12-30)
 
 ### Changed
