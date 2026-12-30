@@ -927,6 +927,15 @@
     "car_not_assigned": {
       "message": "{car} is not assigned to a charger. Choose it in the Charger selection entity."
     },
+    "no_charger": {
+      "message": "{car} is not at any free charger. Check the cable, or choose the charger in the Charger selection entity."
+    },
+    "more_chargers": {
+      "message": "{car} can be at more chargers: {chargers}. Enter the charger, or choose it in the Charger selection entity."
+    },
+    "charger_or_car": {
+      "message": "Enter a charger or a car. A guest needs a charger."
+    },
     "target_met": {
       "message": "{car} already has {soc} % and the target is {target} %. Raise the target charge, or enter a higher target for this session only."
     },
@@ -962,7 +971,7 @@
       "fields": {
         "charger": {
           "name": "Charger",
-          "description": "Device or its name."
+          "description": "Optional when a car is entered. Charging then starts at the charger the car is connected to."
         },
         "car": {
           "name": "Car",

@@ -927,6 +927,15 @@
     "car_not_assigned": {
       "message": "Vozidlo {car} není přiřazené k nabíječce. Vyber ji v entitě Výběr nabíječky."
     },
+    "no_charger": {
+      "message": "Vozidlo {car} není u žádné volné nabíječky. Zkontroluj kabel, nebo vyber nabíječku v entitě Výběr nabíječky."
+    },
+    "more_chargers": {
+      "message": "Vozidlo {car} může být u více nabíječek: {chargers}. Zadej nabíječku, nebo ji vyber v entitě Výběr nabíječky."
+    },
+    "charger_or_car": {
+      "message": "Zadej nabíječku nebo vozidlo. Pro hosta je potřeba nabíječka."
+    },
     "target_met": {
       "message": "Vozidlo {car} má už {soc} % a cíl je {target} %. Zvyš cílové SOC, nebo zadej vyšší cíl jen pro toto nabíjení."
     },
@@ -962,7 +971,7 @@
       "fields": {
         "charger": {
           "name": "Nabíječka",
-          "description": "Zařízení nebo jeho název."
+          "description": "Nepovinné, když zadáš vozidlo. Nabíjení se pak spustí u nabíječky, ke které je připojené."
         },
         "car": {
           "name": "Vozidlo",

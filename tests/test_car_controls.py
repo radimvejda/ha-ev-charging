@@ -48,7 +48,7 @@ async def test_paired_car(hass, world):
 async def test_choice_between_chargers(hass, world):
     world.add_charger("b")
     m = await world.setup(car(), charger(), charger("B"))
-    with pytest.raises(ServiceValidationError, match="not assigned"):
+    with pytest.raises(ServiceValidationError, match="not at any free charger"):
         await _press(hass, world, "ONE", "start")
     with pytest.raises(ServiceValidationError, match="not assigned"):
         await _press(hass, world, "ONE", "stop")
@@ -57,7 +57,7 @@ async def test_choice_between_chargers(hass, world):
     world.set("sensor.a_state", "insert")
     world.set("sensor.b_state", "insert")
     await world.settle()
-    with pytest.raises(ServiceValidationError, match="not assigned"):
+    with pytest.raises(ServiceValidationError, match="can be at more chargers: A, B"):
         await _press(hass, world, "ONE", "start")
     await _select(hass, world, "ONE", "B")
     assert _selected(hass, world) == "B" and m.assign_mode(world.id("B")) == "manual"
@@ -86,7 +86,7 @@ async def test_charger_of_another_car_is_not_taken(hass, world):
     m = await world.setup(car(), car("TWO"), charger())
     await world.plug()
     assert m.assigned_car(world.id("A")) == world.id("ONE")
-    with pytest.raises(ServiceValidationError, match="TWO is not assigned"):
+    with pytest.raises(ServiceValidationError, match="TWO is not at any free charger"):
         await _press(hass, world, "TWO", "start")
     assert not world.session()
 

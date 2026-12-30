@@ -1378,6 +1378,50 @@ class ChargingManager:
         self._evaluate(now)
         self.store.save()
 
+    def _possible_chargers(self, car_id: str) -> list[str]:
+        """Return free chargers where a car that is not matched can be."""
+        car = self.cars[car_id]
+        free = [key for key in self.chargers if key not in self.store.assignments]
+        if len(self.chargers) == 1:
+            return free
+        free = [
+            key
+            for key in free
+            if key not in self.sessions
+            and (self.chargers[key].can_start or car.has("start_button"))
+            and readings.charger_connected(self.hass, self.chargers[key]) is not False
+            and not readings.car_away(self.hass, car, self.chargers[key])
+        ]
+        if len(free) > 1 and self.car_rt[car_id].plugged is not False:
+            # A reported cable is more than a charger that cannot tell.
+            connected = [key for key in free if readings.charger_connected(self.hass, self.chargers[key])]
+            if len(connected) == 1:
+                return connected
+        return free
+
+    async def async_start_at_charger_of(
+        self, car_id: str, target_soc: float | None = None, target_energy: float | None = None
+    ) -> None:
+        """Start charging of a car by its charger, wherever it is connected. Nothing starts when it is not clear."""
+        if charger_id := self.car_charger(car_id):
+            await self.async_start_charging(charger_id, None, target_soc, target_energy)
+            return
+        await self.async_start_charging(self._only_charger(car_id), car_id, target_soc, target_energy)
+
+    def _only_charger(self, car_id: str) -> str:
+        """Return the only charger where a car can be."""
+        free = self._possible_chargers(car_id)
+        if len(free) == 1:
+            return free[0]
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="more_chargers" if free else "no_charger",
+            translation_placeholders={
+                "car": self.cars[car_id].name,
+                "chargers": ", ".join(self.chargers[key].name for key in free),
+            },
+        )
+
     async def async_start_car(self, car_id: str) -> None:
         """Start charging of a car on its charger, or on the only one it can be at."""
         if charger_id := self.car_charger(car_id):
@@ -1385,16 +1429,7 @@ class ChargingManager:
             return
         car = self.cars[car_id]
         self._check_target(car_id)
-        free = [key for key in self.chargers if key not in self.store.assignments]
-        if len(self.chargers) > 1:
-            free = [
-                key
-                for key in free
-                if key not in self.sessions
-                and (self.chargers[key].can_start or car.has("start_button"))
-                and readings.charger_connected(self.hass, self.chargers[key]) is not False
-                and not readings.car_away(self.hass, car, self.chargers[key])
-            ]
+        free = self._possible_chargers(car_id)
         if len(free) > 1 and car.has("start_button"):
             if self.car_rt[car_id].fault_since:
                 self._check_fault(free[0], car_id)
@@ -1408,9 +1443,7 @@ class ChargingManager:
                 self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
                 async_dispatcher_send(self.hass, SIGNAL_UPDATE)
                 return
-        if len(free) != 1:
-            raise self._car_not_assigned(car_id)
-        await self.async_start_charging(free[0], car_id, by_car=True)
+        await self.async_start_charging(self._only_charger(car_id), car_id, by_car=True)
 
     @callback
     def async_stop_car(self, car_id: str) -> None:

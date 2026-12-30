@@ -6,6 +6,17 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.16.0 (2026-12-30)
+
+### Added
+
+- The action `start_charging` works without a charger, only with a car and optionally a target. It starts at the charger the car is matched with, otherwise at the only one where it can be, so an automation does not depend on which charger is used. When more chargers are possible, it reports an error and nothing starts. Calls with a charger work as before.
+
+### Changed
+
+- When a car is not matched yet and just one free charger reports a connected cable, a start of the car uses it, even if other chargers cannot tell whether a cable is connected. This also applies to the button of the car.
+- When a car cannot be started because its charger is not known, the message says whether no charger or more of them are possible.
+
 ## 0.15.0 (2026-12-30)
 
 ### Added

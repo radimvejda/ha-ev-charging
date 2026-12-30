@@ -57,8 +57,15 @@ def async_setup_services(hass: HomeAssistant) -> None:
         car = call.data.get("car")
         if car and call.data["guest"]:
             raise _error("car_or_guest")
+        if (charger := call.data.get("charger")) is None:
+            if not car:
+                raise _error("charger_or_car")
+            await manager.async_start_at_charger_of(
+                _find(hass, manager.cars, car), call.data.get("target_soc"), call.data.get("target_energy")
+            )
+            return
         await manager.async_start_charging(
-            _find(hass, manager.chargers, call.data["charger"]),
+            _find(hass, manager.chargers, charger),
             _find(hass, manager.cars, car) if car else None,
             call.data.get("target_soc"),
             call.data.get("target_energy"),
@@ -112,7 +119,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         start,
         vol.Schema(
             {
-                vol.Required("charger"): cv.string,
+                vol.Optional("charger"): cv.string,
                 vol.Optional("car"): cv.string,
                 vol.Optional("guest", default=False): cv.boolean,
                 vol.Optional("target_soc"): PERCENT,

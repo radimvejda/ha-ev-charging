@@ -338,11 +338,12 @@ A car and a charger can be given by name, which keeps YAML readable and portable
 ```yaml
 action: ev_charging.start_charging
 data:
-  charger: Wallbox
-  car: My car             # optional; for a guest use guest: true instead
+  car: My car
   target_soc: 80          # optional, only for this session
   target_energy: 20       # optional, kWh from the charger
 ```
+
+The charger is found by the car: the one it is matched with, otherwise the only free one where it can be. A charger that reports a connected cable has priority over those that cannot tell. When more of them are possible, the action reports an error and nothing starts. You can also enter `charger: Wallbox`, with or without a car. For a guest, enter the charger and `guest: true`.
 
 | Action | Purpose |
 |---|---|

@@ -1,8 +1,7 @@
 start_charging:
   fields:
-    charger: &charger
-      required: true
-      selector:
+    charger:
+      selector: &device
         device:
           filter:
             - integration: ev_charging
@@ -29,7 +28,9 @@ start_charging:
           unit_of_measurement: kWh
 stop_charging:
   fields:
-    charger: *charger
+    charger: &charger
+      required: true
+      selector: *device
 set_target:
   fields:
     charger: *charger
