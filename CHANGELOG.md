@@ -6,6 +6,16 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.13.0 (2026-12-30)
+
+### Added
+
+- The usable capacity of the battery can be read from an entity, so that the wear of the battery is taken into account. It can be in kWh or Wh, or it can be the health of the battery in %, which is multiplied by the entered capacity. While the entity is not available, its last value applies.
+
+### Fixed
+
+- When one entity reports both the cable and charging, its faults could be chosen only in the Charging part. The field is now in the Cable part too, and both parts stay the same. This applies to chargers and cars.
+
 ## 0.12.0 (2026-12-30)
 
 ### Changed

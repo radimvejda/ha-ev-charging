@@ -169,6 +169,7 @@ class ChargingManager:
         self.car_rt = {car_id: CarRuntime() for car_id in self.cars}
         self.limit_budget: float | None = None
         self._limit_lost: datetime | None = None
+        self._capacity: dict[str, float] = {}
         self._ranges: dict[str, tuple[float, float, float]] = {}
         self._last_budget: float | None = None
         self._unsubs: list[Callable[[], None]] = []
@@ -846,8 +847,9 @@ class ChargingManager:
         if soc is not None and updated and updated >= session.created and now - updated < TELEMETRY_STALE:
             return "target_reached" if soc >= target else None
         # The car went silent: estimate from delivered energy instead of charging forever.
-        if session.start_soc is not None and car.capacity > 0 and provided is not None and provided >= 0.5:
-            estimate = session.start_soc + provided * ASSUMED_EFFICIENCY / car.capacity * 100
+        capacity = self.capacity(car)
+        if session.start_soc is not None and capacity > 0 and provided is not None and provided >= 0.5:
+            estimate = session.start_soc + provided * ASSUMED_EFFICIENCY / capacity * 100
             if estimate >= target:
                 return "target_estimated"
         return None
@@ -1625,6 +1627,15 @@ class ChargingManager:
         car = self.cars.get(session.car_id or "")
         return readings.number(self.hass, car.entities.get("soc")) if car else None
 
+    def capacity(self, car: Car) -> float:
+        """Return usable battery capacity in kWh, 0 when not known.
+
+        While the entity is not available, its last value applies, then the entered number.
+        """
+        if (value := readings.capacity_kwh(self.hass, car)) is not None:
+            self._capacity[car.id] = value
+        return self._capacity.get(car.id, car.entered_capacity)
+
     def useful_energy(self, session: Session) -> tuple[float | None, str | None]:
         """Return energy stored in the battery and the way it was determined."""
         if (car := self.cars.get(session.car_id or "")) is None:
@@ -1632,8 +1643,8 @@ class ChargingManager:
         if session.useful.last_value is not None:
             return session.useful.counter, "counter"
         soc = session.end_soc if session.end_soc is not None else self.soc(session)
-        if soc is not None and session.start_soc is not None and car.capacity > 0:
-            return max(0.0, (soc - session.start_soc) * car.capacity / 100), "soc"
+        if soc is not None and session.start_soc is not None and (capacity := self.capacity(car)) > 0:
+            return max(0.0, (soc - session.start_soc) * capacity / 100), "soc"
         if session.useful.integral > 0:
             return session.useful.integral, "power"
         return None, None
@@ -1648,9 +1659,9 @@ class ChargingManager:
         """Return energy still needed from the charger and the expected end."""
         car, soc = self.cars.get(session.car_id or ""), self.soc(session)
         needed: float | None = None
-        if car and soc is not None and car.capacity > 0:
+        if car and soc is not None and (capacity := self.capacity(car)) > 0:
             target = self.session_target(session) or 100
-            needed = max(0.0, target - soc) * car.capacity / 100 / self.expected_share(session)
+            needed = max(0.0, target - soc) * capacity / 100 / self.expected_share(session)
         if session.target_energy:
             left = max(0.0, session.target_energy - (session.provided.kwh or 0))
             needed = left if needed is None else min(needed, left)

@@ -35,6 +35,7 @@
             "start_button": "Spustit nabíjení",
             "stop_button": "Zastavit nabíjení",
             "source_device": "Zařízení, ze kterého entity pocházejí",
+            "battery_capacity": "Entita s kapacitou baterie",
             "battery_capacity_kwh": "Využitelná kapacita baterie",
             "phases": "Počet fází palubní nabíječky",
             "response_seconds": "Nejdelší odezva"
@@ -42,7 +43,8 @@
           "data_description": {
             "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
             "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
-            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač.",
+            "battery_capacity": "{battery_capacity_value}Nepovinné. Současná využitelná kapacita plně nabité baterie, která s věkem klesá, v kWh nebo Wh. Lze vybrat i zdraví baterie (SOH) v %, to se vynásobí kapacitou zadanou níže. Nevybírej energii, která v baterii právě zbývá.",
+            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač. Když je vybraná i entita s kapacitou, platí číslo jen do její první známé hodnoty. U entity v % zadej kapacitu nové baterie.",
             "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
             "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
             "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
@@ -73,6 +75,7 @@
             "start_button": "Spustit nabíjení",
             "stop_button": "Zastavit nabíjení",
             "source_device": "Zařízení, ze kterého entity pocházejí",
+            "battery_capacity": "Entita s kapacitou baterie",
             "battery_capacity_kwh": "Využitelná kapacita baterie",
             "phases": "Počet fází palubní nabíječky",
             "response_seconds": "Nejdelší odezva"
@@ -80,7 +83,8 @@
           "data_description": {
             "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
             "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
-            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač.",
+            "battery_capacity": "{battery_capacity_value}Nepovinné. Současná využitelná kapacita plně nabité baterie, která s věkem klesá, v kWh nebo Wh. Lze vybrat i zdraví baterie (SOH) v %, to se vynásobí kapacitou zadanou níže. Nevybírej energii, která v baterii právě zbývá.",
+            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač. Když je vybraná i entita s kapacitou, platí číslo jen do její první známé hodnoty. U entity v % zadej kapacitu nové baterie.",
             "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
             "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
             "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
@@ -100,7 +104,7 @@
           "sections": {
             "plugged_in": {
               "name": "Kabel: {plugged_in_name}",
-              "description": "Aktuální stav: {plugged_in_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení a chyby sem nepiš, vyber je jen v části Nabíjení. Stavy, které o kabelu nic neříkají, vynech.",
+              "description": "Aktuální stav: {plugged_in_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení sem nepiš, vyber je jen v části Nabíjení. Chyby jsou pak v obou částech stejné, stačí je změnit v jedné. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "plugged_in_connected": "Připojený",
                 "plugged_in_disconnected": "Odpojený (nepovinné)",
@@ -134,7 +138,9 @@
         "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud.",
         "own_device": "Vyber zařízení z jiné integrace, ne z této.",
-        "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky."
+        "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky.",
+        "capacity_unit": "Vyber entitu v kWh nebo Wh, případně zdraví baterie v %.",
+        "capacity_required": "Entita v % je podíl z kapacity nové baterie. Zadej ji."
       }
     },
     "charger": {
@@ -244,7 +250,7 @@
           "sections": {
             "connection": {
               "name": "Kabel: {connection_name}",
-              "description": "Aktuální stav: {connection_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení a chyby sem nepiš, vyber je jen v části Nabíjení. Stavy, které o kabelu nic neříkají, vynech.",
+              "description": "Aktuální stav: {connection_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení sem nepiš, vyber je jen v části Nabíjení. Chyby jsou pak v obou částech stejné, stačí je změnit v jedné. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "connection_connected": "Připojený",
                 "connection_disconnected": "Odpojený (nepovinné)",

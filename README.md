@@ -59,7 +59,8 @@ Below each selected entity the form shows its current value, so you can see that
 | Start charging | optional, see [Start](#how-it-works) | `button.car_start_charging` |
 | Stop charging | used only when the charger cannot be turned off | `button.car_stop_charging` |
 | Device that the entities come from | optional; links the pages of both devices | the device of the car in its own integration |
-| Usable battery capacity | estimates and energy to the battery | 60 kWh |
+| Entity with battery capacity | optional; the present usable capacity after wear, in kWh or Wh, or the health of the battery in % | `sensor.car_battery_capacity` |
+| Usable battery capacity | estimates and energy to the battery; with the entity it is only a substitute, or the capacity of the new battery when the entity is in % | 60 kWh |
 | Phases of the on-board charger | converting current to power | according to the specification of the car |
 
 ### Charger
@@ -103,7 +104,7 @@ Each entity answers just one question. In the next step you decide what its stat
 - **Charging:** select only the states in which charging is in progress. All others mean that it is not. For a charger you can also choose the state "complete"; the session then ends without waiting for a break.
 - **Fault:** optional, see [Faults](#faults). It is selected at each entity that reports a fault.
 
-If a device reports both the cable and charging with one entity, select it in both fields. Then enter the charging and fault states only in the Charging part. The integration works out the connected cable during charging and after its completion itself.
+If a device reports both the cable and charging with one entity, select it in both fields. Then enter the charging states only in the Charging part. Faults are offered in both parts and stay the same: what you change in one applies to the other. The integration works out the connected cable during charging and after its completion itself.
 
 Every state has just one meaning. When you add it to another field, it is removed from the original one on saving. Common states, including those of Tuya chargers, are filled in. A missing value can be typed in.
 

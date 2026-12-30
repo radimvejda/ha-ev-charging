@@ -73,8 +73,8 @@ class Car(Device):
     """A configured car."""
 
     @property
-    def capacity(self) -> float:
-        """Return usable battery capacity in kWh, 0 when not known."""
+    def entered_capacity(self) -> float:
+        """Return the entered usable battery capacity in kWh, 0 when there is none."""
         return float(self.settings.get("battery_capacity_kwh") or 0)
 
     @property
@@ -85,7 +85,9 @@ class Car(Device):
     @property
     def measures_energy(self) -> bool:
         """Return whether energy stored in the battery can be determined."""
-        return self.has("energy_total", "battery_power") or (self.has("soc") and self.capacity > 0)
+        return self.has("energy_total", "battery_power") or (
+            self.has("soc") and (self.has("battery_capacity") or self.entered_capacity > 0)
+        )
 
 
 class Charger(Device):

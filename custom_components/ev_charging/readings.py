@@ -8,7 +8,7 @@ from datetime import datetime
 import math
 
 from homeassistant.components.zone import in_zone
-from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfEnergy, UnitOfPower
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
@@ -53,6 +53,22 @@ def power_kw(hass: HomeAssistant, entity_id: str | None) -> float | None:
 def energy_kwh(hass: HomeAssistant, entity_id: str | None) -> float | None:
     """Return energy in kWh; a missing unit is read as kWh."""
     return _converted(hass, entity_id, EnergyConverter, UnitOfEnergy.KILO_WATT_HOUR)
+
+
+def capacity_kwh(hass: HomeAssistant, car: Car) -> float | None:
+    """Return the present usable capacity of the battery reported by an entity.
+
+    An entity in percent is the health of the battery, a share of the entered capacity.
+    """
+    entity_id = car.entities.get("battery_capacity")
+    if (state := state_of(hass, entity_id)) is None:
+        return None
+    if state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) == PERCENTAGE:
+        health = number(hass, entity_id)
+        value = None if health is None else car.entered_capacity * health / 100
+    else:
+        value = energy_kwh(hass, entity_id)
+    return value if value and value > 0 else None
 
 
 def _meaning(hass: HomeAssistant, device: Device, key: str) -> str | None:

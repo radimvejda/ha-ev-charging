@@ -17,6 +17,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
     SubentryFlowResult,
 )
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import Optional as OptionalField
 from homeassistant.data_entry_flow import Required as RequiredField
@@ -24,6 +25,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.helpers.field_visibility import FieldCondition
+from homeassistant.util.unit_conversion import EnergyConverter
 import voluptuous as vol
 
 from .const import (
@@ -98,6 +100,7 @@ CAR_ENTITIES = {
     "tracker": ["device_tracker", "person"],
     "start_button": BUTTONS,
     "stop_button": BUTTONS,
+    "battery_capacity": NUMBERS,
 }
 CHARGER_ENTITIES = {
     "switch": ["switch", "input_boolean"],
@@ -142,8 +145,8 @@ SOURCE_DEVICE = {OptionalField(CONF_SOURCE_DEVICE): selector.DeviceSelector()}
 PHASES = _choice(["1", "2", "3"], "phases")
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
 CAR_SETTINGS: dict[Any, Any] = {
-    **SOURCE_DEVICE,
     vol.Optional("battery_capacity_kwh"): _number(0, 250, 0.1, "kWh"),
+    **SOURCE_DEVICE,
     vol.Required("phases", default="3"): PHASES,
     RESPONSE: _number(10, 1800, 1, "s"),
 }
@@ -416,6 +419,7 @@ class DeviceFlow(ConfigSubentryFlow):
             chosen = {
                 field: list(user_input.get(key, {}).get(field, [])) for field, (key, _) in fields.items()
             }
+            self._unite_faults(chosen, fields)
             if self._separate(chosen, fields):
                 return self._save(chosen)
             errors["base"] = "state_overlap"
@@ -461,15 +465,34 @@ class DeviceFlow(ConfigSubentryFlow):
         )
 
     def _state_fields(self) -> dict[str, tuple[str, str]]:
-        """Return fields of the form; an entity used twice has its fault only in the last section."""
-        present = [key for key in self.state_keys if key in self._entities]
-        last = {self._entities[key]: key for key in present}
+        """Return fields of the form with the section they are in and what they mean."""
         return {
             f"{key}_{meaning}": (key, meaning)
-            for key in present
+            for key in self.state_keys
+            if key in self._entities
             for meaning in self.state_keys[key]
-            if meaning != FAULT or last[self._entities[key]] == key
         }
+
+    def _same_faults(self, fields: dict[str, tuple[str, str]]) -> list[list[str]]:
+        """Return fields with faults, together those of one entity."""
+        groups: dict[str, list[str]] = {}
+        for field, (key, meaning) in fields.items():
+            if meaning == FAULT:
+                groups.setdefault(self._entities[key], []).append(field)
+        return list(groups.values())
+
+    def _unite_faults(self, states: dict[str, list[str]], fields: dict[str, tuple[str, str]]) -> None:
+        """Take over a fault added or removed in one section to the other section of the same entity."""
+        for group in self._same_faults(fields):
+            values = dict.fromkeys(value for field in group for value in states[field])
+            kept = [
+                value
+                for value in values
+                if all(value in states[field] for field in group)
+                or not any(value in self._shown.get(field, []) for field in group)
+            ]
+            for field in group:
+                states[field] = list(kept)
 
     def _suggested_states(self, fields: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
         """Return stored states, or a guess for new entities."""
@@ -478,6 +501,18 @@ class DeviceFlow(ConfigSubentryFlow):
         if self.source == SOURCE_RECONFIGURE:
             data = self._get_reconfigure_subentry().data
             stored, old_entities = data.get(CONF_STATES, {}), data.get(CONF_ENTITIES, {})
+        # Older versions had faults of an entity used twice only in one section.
+        stored = dict(stored)
+        for group in self._same_faults(fields):
+            known_in = [
+                field
+                for field in group
+                if field in stored and old_entities.get(fields[field][0]) == self._entities[fields[field][0]]
+            ]
+            if known_in:
+                union = list(dict.fromkeys(value for field in known_in for value in stored[field]))
+                stored |= dict.fromkeys(group, union)
+                old_entities = {**old_entities, **{fields[f][0]: self._entities[fields[f][0]] for f in group}}
         result: dict[str, list[str]] = {}
         guessed: set[str] = set()
         for field, (key, meaning) in fields.items():
@@ -507,7 +542,7 @@ class DeviceFlow(ConfigSubentryFlow):
             (key, meaning), (other_key, other_meaning) = fields[first], fields[second]
             if self._entities[key] != self._entities[other_key]:
                 continue
-            if {meaning, other_meaning} in COMPATIBLE:
+            if meaning == other_meaning or {meaning, other_meaning} in COMPATIBLE:
                 continue
             for value in set(states[first]) & set(states[second]):
                 added = [field for field in (first, second) if value not in self._shown.get(field, [])]
@@ -571,6 +606,17 @@ class CarFlow(DeviceFlow):
         "charging": [CHARGING, FAULT],
         "fault": [FAULT],
     }
+
+    def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
+        state = self.hass.states.get(user_input.get("battery_capacity") or "")
+        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
+        if unit == PERCENTAGE:
+            # The health of the battery needs the capacity it had when new.
+            if not user_input.get("battery_capacity_kwh"):
+                return {"battery_capacity_kwh": "capacity_required"}
+        elif unit is not None and unit not in EnergyConverter.VALID_UNITS:
+            return {"battery_capacity": "capacity_unit"}
+        return {}
 
 
 class ChargerFlow(DeviceFlow):

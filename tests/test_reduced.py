@@ -141,3 +141,32 @@ async def test_guest_without_connection_info_is_forgotten(world):
     await world.act("start_charging", charger="A", guest=True)
     await world.act("stop_charging", charger="A")
     assert m.assign_mode(world.id("A")) is None
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "entered", "capacity"),
+    [
+        (50, "kWh", 0, 50),
+        (50000, "Wh", 40, 50),
+        (90, "%", 40, 36),
+        ("unavailable", None, 40, 40),
+        (0, "kWh", 40, 40),
+    ],
+)
+async def test_capacity_from_entity(hass, world, value, unit, entered, capacity):
+    one = car(drop=("battery_power",), capacity=entered)
+    one["data"]["entities"]["battery_capacity"] = "sensor.capacity"
+    world.set("sensor.capacity", value, unit_of_measurement=unit)
+    m = await world.setup(one, charger())
+    assert m.capacity(m.cars[world.id("ONE")]) == capacity
+    await world.plug()
+    await world.act("start_charging", charger="A", target_soc=80)
+    await world.charge()
+    world.set("sensor.one_soc", 60, unit_of_measurement="%")
+    await world.settle()
+    assert m.useful_energy(world.session()) == (pytest.approx(capacity / 10), "soc")
+    assert m.forecast(world.session())[0] == pytest.approx(capacity * 0.2 / 0.9)
+    # The last value applies while the entity is not available.
+    world.set("sensor.capacity", "unavailable")
+    await world.settle()
+    assert m.capacity(m.cars[world.id("ONE")]) == capacity

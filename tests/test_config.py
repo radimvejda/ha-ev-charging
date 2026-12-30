@@ -129,10 +129,11 @@ async def test_add_devices_over_http(hass, hass_client, world):
     )
     suggested = _suggested(flow)
     assert suggested == {
-        # States of charging and faults of a shared entity are chosen only once.
+        # States of charging of a shared entity are chosen only once, faults are offered in both parts.
         "connection": {
             "connection_connected": ["charger_insert", "charger_pause", "charger_wait"],
             "connection_disconnected": ["charger_free"],
+            "connection_fault": ["charger_fault", "charger_free_fault"],
         },
         "state": {
             "state_charging": ["charger_charging"],
@@ -152,6 +153,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
         "state": suggested["state"] | {"state_fault": ["new"]},
     }
     flow = await post(url, wrong)
+    wrong["connection"]["connection_fault"] = ["new"]
     assert flow["errors"] == {"base": "state_overlap"} and _suggested(flow) == wrong
     assert (await post(url, suggested))["type"] == "create_entry"
     await world.settle()
@@ -378,3 +380,72 @@ def test_translations_complete():
 
     en, cs = (json.loads((folder / f"{lang}.json").read_text()) for lang in ("en", "cs"))
     assert keys(en) == keys(cs)
+
+
+async def test_fault_of_shared_entity(hass, world):
+    """A fault can be changed in either part; the other one takes it over."""
+    wallbox = charger()
+    wallbox["data"]["entities"]["connection"] = wallbox["data"]["entities"]["state"] = "sensor.a_state"
+    # Stored by an older version: faults only in one part.
+    wallbox["data"]["states"] = {
+        "connection_connected": ["insert"],
+        "connection_disconnected": ["free"],
+        "state_charging": ["charging"],
+        "state_complete": [],
+        "state_fault": ["fault", "leak"],
+    }
+    await world.setup(car(), wallbox)
+    entry_id, sub_id = world.entry.entry_id, world.id("A")
+
+    async def change(**fields):
+        flows = hass.config_entries.subentries
+        sub = world.entry.subentries[sub_id]
+        flow = await flows.async_init(
+            (entry_id, "charger"), context={"source": "reconfigure", "subentry_id": sub_id}
+        )
+        flow = await flows.async_configure(
+            flow["flow_id"], {"name": "A", "phases": "3", **sub.data["entities"], "zone": "zone.home"}
+        )
+        shown = {
+            part.schema: {
+                str(key): key.description["suggested_value"] for key in inner.schema.schema if key.description
+            }
+            for part, inner in flow["data_schema"].schema.items()
+        }
+        faults = shown["connection"]["connection_fault"]
+        assert faults == shown["state"]["state_fault"]
+        for field, value in fields.items():
+            shown[field.split("_")[0]][field] = value
+        assert (await flows.async_configure(flow["flow_id"], shown))["reason"] == "reconfigure_successful"
+        await world.settle()
+        states = world.entry.subentries[sub_id].data["states"]
+        assert states["connection_fault"] == states["state_fault"]
+        return faults, states["state_fault"], states["connection_connected"]
+
+    assert await change() == (["fault", "leak"], ["fault", "leak"], ["insert"])
+    assert (await change(connection_fault=["fault"]))[1] == ["fault"]
+    assert sorted((await change(connection_fault=["fault", "burnt"]))[1]) == ["burnt", "fault"]
+    assert (await change(state_fault=[]))[1] == []
+    # A state that meant a connected cable becomes a fault only.
+    assert (await change(connection_fault=["insert"]))[1:] == (["insert"], [])
+    world.set("sensor.a_state", "insert")
+    await world.wait(20)
+    assert world.manager.status(sub_id) == "fault"
+
+
+async def test_battery_capacity_entity_is_checked(hass, world):
+    await world.setup(car(), charger())
+    flows = hass.config_entries.subentries
+    flow = await flows.async_init((world.entry.entry_id, "car"), context={"source": "user"})
+    data = {"name": "New", "phases": "3", "battery_capacity": "sensor.capacity"}
+    world.set("sensor.capacity", 130, unit_of_measurement="Ah")
+    assert (await flows.async_configure(flow["flow_id"], data))["errors"] == {
+        "battery_capacity": "capacity_unit"
+    }
+    world.set("sensor.capacity", 95, unit_of_measurement="%")
+    assert (await flows.async_configure(flow["flow_id"], data))["errors"] == {
+        "battery_capacity_kwh": "capacity_required"
+    }
+    result = await flows.async_configure(flow["flow_id"], data | {"battery_capacity_kwh": 60})
+    assert result["type"] == "create_entry"
+    assert result["data"]["entities"] == {"battery_capacity": "sensor.capacity"}

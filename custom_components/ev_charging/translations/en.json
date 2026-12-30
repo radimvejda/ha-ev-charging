@@ -35,6 +35,7 @@
             "start_button": "Start charging",
             "stop_button": "Stop charging",
             "source_device": "Device that the entities come from",
+            "battery_capacity": "Entity with battery capacity",
             "battery_capacity_kwh": "Usable battery capacity",
             "phases": "Phases of the on-board charger",
             "response_seconds": "Longest response time"
@@ -42,7 +43,8 @@
           "data_description": {
             "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
             "charging": "{charging_value}Only decides whether charging is in progress.",
-            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
+            "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
+            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
             "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
             "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
             "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
@@ -73,6 +75,7 @@
             "start_button": "Start charging",
             "stop_button": "Stop charging",
             "source_device": "Device that the entities come from",
+            "battery_capacity": "Entity with battery capacity",
             "battery_capacity_kwh": "Usable battery capacity",
             "phases": "Phases of the on-board charger",
             "response_seconds": "Longest response time"
@@ -80,7 +83,8 @@
           "data_description": {
             "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
             "charging": "{charging_value}Only decides whether charging is in progress.",
-            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter.",
+            "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
+            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
             "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
             "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
             "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
@@ -100,7 +104,7 @@
           "sections": {
             "plugged_in": {
               "name": "Cable: {plugged_in_name}",
-              "description": "Current state: {plugged_in_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging and faults out here and select them only in the Charging part. Leave out states that say nothing about the cable.",
+              "description": "Current state: {plugged_in_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging out here and select them only in the Charging part. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
               "data": {
                 "plugged_in_connected": "Connected",
                 "plugged_in_disconnected": "Disconnected (optional)",
@@ -134,7 +138,9 @@
         "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
         "charger_signal_required": "Select at least a switch, charging detection, power or current.",
         "own_device": "Select a device of another integration, not of this one.",
-        "device_used": "This device is already selected for another car or charger."
+        "device_used": "This device is already selected for another car or charger.",
+        "capacity_unit": "Select an entity in kWh or Wh, or the health of the battery in %.",
+        "capacity_required": "An entity in % is a share of the capacity of the new battery. Enter it."
       }
     },
     "charger": {
@@ -244,7 +250,7 @@
           "sections": {
             "connection": {
               "name": "Cable: {connection_name}",
-              "description": "Current state: {connection_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging and faults out here and select them only in the Charging part. Leave out states that say nothing about the cable.",
+              "description": "Current state: {connection_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging out here and select them only in the Charging part. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
               "data": {
                 "connection_connected": "Connected",
                 "connection_disconnected": "Disconnected (optional)",
