@@ -10,6 +10,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Added
 
+- The notification **Session started externally**: every charging noticed from the entities of a car or charger that was not started by the controls of this integration. It has to be selected in the main settings.
 - The number of phases of a charger can be read from an entity: a number, a selection, a switch or a sensor. What its states mean is chosen in the next step. While the entity is not available, its last known value applies, also after a restart.
 - Phases can be changed from the charger and from the running session. By default the integration suspends charging, waits until it really stops, switches the phases and continues in the same session.
 - The setting **Suspend charging when phases change** of a car, a charger and the guest, on by default. One side having it on is enough. Charging is suspended at the side that asks for it, by the buttons of the car or by the charger; when that side cannot do it, the other one interrupts charging.

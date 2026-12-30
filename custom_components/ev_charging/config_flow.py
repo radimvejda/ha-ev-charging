@@ -58,6 +58,7 @@ from .const import (
     NOTIFY_ENABLED,
     NOTIFY_END,
     NOTIFY_EVENTS,
+    NOTIFY_EXTERNAL,
     NOTIFY_FAULT,
     NOTIFY_PANEL,
     NOTIFY_SESSION_INFO,
@@ -293,7 +294,13 @@ class EVChargingOptionsFlow(OptionsFlow):
                     NOTIFY_EVENTS, default=[NOTIFY_FAULT, NOTIFY_STOP_REQUIRED], visible=enabled
                 ): selector.SelectSelector(
                     selector.SelectSelectorConfig(
-                        options=[NOTIFY_FAULT, NOTIFY_START, NOTIFY_END, NOTIFY_STOP_REQUIRED],
+                        options=[
+                            NOTIFY_FAULT,
+                            NOTIFY_START,
+                            NOTIFY_EXTERNAL,
+                            NOTIFY_END,
+                            NOTIFY_STOP_REQUIRED,
+                        ],
                         multiple=True,
                         translation_key="notify_events",
                         mode=selector.SelectSelectorMode.LIST,

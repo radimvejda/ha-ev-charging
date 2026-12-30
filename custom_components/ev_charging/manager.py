@@ -149,6 +149,7 @@ class ChargerRuntime:
     awaited_at: datetime | None = None
     # Starts from outside stopped after a guest was refused
     refused_starts: int = 0
+    refused_at: datetime | None = None
 
 
 @dataclass(kw_only=True)
@@ -166,6 +167,8 @@ class CarRuntime:
     polling: bool = False
     # The car was asked to start before its charger was known.
     start_sent: datetime | None = None
+    # The same, kept to tell charging started by this integration from the one started elsewhere
+    start_requested: datetime | None = None
     trace: PowerTrace = field(default_factory=PowerTrace)
 
 
@@ -564,7 +567,7 @@ class ChargingManager:
         """Note whether a car that may be the one has sent nothing since charging started."""
         rt = self.charger_rt[session.charger_id]
         started = session.charging_started
-        if started is None or not self._recognizing(session):
+        if started is None or not self.recognizing(session):
             rt.awaiting, rt.awaited_at = False, None
             return
         taken = {a["car"] for a in self.store.assignments.values() if a.get("car")}
@@ -580,7 +583,27 @@ class ChargingManager:
             rt.awaited_at = now
         rt.awaiting = rt.awaited_at is not None and now - rt.awaited_at < TELEMETRY_SETTLE
 
-    def _recognizing(self, session: Session) -> bool:
+    def _own_start(self, car_id: str, at: datetime) -> bool:
+        """Return whether charging that began at a time was started by the button of the car from here."""
+        requested = self.car_rt[car_id].start_requested
+        window = max(IDENTIFY_WINDOW, self.cars[car_id].response)
+        return requested is not None and requested <= at <= requested + window
+
+    def _own_start_expected(self, at: datetime) -> bool:
+        """Return whether a car without a known charger was just asked to start."""
+        return any(self.car_charger(car_id) is None and self._own_start(car_id, at) for car_id in self.cars)
+
+    def started_outside(self, session: Session, now: datetime) -> bool:
+        """Return whether a session was started elsewhere, once it is certain."""
+        if session.origin != ORIGIN_EXTERNAL:
+            return False
+        return not (
+            session.car_id is None
+            and now - session.created < IDENTIFY_WINDOW
+            and self._own_start_expected(session.created)
+        )
+
+    def recognizing(self, session: Session) -> bool:
         """Return whether charging is valid only once its car is recognized."""
         return (
             session.car_id is None
@@ -612,6 +635,7 @@ class ChargingManager:
         if rt.command_at and now - rt.command_at < COMMAND_RETRY:
             return True  # do not switch the charger too often
         rt.refused_starts += 1
+        rt.refused_at = now
         _LOGGER.warning(
             "Charging at %s was started again without a known car", self.chargers[charger_id].name
         )
@@ -624,6 +648,7 @@ class ChargingManager:
 
     def _forget_refusal(self, charger_id: str) -> None:
         self.charger_rt[charger_id].refused_starts = 0
+        self.charger_rt[charger_id].refused_at = None
         if self.store.refused.pop(charger_id, None):
             self.store.save()
         for key in ("guest_repeated", "guest_not_stopped"):
@@ -665,6 +690,8 @@ class ChargingManager:
         self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
             now = dt_util.utcnow()
+            if self._own_start(car_id, session.created):
+                session.origin = ORIGIN_MANUAL
             # A car recognized later has been charging since the start of the session.
             session.useful.add_counter(session.energy_snapshots.get(car_id), session.created)
             session.useful.add_counter(self._car_energy(car_id), now)
@@ -807,7 +834,7 @@ class ChargingManager:
             if self._fault(charger_id, self.assigned_car(charger_id)):
                 return
             if rt.charging and rt.clear_until is None and charger_id not in self.store.stopping:
-                if self._refuse_start(charger_id, now):
+                if not self._own_start_expected(now) and self._refuse_start(charger_id, now):
                     return
                 session = self._new_session(charger_id, ORIGIN_EXTERNAL, now)
                 session.state = SessionState.STARTING
@@ -971,7 +998,7 @@ class ChargingManager:
         if limit and session.charging_seconds >= limit * 60:
             return "time_limit"
         if (
-            self._recognizing(session)
+            self.recognizing(session)
             and session.charging_started
             and now - session.charging_started >= self._identify_window(charger.id)
         ):
@@ -1198,7 +1225,7 @@ class ChargingManager:
                 for key in free
             ):
                 # One of them may already offer power: the car starts and its charger is found by that.
-                self.car_rt[car_id].start_sent = dt_util.utcnow()
+                self.car_rt[car_id].start_sent = self.car_rt[car_id].start_requested = dt_util.utcnow()
                 self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
                 async_dispatcher_send(self.hass, SIGNAL_UPDATE)
                 return

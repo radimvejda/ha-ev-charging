@@ -584,7 +584,7 @@
             "data_description": {
               "notify_targets": "Nahradit a odstranit jde notifikace v mobilní aplikaci Home Assistant. Ostatním příjemcům přijde jen běžná zpráva.",
               "notify_panel": "Oznámení se zobrazí i přímo v Home Assistantu, pod položkou Oznámení se zvonečkem v postranním panelu.",
-              "notify_events": "Chyba se hlásí u vozidel a nabíječek, které mají ve významu stavů vybrané chybové stavy.",
+              "notify_events": "Chyba se hlásí u vozidel a nabíječek, které mají ve významu stavů vybrané chybové stavy. Externě spuštěná relace je nabíjení, které nespustilo ovládání této integrace, ale vozidlo, nabíječka, její aplikace nebo jiná automatizace.",
               "notify_session_info": "Energie, doba a stav baterie, pokud jsou známé."
             }
           }
@@ -623,6 +623,7 @@
       "options": {
         "fault": "Chyba vozidla nebo nabíječky",
         "start": "Začátek nabíjení",
+        "external_start": "Externě spuštěná relace",
         "end": "Konec nabíjení",
         "stop_required": "Nabíjení je nutné zastavit ručně"
       }
@@ -1029,7 +1030,12 @@
     "value_unavailable": "Entita je teď nedostupná.",
     "value_missing": "Entita v Home Assistantu není.",
     "restart_title": "Nabíjení nepokračuje",
-    "restart": "{car}, {charger}: nabíjení bylo přerušeno kvůli změně fází a znovu se nerozjelo. Spusť ho ručně."
+    "restart": "{car}, {charger}: nabíjení bylo přerušeno kvůli změně fází a znovu se nerozjelo. Spusť ho ručně.",
+    "external_title": "Nabíjení spuštěno odjinud",
+    "external": "Nespustila ho tato integrace.",
+    "not_recognized": "Vozidlo není rozpoznané.",
+    "start_recognizing": "Na {charger} začalo nabíjení. Vozidlo zatím není rozpoznané, bez přiřazení se nabíjení zastaví.",
+    "refused": "Na {charger} bylo znovu spuštěno nabíjení. Vozidlo není známé a host není povolený, proto se hned zastavuje."
   },
   "device": {
     "guest": {

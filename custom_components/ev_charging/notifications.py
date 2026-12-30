@@ -29,6 +29,7 @@ from .const import (
     NOTIFY_ENABLED,
     NOTIFY_END,
     NOTIFY_EVENTS,
+    NOTIFY_EXTERNAL,
     NOTIFY_FAULT,
     NOTIFY_PANEL,
     NOTIFY_SESSION_INFO,
@@ -106,7 +107,7 @@ class Notifier:
         self._finished.clear()
         for charger_id in self._manager.chargers:
             session = self._manager.sessions.get(charger_id)
-            if self._update_session(charger_id, session):
+            if self._update_session(charger_id, session, now):
                 valid.add(f"{DOMAIN}_session_{charger_id}")
             if session and session.stop_announced and NOTIFY_STOP_REQUIRED in self._events:
                 tag = f"{DOMAIN}_stop_{charger_id}"
@@ -117,6 +118,8 @@ class Notifier:
                 title = self._text("restart_title")
                 self._show(tag, session.id, title, self._text("restart", **self._names(session)))
                 valid.add(tag)
+            if NOTIFY_EXTERNAL in self._events and charger_id in self._store.refused:
+                valid.add(self._refused(charger_id))
         for tag in set(self._store.notified) - valid:
             self._clear(tag)
 
@@ -139,14 +142,20 @@ class Notifier:
             self._show(tag, ", ".join(names), *self._fault_text(device, names))
         return True
 
-    def _update_session(self, charger_id: str, session: Session | None) -> bool:
+    def _update_session(self, charger_id: str, session: Session | None, now: datetime) -> bool:
         """Report a start; return whether the notification of the charger's session stays."""
         tag = f"{DOMAIN}_session_{charger_id}"
         if session and session.charging_started:
-            if NOTIFY_START not in self._events:
+            external = NOTIFY_EXTERNAL in self._events and self._manager.started_outside(session, now)
+            if NOTIFY_START not in self._events and not external:
                 return False
             # The car may be recognized later, the text is then replaced without a sound.
-            self._show(tag, f"{session.id}:{session.car_id}", *self._start_text(session), session.id)
+            self._show(
+                tag,
+                f"{session.id}:{session.car_id}:{external}",
+                *self._start_text(session, external),
+                session.id,
+            )
             return True
         if (shown := self._store.notified.get(tag)) is None:
             return False
@@ -155,6 +164,14 @@ class Notifier:
             return False
         # Stays after the end, and between the end and the final readings.
         return rest == "end" or any(old.id == session_id for old in self._store.settling)
+
+    def _refused(self, charger_id: str) -> str:
+        """Report every start from outside that was stopped at once; return the tag."""
+        tag = f"{DOMAIN}_refused_{charger_id}"
+        if at := self._manager.charger_rt[charger_id].refused_at:
+            text = self._text("refused", charger=self._manager.chargers[charger_id].name)
+            self._show(tag, at.isoformat(), self._text("external_title"), text)
+        return tag
 
     # ------------------------------------------------------------------ texts
 
@@ -200,9 +217,15 @@ class Notifier:
         record = self._manager.describe(session)
         return {"car": self._car(record), "charger": record["charger"]}
 
-    def _start_text(self, session: Session) -> tuple[str, str]:
+    def _start_text(self, session: Session, external: bool) -> tuple[str, str]:
         record = self._manager.describe(session)
-        parts = [self._text("start", car=self._car(record), charger=record["charger"])]
+        recognizing = self._manager.recognizing(session)
+        key = "start_recognizing" if recognizing else "start"
+        parts = [self._text(key, car=self._car(record), charger=record["charger"])]
+        if external:
+            parts.append(self._text("external"))
+            if session.car_id is None and not session.guest and not recognizing:
+                parts.append(self._text("not_recognized"))
         if self._info:
             if record["start_soc"] is not None:
                 parts.append(self._text("soc", soc=self._number(record["start_soc"])))
@@ -210,7 +233,7 @@ class Notifier:
                 parts.append(self._text("target_soc", soc=self._number(record["target_soc"])))
             if session.target_energy:
                 parts.append(self._text("target_energy", energy=self._number(session.target_energy, 1)))
-        return self._text("start_title"), self._join(parts)
+        return self._text("external_title" if external else "start_title"), self._join(parts)
 
     def _end_text(self, record: dict[str, Any]) -> tuple[str, str]:
         parts = [self._text("end", car=self._car(record), charger=record["charger"])]

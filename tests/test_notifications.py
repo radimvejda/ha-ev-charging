@@ -274,3 +274,67 @@ async def test_language_changes_while_running(hass, world, phone):
     world.set("sensor.a_state", "fault")
     await world.wait(20)
     assert phone()[0][:2] == ("A: chyba", "Hlášený stav: fault.")
+
+
+@pytest.mark.parametrize("events", [("external_start",), ("external_start", "start")])
+async def test_external_start(hass, world, phone, events):
+    """One message about charging started elsewhere, replaced silently once the car is known."""
+    await world.setup(car(), charger(), **options(*events, notify_session_info=False))
+    await world.plug(None)
+    world.set("switch.a", "on")
+    await world.charge(None)
+    ((title, message, data),) = phone()
+    assert title == "Charging started elsewhere" and "alert_once" not in data
+    assert message == (
+        "Guest is charging at A. It was not started by this integration. The car is not recognized."
+    )
+    world.set("binary_sensor.one_plug", "on")
+    world.set("binary_sensor.one_charging", "on")
+    await world.settle()
+    ((_, message, data),) = phone()
+    assert message == "ONE is charging at A. It was not started by this integration."
+    assert data["alert_once"]
+    # Neither a break, nor a permission given back, nor a restart is another start.
+    m = world.manager
+    m.store.paused.add(world.id("A"))
+    await world.wait(20)
+    await world.pause()
+    m.store.paused.clear()
+    await world.wait(20)
+    assert hass.states.get("switch.a").state == "on"
+    await world.charge()
+    await hass.config_entries.async_reload(world.entry.entry_id)
+    await world.settle()
+    assert world.session().state == "charging" and phone() == []
+
+
+async def test_own_start_is_not_external(world, phone):
+    await world.setup(car(), charger(), **options("external_start"))
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    assert world.session().charging_started and phone() == []
+
+
+async def test_every_refused_start_is_reported(world, phone):
+    await world.setup(
+        car(), charger(allow_unknown=False), **options("external_start", notify_session_info=False)
+    )
+    await world.plug(None)
+    world.set("switch.a", "on")
+    await world.charge(None)
+    ((_, message, _),) = phone()
+    assert message.startswith("Charging has started at A. The car is not recognized yet")
+    await world.wait(700)
+    assert not world.session()
+    phone()
+    for _ in range(2):
+        await world.pause(None)
+        await world.wait(60)
+        world.set("switch.a", "on")
+        await world.charge(None)
+        await world.wait(20)
+        ((title, message, _),) = phone()
+        assert title == "Charging started elsewhere" and message.startswith(
+            "Charging was started again at A."
+        )

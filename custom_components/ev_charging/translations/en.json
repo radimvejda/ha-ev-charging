@@ -584,7 +584,7 @@
             "data_description": {
               "notify_targets": "Notifications can be replaced and removed in the Home Assistant mobile app. Other recipients get an ordinary message.",
               "notify_panel": "The message is also shown directly in Home Assistant, under Notifications with the bell in the sidebar.",
-              "notify_events": "Faults are reported for cars and chargers that have fault states selected among the meanings of states.",
+              "notify_events": "Faults are reported for cars and chargers that have fault states selected among the meanings of states. A session started externally is charging that was not started by the controls of this integration, but by the car, the charger, its application or another automation.",
               "notify_session_info": "Energy, duration and state of charge when known."
             }
           }
@@ -623,6 +623,7 @@
       "options": {
         "fault": "Fault of a car or charger",
         "start": "Start of charging",
+        "external_start": "Session started externally",
         "end": "End of charging",
         "stop_required": "Charging has to be stopped by hand"
       }
@@ -1029,7 +1030,12 @@
     "value_unavailable": "The entity is unavailable now.",
     "value_missing": "The entity is not in Home Assistant.",
     "restart_title": "Charging did not continue",
-    "restart": "{car}, {charger}: charging was interrupted for a change of phases and does not start again. Start it by hand."
+    "restart": "{car}, {charger}: charging was interrupted for a change of phases and does not start again. Start it by hand.",
+    "external_title": "Charging started elsewhere",
+    "external": "It was not started by this integration.",
+    "not_recognized": "The car is not recognized.",
+    "start_recognizing": "Charging has started at {charger}. The car is not recognized yet; charging is stopped unless one is assigned.",
+    "refused": "Charging was started again at {charger}. The car is not known and guests are not allowed, so it is being stopped at once."
   },
   "device": {
     "guest": {

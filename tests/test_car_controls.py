@@ -180,6 +180,8 @@ async def test_charger_is_found_by_started_car(hass, world, caplog, works):
     if works:
         await world.charge("one", "b")
         assert world.session("B").car_id == world.id("ONE")
+        # The car was started from here, only its charger was not known.
+        assert world.session("B").origin == "manual"
     await world.wait(400)
     assert ("did not start charging" in caplog.text) is not works
 

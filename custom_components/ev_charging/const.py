@@ -74,6 +74,8 @@ NOTIFY_EVENTS: Final = "notify_events"
 NOTIFY_SESSION_INFO: Final = "notify_session_info"
 NOTIFY_FAULT: Final = "fault"
 NOTIFY_START: Final = "start"
+# A session noticed from the entities of a car or charger, not started by this integration
+NOTIFY_EXTERNAL: Final = "external_start"
 NOTIFY_END: Final = "end"
 NOTIFY_STOP_REQUIRED: Final = "stop_required"
 

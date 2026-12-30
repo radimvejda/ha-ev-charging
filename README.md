@@ -269,6 +269,7 @@ A fault takes precedence over other states. The integration does not replace the
 
 They are turned on in the settings of the integration. A fault, the start and end of charging and the need to stop charging by hand can be reported, optionally with energy, duration and state of charge.
 
+- **Session started externally** reports every charging that was not started by the controls of this integration, including a repeated start that is stopped because guests are forbidden. Continuing after a change of phases or a power limit and a restart of Home Assistant are not such a start. With the start of charging turned on too, only one message comes. It says when the car is not recognized; once it is, the message is replaced silently.
 - **Recipients** are `notify` entities, one or more. The Notifications panel in Home Assistant can be turned on as well.
 - **Mobile app and Notifications panel:** every notification has a stable ID, so a new one replaces the old one. A fault disappears when it clears. The start of charging is replaced by its end, and if you do not have the end reported, the notification disappears. The end stays until the next session.
 - **Other recipients**, such as Telegram, get an ordinary message. `notify` entities in Home Assistant do not support replacing or removing.
