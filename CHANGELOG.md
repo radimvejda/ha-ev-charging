@@ -6,6 +6,26 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.7.1 (2026-12-30)
+
+### Added
+
+- The session at the car and at the guest shows **Current charger**, just as the session at the charger shows the car.
+- The **Guest** device has **Charging status**, the same as a car.
+
+### Changed
+
+- Without a running session, its entities have no values. The power in the session is unknown then instead of 0; **Power from the charger** at the charger itself still shows 0. If an automation waits for the power in the session to drop to 0, use the one at the charger or the status.
+- Entities of the session are named so that Home Assistant, which sorts them by name, shows the present values near the top and the remaining ones at the end. Existing entity IDs do not change:
+  - **Car**, **Power from the charger** and **Power to the battery** begin with **Current**,
+  - **Start** is **Beginning** and **Charge at start** is **Beginning charge**,
+  - **Charged from the charger**, **Charged to the battery** and **Added charge** begin with **Delivered**,
+  - **Charging time** is **Duration of charging**.
+
+### Fixed
+
+- **Charger** of the guest also shows a charger with an unrecognized car, whose session the guest has.
+
 ## 0.7.0 (2026-12-30)
 
 ### Added

@@ -40,7 +40,7 @@ async def test_started_from_integration(hass, world):
     await world.wait(30)
     # The car still reports charging, the charger knows better.
     assert _car(hass, world, "car_status").state == "connected"
-    assert float(_car(hass, world, "session_power_provided").state) == 0
+    assert _car(hass, world, "session_power_provided").state == "unknown"
     assert _car(hass, world, "session_start").state == "unknown"
     assert _car(hass, world, "energy_provided").state == "unknown"
 

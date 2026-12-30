@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The running session has a device of its own next to its car, charger or the guest."""
 
+import json
+from pathlib import Path
 from types import MappingProxyType
+import unicodedata
 
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.helpers import area_registry as ar
@@ -17,6 +20,7 @@ from .conftest import car, charger
 ALL_KEYS = {key for keys in SESSION_ENTITIES.values() for key in keys}
 # The car reports its state of charge and power by itself.
 AT_CHARGER_ONLY = {"session_car", "current_soc", "power_useful"}
+AT_CAR_ONLY = {"session_charger"}
 
 
 def _device(hass, world, identifier):
@@ -68,7 +72,7 @@ async def test_choice(hass, world, caplog):
 
     await _choose(hass, world, "charger")
     at_charger = _keys(hass, world, box)
-    assert set(at_charger) == ALL_KEYS
+    assert set(at_charger) == ALL_KEYS - AT_CAR_ONLY
     assert _device(hass, world, f"{box}_session").config_subentry_id == box
     assert _keys(hass, world, one) is None and _keys(hass, world, "guest") is None
     # Nothing is left without its device.
@@ -92,6 +96,25 @@ async def test_choice_during_session(hass, world):
     assert world.session()
     for owner in (world.id("ONE"), world.id("A")):
         assert float(_value(hass, world, owner, "start_soc")) == 50
+    assert _value(hass, world, world.id("ONE"), "session_charger") == "A"
+    assert _value(hass, world, world.id("A"), "session_car") == "ONE"
+
+
+@pytest.mark.parametrize("language", ["cs", "en"])
+def test_order(language):
+    """The device page sorts entities by name: the present first, what remains last."""
+    path = Path(__file__).parent.parent / f"custom_components/ev_charging/translations/{language}.json"
+    names = json.loads(path.read_text())["entity"]["sensor"]
+    ordered = sorted(
+        SESSION_ENTITIES["sensor"],
+        key=lambda key: unicodedata.normalize("NFD", names[key]["name"]).encode("ascii", "ignore").lower(),
+    )
+    remaining = {"energy_needed", "energy_needed_useful", "remaining_soc", "remaining_time"}
+    current = {"session_car", "session_charger", "current_soc"}
+    current |= {"session_power_provided", "power_useful"}
+    assert set(ordered[-4:]) == remaining
+    first = ordered[:5] if language == "cs" else ordered[2:7]
+    assert set(first) == current
 
 
 @pytest.mark.parametrize("version", ["0.5", "0.6.0", "0.6.1"])
@@ -163,7 +186,7 @@ async def test_upgrade(hass, world, caplog, version, choice):
         assert await hass.config_entries.async_setup(entry_id)
         await world.settle()
         found = _keys(hass, world, owner)
-        assert set(found) == ALL_KEYS - (AT_CHARGER_ONLY if choice == "car" else set())
+        assert set(found) == ALL_KEYS - (AT_CHARGER_ONLY if choice == "car" else AT_CAR_ONLY)
         assert found | kept == found
         device = _device(hass, world, f"{owner}_session")
         assert device.config_subentry_id == owner
@@ -248,3 +271,48 @@ async def test_unset_counters(hass, world):
     hass.config_entries.async_update_subentry(world.entry, box, data={**box.data, "entities": entities})
     await world.settle()
     assert _keys(hass, world, world.id("ONE")) == before
+
+
+async def test_no_values_without_session(hass, world):
+    """Nothing is left from the last session, not even after a restart."""
+    await world.setup(car(), charger(), session_at="both")
+    owners = (world.id("ONE"), world.id("A"), "guest")
+
+    def values(*selected):
+        return {
+            (owner, key): state.state
+            for owner in selected or owners
+            for key, entity_id in _keys(hass, world, owner).items()
+            if (state := hass.states.get(entity_id)).state not in ("unknown", "unavailable")
+        }
+
+    async def reload():
+        assert await hass.config_entries.async_reload(world.entry.entry_id)
+        await world.settle()
+
+    assert not values()
+    await world.plug()
+    await world.wait(10)
+    assert not values()
+    world.set("switch.a", "on")
+    await world.charge()
+    world.set("sensor.a_energy", 101, unit_of_measurement="kWh")
+    await world.wait(60)
+    running = values()
+    assert {owner for owner, _ in running} == set(owners[:2])
+    await reload()
+    assert values().keys() == running.keys()
+    # A break belongs to the session: the power is a true zero.
+    await world.pause()
+    assert world.session()
+    for owner in owners[:2]:
+        assert float(_value(hass, world, owner, "session_power_provided")) == 0
+    # The values go with the end, before the record in the history is complete.
+    await world.act("stop_charging", charger="A")
+    assert not world.session() and not values()
+    await reload()
+    assert not values()
+    await world.wait(300)
+    assert not values() and len(world.manager.store.history) == 1
+    power = er.async_get(hass).async_get_entity_id("sensor", "ev_charging", f"{owners[1]}_power_provided")
+    assert float(hass.states.get(power).state) == 0

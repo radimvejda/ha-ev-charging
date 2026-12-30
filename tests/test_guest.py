@@ -29,11 +29,14 @@ async def test_guest_device(hass, world):
     assert device.name == "Guest"
     group = world.entry.subentries[device.config_subentry_id]
     assert (group.subentry_type, group.title) == ("guest", "Guest") and list(m.cars) == [world.id("ONE")]
+    assert _guest(hass, "car_status").state == "disconnected"
     await _charge_guest(world)
     assert _guest(hass, "car_charger").state == "A"
+    assert _guest(hass, "car_status").state == "charging"
     await world.act("stop_charging", charger="A")
     await world.pause(None)
     await world.wait(200)
+    assert _guest(hass, "car_status").state == "connected"
     assert _guest(hass, "total_sessions").state == "1"
     assert float(_guest(hass, "total_energy_provided").state) == 1.5
     assert _guest(hass, "last_session").attributes["charger"] == "A"
@@ -76,7 +79,7 @@ async def test_guest_moves_among_cars(hass, world, caplog):
     for entity_id in ids.values():
         entities.async_update_entity(entity_id, device_id=device.id)
     hass.config_entries.async_remove_subentry(world.entry, group)
-    assert len(ids) == len(er.async_entries_for_device(entities, device.id)) == 5
+    assert len(ids) == len(er.async_entries_for_device(entities, device.id)) == 6
 
     async def check():
         found = devices.async_get_device_by_identifier(("ev_charging", "guest"), entry_id)
@@ -177,3 +180,17 @@ async def test_empty_disconnected(hass, world):
     world.set("sensor.a_state", "anything")
     await world.wait(30)
     assert rt.connected is False and m.assigned_car(world.id("A")) is None
+
+
+async def test_unrecognized_car_is_guest(hass, world):
+    await world.setup(car(), charger())
+    await world.plug(None)
+    assert _guest(hass, "car_status").state == "unknown"
+    await world.charge(None)
+    assert _guest(hass, "car_status").state == "charging" and _guest(hass, "car_charger").state == "A"
+    world.set("binary_sensor.one_plug", "on")
+    world.set("binary_sensor.one_charging", "on")
+    await world.settle()
+    assert world.session().car_id == world.id("ONE")
+    assert _guest(hass, "car_status").state == "disconnected"
+    assert _guest(hass, "car_charger").state == "unknown"

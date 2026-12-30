@@ -458,31 +458,31 @@
         "name": "Power from the charger"
       },
       "session_power_provided": {
-        "name": "Power from the charger"
+        "name": "Current power from the charger"
       },
       "power_useful": {
-        "name": "Power to the battery"
+        "name": "Current power to the battery"
       },
       "session_car": {
-        "name": "Car"
+        "name": "Current car"
       },
       "session_start": {
-        "name": "Start"
+        "name": "Beginning"
       },
       "session_duration": {
-        "name": "Charging time"
+        "name": "Duration of charging"
       },
       "start_soc": {
-        "name": "Charge at start"
+        "name": "Beginning charge"
       },
       "current_soc": {
         "name": "Current charge"
       },
       "energy_provided": {
-        "name": "Charged from the charger"
+        "name": "Delivered from the charger"
       },
       "energy_useful": {
-        "name": "Charged to the battery"
+        "name": "Delivered to the battery"
       },
       "efficiency": {
         "name": "Efficiency"
@@ -494,7 +494,7 @@
         "name": "Remaining to the battery"
       },
       "charged_soc": {
-        "name": "Added charge"
+        "name": "Delivered charge"
       },
       "remaining_soc": {
         "name": "Remaining charge"
@@ -524,6 +524,9 @@
       },
       "limit_budget": {
         "name": "Power available for charging"
+      },
+      "session_charger": {
+        "name": "Current charger"
       }
     }
   },

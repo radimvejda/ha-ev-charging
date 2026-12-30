@@ -23,7 +23,7 @@ from homeassistant.util import dt as dt_util
 from . import EVChargingConfigEntry, readings
 from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, AssignMode, SessionState
 from .entity import EVEntity, SessionEntity
-from .holders import Holder
+from .holders import Holder, guest_sessions
 from .manager import ChargingManager, efficiency
 from .models import Car, Charger, Session
 
@@ -106,6 +106,10 @@ def _any_useful(manager: ChargingManager, charger: Charger) -> bool:
 
 
 SESSION_SENSORS = (
+    SessionSensorDescription(
+        key="session_charger",
+        value=lambda manager, session: manager.chargers[session.charger_id].name,
+    ),
     SessionSensorDescription(
         key="session_car",
         value=lambda manager, session: manager.session_car_name(session),
@@ -253,6 +257,7 @@ async def async_setup_entry(
 
     if manager.guests:
         guest: list[EVEntity] = [
+            CarStatusSensor(manager, None, "car_status", guest=True),
             CarChargerSensor(manager, None, "car_charger", guest=True),
             LastSessionSensor(manager, None, "last_session", guest=True),
         ]
@@ -336,6 +341,8 @@ class CarStatusSensor(EVEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         """Return the status."""
+        if self.device_id_key == GUEST_ID:
+            return self.manager.guest_status()
         return self.manager.car_status(self.device_id_key)
 
 
@@ -347,10 +354,11 @@ class CarChargerSensor(EVEntity, SensorEntity):
         """Return the name."""
         if self.device_id_key == GUEST_ID:
             # More guests may charge at once.
+            charging = {session.charger_id for session in guest_sessions(self.manager)}
             names = [
-                self.manager.chargers[charger_id].name
-                for charger_id in self.manager.chargers
-                if self.manager.assign_mode(charger_id) == AssignMode.GUEST
+                charger.name
+                for charger_id, charger in self.manager.chargers.items()
+                if charger_id in charging or self.manager.assign_mode(charger_id) == AssignMode.GUEST
             ]
             return ", ".join(names) or None
         charger_id = self.manager.car_charger(self.device_id_key)
@@ -381,9 +389,9 @@ class SessionPowerSensor(SessionEntity, PowerSensor):
 
     @property
     def native_value(self) -> float | None:
-        """Return power, 0 when nothing charges."""
+        """Return power, unknown when no session is running."""
         if (session := self.session) is None:
-            return None if self.manager.charges_elsewhere(self.device_id_key) else 0.0
+            return None
         power = self.manager.useful_power if self._useful else self.manager.provided_power
         return _rounded(power(session.charger_id), 3)
 

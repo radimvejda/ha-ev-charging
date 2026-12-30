@@ -16,7 +16,9 @@ if TYPE_CHECKING:
 # Entities of a session by platform, with what has to be known to show them
 SESSION_ENTITIES: Final[dict[str, dict[str, tuple[str, ...]]]] = {
     "sensor": {
+        # Each side names the other one.
         "session_car": ("charger",),
+        "session_charger": ("at_car",),
         "session_start": (),
         "session_duration": (),
         "start_soc": ("soc",),
@@ -57,6 +59,11 @@ class Holder:
     def identifier(self) -> tuple[str, str]:
         """Return the identifier of the device with the session."""
         return (DOMAIN, f"{self.id}_session")
+
+    @property
+    def at_car(self) -> bool:
+        """Return whether it is a car or the guest."""
+        return not self.charger
 
     def shows(self, platform: str, key: str) -> bool:
         """Return whether an entity of the session can have a value here."""
@@ -108,14 +115,17 @@ def session_of(manager: ChargingManager, holder_id: str) -> Session | None:
         return manager.car_session(holder_id)
     if holder_id != GUEST_ID:
         return manager.sessions.get(holder_id)
-    # An unknown car counts as a guest where guests are allowed. Of more guests, the one that
-    # came first is shown until it ends, so that the values do not jump.
-    guests = [
+    # Of more guests, the one that came first is shown until it ends, so that the values do not jump.
+    return min(guest_sessions(manager), key=lambda session: session.created, default=None)
+
+
+def guest_sessions(manager: ChargingManager) -> list[Session]:
+    """Return sessions of guests. An unknown car counts as one where guests are allowed."""
+    return [
         session
         for charger_id, session in manager.sessions.items()
         if session.car_id is None and manager.chargers[charger_id].guest_allowed
     ]
-    return min(guests, key=lambda session: session.created, default=None)
 
 
 def holder_of(manager: ChargingManager, session: Session) -> Holder | None:

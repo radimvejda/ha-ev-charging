@@ -138,7 +138,7 @@ Entities that would have nothing to show are not created.
 
 ## How it works
 
-**Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device right next to the car or the charger, for example **My car session**. It is permanent, because entities in Home Assistant cannot appear and disappear with every session. Outside charging the power is 0 and the other values are unknown. Finished sessions are in the history.
+**Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device right next to the car or the charger, for example **My car session**. It is permanent, because entities in Home Assistant cannot appear and disappear with every session. Its entities have values only while a session is running, including breaks in charging; otherwise they are unknown or unavailable. Finished sessions are in the history.
 
 **Where to show the charging session** is chosen in the main settings:
 
@@ -148,7 +148,14 @@ Entities that would have nothing to show are not created.
 | **At the charger** | every charger has its session, whoever is charging; it also shows the car, its current state of charge and its power to the battery | a dashboard of the charger |
 | **At both** | all of the above | both, but every sensor exists twice and the database stores it twice |
 
-At the car, the session leaves out what the car already reports by itself: the current state of charge and, when it is selected for the car, the power to the battery.
+Both sides offer the same values, their own or those of the session. The differences:
+
+- The session at the car or the guest shows **Current charger**, the session at the charger **Current car**.
+- The session at the car leaves out what the car already reports by itself: the current state of charge and, when it is selected for the car, the power to the battery.
+- The guest has no state of charge, target or energy to the battery.
+- The status is at the car, the charger and the guest themselves, not in the session.
+
+Home Assistant sorts entities on the page of a device by name. The names are chosen so that the present values come near the top and the remaining ones at the end.
 
 After a change, sessions that are no longer wanted disappear with their entities. When you change it back, they return with the same entity IDs. Entities at the car and at the charger have different IDs, so adjust dashboards and automations.
 
@@ -160,10 +167,10 @@ The **Charging status** of the car changes right after the start, and it says **
 
 | | Done | Remaining to the target |
 |---|---|---|
-| Energy from the charger | **Charged from the charger** | **Remaining from the charger** |
-| Energy to the battery | **Charged to the battery** | **Remaining to the battery** |
-| State of charge | **Added charge** | **Remaining charge** |
-| Time | **Charging time**, without breaks | **Remaining time** |
+| Energy from the charger | **Delivered from the charger** | **Remaining from the charger** |
+| Energy to the battery | **Delivered to the battery** | **Remaining to the battery** |
+| State of charge | **Delivered charge** | **Remaining charge** |
+| Time | **Duration of charging**, without breaks | **Remaining time** |
 
 What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging.
 
@@ -274,13 +281,13 @@ Progress of a car with [interval-slider-card](https://github.com/radimvejda/inte
 ```yaml
 type: custom:interval-slider-card
 min: 0
-start: sensor.my_car_session_charge_at_start
+start: sensor.my_car_session_beginning_charge
 current: sensor.car_battery_level          # the entity of the car itself
-target: number.my_car_session_target_charge
+target: number.my_car_target_charge        # shows the target of the session too
 max: 100
 graph:
-  intensity: sensor.my_car_session_power_from_the_charger
-  start_time: sensor.my_car_session_start
+  intensity: sensor.my_car_session_current_power_from_the_charger
+  start_time: sensor.my_car_session_beginning
   end_time: sensor.my_car_session_expected_end
 ```
 

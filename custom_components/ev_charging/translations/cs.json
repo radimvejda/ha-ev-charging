@@ -458,22 +458,22 @@
         "name": "Výkon z nabíječky"
       },
       "session_power_provided": {
-        "name": "Výkon z nabíječky"
+        "name": "Aktuální výkon z nabíječky"
       },
       "power_useful": {
-        "name": "Výkon do baterie"
+        "name": "Aktuální výkon do baterie"
       },
       "session_car": {
-        "name": "Vůz"
+        "name": "Aktuální vůz"
       },
       "session_start": {
-        "name": "Začátek nabíjení"
+        "name": "Počátek nabíjení"
       },
       "session_duration": {
         "name": "Doba nabíjení"
       },
       "start_soc": {
-        "name": "SOC na začátku"
+        "name": "Počáteční SOC"
       },
       "current_soc": {
         "name": "Aktuální SOC"
@@ -524,6 +524,9 @@
       },
       "limit_budget": {
         "name": "Výkon dostupný pro nabíjení"
+      },
+      "session_charger": {
+        "name": "Aktuální nabíječka"
       }
     }
   },

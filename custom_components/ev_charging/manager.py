@@ -48,6 +48,7 @@ from .const import (
     EVENT_SESSION_STARTED,
     EVENT_STOP_REQUIRED,
     FAULT_DELAY,
+    GUEST_ID,
     IDENTIFY_BY_POWER_WINDOW,
     IDENTIFY_POLL_INTERVAL,
     IDENTIFY_WINDOW,
@@ -72,7 +73,7 @@ from .const import (
     AssignMode,
     SessionState,
 )
-from .holders import Holder, session_holders
+from .holders import Holder, session_holders, session_of
 from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
 from .models import Car, Charger, CounterPower, Session, guests_allowed
@@ -1573,9 +1574,18 @@ class ChargingManager:
         """Return the subentry where the session of a holder belongs."""
         return self.guest_subentry_id if holder.name is None and self.guest_subentry_id else holder.id
 
-    def charges_elsewhere(self, car_id: str) -> bool:
-        """Return whether a car charges and its charger is not known."""
-        return bool((rt := self.car_rt.get(car_id)) and rt.charging and not self.car_charger(car_id))
+    def guest_status(self) -> str | None:
+        """Return what the guest is doing, None while a connected car is not recognized."""
+        if session := session_of(self, GUEST_ID):
+            return session.state.value
+        marked = [key for key in self.chargers if self.assign_mode(key) == AssignMode.GUEST]
+        if marked:
+            return "stopping" if self.store.stopping.intersection(marked) else "connected"
+        unknown = any(
+            self.charger_rt[key].connected and charger.guest_allowed and self.assigned_car(key) is None
+            for key, charger in self.chargers.items()
+        )
+        return None if unknown else "disconnected"
 
     def provided_power(self, charger_id: str) -> float | None:
         """Return power delivered by the charger in kW, measured or calculated from its counter."""
