@@ -145,7 +145,7 @@ def _shared(device: Device, key: str, other: str) -> bool:
 def _cable(hass: HomeAssistant, device: Device, key: str) -> bool | None:
     """Return whether the cable entity reports a connected cable.
 
-    What the states that are not listed mean is a choice of its own. Until 0.14.0 they meant a disconnected
+    What the states that are not listed mean is a choice of its own. Until 0.15.0 they meant a disconnected
     cable when no state was chosen as disconnected.
     """
     if (state := state_of(hass, device.entities.get(key))) is None:

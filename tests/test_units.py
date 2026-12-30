@@ -47,9 +47,13 @@ async def test_units_and_decimals(hass, world):
     assert hass.states.get(budget).state == "10400"
 
 
+@pytest.mark.parametrize("kept", [False, True], ids=["from 0.7.1", "from 0.14.0"])
 @pytest.mark.parametrize("chosen", [None, "kW"])
-async def test_entity_that_was_in_kilowatts(hass, world, chosen):
-    """A registered entity takes over the new unit, a unit chosen by the user stays."""
+async def test_entity_that_was_in_kilowatts(hass, world, chosen, kept):
+    """A registered entity takes over the new unit, a unit chosen by the user stays.
+
+    Home Assistant keeps the previous unit of a registered sensor. Up to 0.14.0 nothing prevented it.
+    """
     await world.setup(car(), charger())
     registry = er.async_get(hass)
     power = _entity(hass, world, "A", "power_provided")
@@ -58,6 +62,9 @@ async def test_entity_that_was_in_kilowatts(hass, world, chosen):
         options["unit_of_measurement"] = chosen
     await hass.config_entries.async_unload(world.entry.entry_id)
     registry.async_update_entity_options(power, "sensor", options)
+    registry.async_update_entity(power, unit_of_measurement="kW")
+    if kept:
+        registry.async_update_entity_options(power, "sensor.private", {"suggested_unit_of_measurement": "kW"})
     assert await hass.config_entries.async_setup(world.entry.entry_id)
     await world.plug()
     await world.charge(watts=7123)

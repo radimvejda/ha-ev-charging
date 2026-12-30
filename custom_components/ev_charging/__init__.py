@@ -9,7 +9,9 @@ import logging
 from types import MappingProxyType
 from typing import Any
 
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+from homeassistant.const import UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -59,12 +61,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: EVChargingConfigEntry) -
     _remove_unused(hass, manager)
     manager.guest_subentry_id = await _async_group_guest(hass, manager)
     _place_sessions(hass, manager)
+    _show_watts(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     links = Links(hass, manager)
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_UPDATE, links.update))
     links.update()
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+def _show_watts(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Show power in W also at sensors registered before 0.9.0, when it was in kW.
+
+    Home Assistant keeps the previous unit of a registered sensor as the one suggested by the integration.
+    A unit chosen by the user is stored elsewhere and has priority.
+    """
+    entities = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(entities, entry.entry_id):
+        if entity.original_device_class != SensorDeviceClass.POWER:
+            continue
+        kept = entity.options.get("sensor.private", {}).get("suggested_unit_of_measurement")
+        if UnitOfPower.KILO_WATT in (kept, entity.unit_of_measurement):
+            entities.async_update_entity_options(
+                entity.entity_id, "sensor.private", {"suggested_unit_of_measurement": UnitOfPower.WATT}
+            )
 
 
 def _remove_unused(hass: HomeAssistant, manager: ChargingManager) -> None:
