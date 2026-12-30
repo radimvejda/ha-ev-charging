@@ -106,7 +106,7 @@ Each entity answers just one question. In the next step you decide what its stat
 
 If a device reports both the cable and charging with one entity, select it in both fields. Then enter the charging states only in the Charging part. Faults are offered in both parts and stay the same: what you change in one applies to the other. The integration works out the connected cable during charging and after its completion itself.
 
-Every state has just one meaning. When you add it to another field, it is removed from the original one on saving. Common states, including those of Tuya chargers, are filled in. A missing value can be typed in.
+Every state of an entity has just one meaning, also when the entity is used for both the cable and charging: connected, disconnected, charging, complete or fault. When you add it to another field, it is removed from the original one on saving. A charging or complete state means a connected cable by itself, so it is never kept among the connected ones. Common states, including those of Tuya chargers, are filled in. A missing value can be typed in.
 
 The result is a combination of both answers of the charger:
 

@@ -152,7 +152,7 @@ class World:
         self.entry = MockConfigEntry(
             domain="ev_charging",
             version=2,
-            minor_version=2,
+            minor_version=3,
             options=options,
             subentries_data=list(subentries),
         )

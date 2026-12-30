@@ -6,6 +6,12 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.13.1 (2026-12-30)
+
+### Fixed
+
+- Every state of an entity has just one meaning, in the settings of a car and a charger alike. An entity used for both the cable and charging could have one state as disconnected and complete, or as connected and charging at once. A charging or complete state now means a connected cable by itself and is not repeated among the connected ones. Settings already stored are corrected during the update; the meaning that applied so far remains.
+
 ## 0.13.0 (2026-12-30)
 
 ### Added

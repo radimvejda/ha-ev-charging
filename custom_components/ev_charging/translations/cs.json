@@ -104,7 +104,7 @@
           "sections": {
             "plugged_in": {
               "name": "Kabel: {plugged_in_name}",
-              "description": "Aktuální stav: {plugged_in_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení sem nepiš, vyber je jen v části Nabíjení. Chyby jsou pak v obou částech stejné, stačí je změnit v jedné. Stavy, které o kabelu nic neříkají, vynech.",
+              "description": "Aktuální stav: {plugged_in_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení vyber jen v části Nabíjení, připojený kabel znamenají samy. Chyby jsou pak v obou částech stejné, stačí je změnit v jedné. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "plugged_in_connected": "Připojený",
                 "plugged_in_disconnected": "Odpojený (nepovinné)",
@@ -250,7 +250,7 @@
           "sections": {
             "connection": {
               "name": "Kabel: {connection_name}",
-              "description": "Aktuální stav: {connection_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení sem nepiš, vyber je jen v části Nabíjení. Chyby jsou pak v obou částech stejné, stačí je změnit v jedné. Stavy, které o kabelu nic neříkají, vynech.",
+              "description": "Aktuální stav: {connection_state}. Vyber stavy, při kterých je kabel připojený a odpojený. Pokud stejná entita hlásí i nabíjení, stavy nabíjení vyber jen v části Nabíjení, připojený kabel znamenají samy. Chyby jsou pak v obou částech stejné, stačí je změnit v jedné. Stavy, které o kabelu nic neříkají, vynech.",
               "data": {
                 "connection_connected": "Připojený",
                 "connection_disconnected": "Odpojený (nepovinné)",

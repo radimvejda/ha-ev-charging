@@ -77,13 +77,12 @@ from .states import (
     FAULT,
     guess,
     is_fault,
+    single_meanings,
     vocabulary,
 )
 
 CONF_NAME = "name"
 GUEST_SETTING = "allow_unknown"
-# Meanings that one state of a shared entity may have at once.
-COMPATIBLE = ({CONNECTED, CHARGING}, {CONNECTED, COMPLETE}, {DISCONNECTED, COMPLETE})
 BUTTONS = ["button", "input_button", "script"]
 STATE_DOMAINS = ["binary_sensor", "sensor", "select", "input_select", "input_boolean"]
 NUMBERS = ["sensor", "number", "input_number"]
@@ -168,7 +167,7 @@ class EVChargingConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single entry."""
 
     VERSION = 2
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Confirm the setup."""
@@ -523,28 +522,31 @@ class DeviceFlow(ConfigSubentryFlow):
                 guessed.add(field)
                 result[field] = self._state_options(entity_id, self.state_keys[key])[1][meaning]
         for field, (key, meaning) in fields.items():
-            same = [other for other in fields if self._entities[fields[other][0]] == self._entities[key]]
-            if meaning == CONNECTED:
-                # Charging proves the cable, there is no need to choose it here too.
-                implied = {CHARGING, COMPLETE}
-            elif meaning == FAULT and field in guessed:
-                implied = {CONNECTED, DISCONNECTED, CHARGING, COMPLETE}
-            else:
+            if meaning != FAULT or field not in guessed:
                 continue
-            known = {value for other in same if fields[other][1] in implied for value in result[other]}
+            known = {
+                value
+                for other, (other_key, other_meaning) in fields.items()
+                if other_meaning != FAULT and self._entities[other_key] == self._entities[key]
+                for value in result[other]
+            }
             result[field] = [value for value in result[field] if value not in known]
-        return result
+        return single_meanings(self._entities, result)
 
     def _separate(self, states: dict[str, list[str]], fields: dict[str, tuple[str, str]]) -> bool:
         """Leave a state only where it was just added; return False if it is not clear."""
         clear = True
         for first, second in combinations(fields, 2):
             (key, meaning), (other_key, other_meaning) = fields[first], fields[second]
-            if self._entities[key] != self._entities[other_key]:
+            if self._entities[key] != self._entities[other_key] or meaning == other_meaning:
                 continue
-            if meaning == other_meaning or {meaning, other_meaning} in COMPATIBLE:
-                continue
+            proof = {CHARGING, COMPLETE} & {meaning, other_meaning}
             for value in set(states[first]) & set(states[second]):
+                if proof and CONNECTED in (meaning, other_meaning):
+                    # Such a state means a connected cable by itself, there is no need to repeat it.
+                    loser = first if meaning == CONNECTED else second
+                    states[loser] = [item for item in states[loser] if item != value]
+                    continue
                 added = [field for field in (first, second) if value not in self._shown.get(field, [])]
                 if len(added) != 1:
                     clear = False

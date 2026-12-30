@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import re
 
 DISCONNECTED = "disconnected"
@@ -124,3 +125,31 @@ def vocabulary(current: str | None, options: list[str]) -> list[str]:
         if values & set(family):
             values |= set(family)
     return sorted(values - {"unknown", "unavailable", ""})
+
+
+def single_meanings(entities: Mapping[str, str], states: Mapping[str, list[str]]) -> dict[str, list[str]]:
+    """Leave every state of an entity in one field only, also when the entity answers two questions.
+
+    What remains is the meaning that applied so far. Charging and complete prove a cable by themselves.
+    The same fault may be in both parts of a shared entity.
+    """
+    result = {field: list(values) for field, values in states.items()}
+    used: dict[str, dict[str, list[str]]] = {}
+    for field, values in result.items():
+        key, _, meaning = field.rpartition("_")
+        for value in values if key in entities else ():
+            used.setdefault(entities[key], {}).setdefault(value, []).append(meaning)
+    for field in result:
+        key, _, meaning = field.rpartition("_")
+        if key in entities:
+            result[field] = [
+                value for value in result[field] if meaning == _strongest(used[entities[key]][value])
+            ]
+    return result
+
+
+def _strongest(meanings: list[str]) -> str:
+    order = [FAULT, CHARGING, COMPLETE, CONNECTED, DISCONNECTED]
+    if DISCONNECTED in meanings and CONNECTED not in meanings:
+        order = [FAULT, CHARGING, DISCONNECTED, COMPLETE]
+    return next(meaning for meaning in order if meaning in meanings)

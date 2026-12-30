@@ -104,7 +104,7 @@
           "sections": {
             "plugged_in": {
               "name": "Cable: {plugged_in_name}",
-              "description": "Current state: {plugged_in_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging out here and select them only in the Charging part. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
+              "description": "Current state: {plugged_in_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, select states of charging only in the Charging part, they mean a connected cable by themselves. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
               "data": {
                 "plugged_in_connected": "Connected",
                 "plugged_in_disconnected": "Disconnected (optional)",
@@ -250,7 +250,7 @@
           "sections": {
             "connection": {
               "name": "Cable: {connection_name}",
-              "description": "Current state: {connection_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, leave states of charging out here and select them only in the Charging part. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
+              "description": "Current state: {connection_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, select states of charging only in the Charging part, they mean a connected cable by themselves. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
               "data": {
                 "connection_connected": "Connected",
                 "connection_disconnected": "Disconnected (optional)",

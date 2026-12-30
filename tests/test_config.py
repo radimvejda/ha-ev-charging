@@ -15,6 +15,7 @@ from homeassistant.util.yaml import load_yaml_dict
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ev_charging import readings
 from custom_components.ev_charging.models import Energy
 from custom_components.ev_charging.states import guess
 
@@ -305,12 +306,12 @@ async def test_migration(hass, hass_storage, world):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await world.settle()
     m = entry.runtime_data
-    assert (entry.version, entry.minor_version, dict(entry.options)) == (2, 2, {})
+    assert (entry.version, entry.minor_version, dict(entry.options)) == (2, 3, {})
     one, wallbox = next(iter(m.cars.values())), next(iter(m.chargers.values()))
     assert one.entities["telemetry"] == "sensor.one_time" and one.states["plugged_in_disconnected"] == ["off"]
     # One entity answered both questions, so it is used for both.
     assert wallbox.entities["connection"] == wallbox.entities["state"] == "sensor.a_state"
-    assert wallbox.states["connection_connected"] == ["insert", "charging"]
+    assert wallbox.states["connection_connected"] == ["insert"]
     assert wallbox.states["state_charging"] == ["charging"] and "state_connected" not in wallbox.states
     assert m.store.totals[one.id] == {
         "sessions": 1,
@@ -449,3 +450,115 @@ async def test_battery_capacity_entity_is_checked(hass, world):
     result = await flows.async_configure(flow["flow_id"], data | {"battery_capacity_kwh": 60})
     assert result["type"] == "create_entry"
     assert result["data"]["entities"] == {"battery_capacity": "sensor.capacity"}
+
+
+async def _states_form(hass, world, name, kind):
+    """Open the second step of a stored device; return the flow and what is selected by section."""
+    flows = hass.config_entries.subentries
+    sub_id = world.id(name)
+    flow = await flows.async_init(
+        (world.entry.entry_id, kind), context={"source": "reconfigure", "subentry_id": sub_id}
+    )
+    flow = await flows.async_configure(
+        flow["flow_id"],
+        {"name": name, "phases": "3", **world.entry.subentries[sub_id].data["entities"]},
+    )
+    shown = {
+        str(part): {
+            str(key): list(key.description["suggested_value"])
+            for key in inner.schema.schema
+            if key.description
+        }
+        for part, inner in flow["data_schema"].schema.items()
+    }
+    return flow, shown
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "cable", "activity"),
+    [("ONE", "car", "plugged_in", "charging"), ("A", "charger", "connection", "state")],
+)
+async def test_state_has_one_meaning(hass, world, name, kind, cable, activity):
+    """In a form of a car and a charger, within the cable part and across both parts of a shared entity."""
+    one, wallbox = car(), charger()
+    data = (one if kind == "car" else wallbox)["data"]
+    data["entities"][cable] = data["entities"][activity] = "sensor.shared"
+    connected, disconnected, charging, fault = (
+        f"{cable}_connected",
+        f"{cable}_disconnected",
+        f"{activity}_charging",
+        f"{cable}_fault",
+    )
+    data["states"] = {connected: ["in"], disconnected: ["out"], charging: ["run"], fault: ["bad"]}
+    world.set("sensor.shared", "out")
+    await world.setup(one, wallbox)
+
+    async def save(**added):
+        flow, shown = await _states_form(hass, world, name, kind)
+        for field, value in added.items():
+            shown[cable if field.startswith(cable) else activity][field].append(value)
+        result = await hass.config_entries.subentries.async_configure(flow["flow_id"], shown)
+        assert result.get("reason") == "reconfigure_successful", result.get("errors")
+        await world.settle()
+        states = world.entry.subentries[world.id(name)].data["states"]
+        return {key: states[key] for key in (connected, disconnected, charging, fault)}
+
+    base = {connected: ["in"], disconnected: ["out"], charging: ["run"], fault: ["bad"]}
+    assert await save() == base
+    # Charging is a connected cable by itself.
+    assert await save(**{connected: "run"}) == base
+    # Otherwise the last choice applies.
+    assert await save(**{disconnected: "run"}) == base | {disconnected: ["out", "run"], charging: []}
+    assert await save(**{charging: "run"}) == base
+    assert await save(**{fault: "run"}) == base | {charging: [], fault: ["bad", "run"]}
+    assert await save(**{charging: "run"}) == base
+    assert await save(**{fault: "in"}) == base | {connected: [], fault: ["bad", "in"]}
+    assert await save(**{connected: "in"}) == base
+    assert await save(**{disconnected: "in"}) == base | {connected: [], disconnected: ["out", "in"]}
+
+    reading = readings.car_plugged if kind == "car" else readings.charger_connected
+    manager = world.manager
+    device = (manager.cars if kind == "car" else manager.chargers)[world.id(name)]
+    for state, expected in (("run", True), ("out", False), ("other", None)):
+        world.set("sensor.shared", state)
+        assert reading(hass, device) is expected
+
+
+async def test_stored_crossing_is_corrected(hass, world):
+    """The meaning that applied before remains."""
+    one, wallbox = car(), charger()
+    for item, cable, activity in ((one, "plugged_in", "charging"), (wallbox, "connection", "state")):
+        item["data"]["entities"][cable] = item["data"]["entities"][activity] = "sensor.shared"
+        item["data"]["states"] = {
+            f"{cable}_connected": ["in", "run", "both"],
+            f"{cable}_disconnected": ["out", "both", "end", "bad"],
+            f"{activity}_charging": ["run"],
+            f"{activity}_fault": ["bad"],
+        }
+    wallbox["data"]["states"]["state_complete"] = ["end", "done"]
+    # Different entities may have equal states with different meanings.
+    other = charger("B")
+    other["data"]["states"] = {"connection_connected": ["on"], "state_charging": ["on"]}
+    other["data"]["entities"] |= {"connection": "sensor.b_cable", "state": "sensor.b_state"}
+    world.set("sensor.shared", "out")
+    entry = MockConfigEntry(
+        domain="ev_charging", version=2, minor_version=2, subentries_data=[one, wallbox, other]
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.minor_version == 3
+    states = {sub.title: dict(sub.data.get("states", {})) for sub in entry.subentries.values()}
+    assert states["ONE"] == {
+        "plugged_in_connected": ["in", "both"],
+        "plugged_in_disconnected": ["out", "end"],
+        "charging_charging": ["run"],
+        "charging_fault": ["bad"],
+    }
+    assert states["A"] == {
+        "connection_connected": ["in", "both"],
+        "connection_disconnected": ["out", "end"],
+        "state_charging": ["run"],
+        "state_fault": ["bad"],
+        "state_complete": ["done"],
+    }
+    assert states["B"] == other["data"]["states"]

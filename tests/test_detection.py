@@ -133,10 +133,10 @@ OLD = {
         (
             {"state": "sensor.s"},
             OLD,
-            ("sensor.s", ["insert", "charging", "end"], ["free"]),
+            ("sensor.s", ["insert"], ["free"]),
             ("sensor.s", ["charging"], ["end"]),
         ),
-        ({"connection": "sensor.c"}, OLD, ("sensor.c", ["9v", "6v"], ["12v"]), ("sensor.c", ["6v"], [])),
+        ({"connection": "sensor.c"}, OLD, ("sensor.c", ["9v"], ["12v"]), ("sensor.c", ["6v"], [])),
         ({"switch": "switch.a"}, {}, (None, None, None), (None, None, None)),
     ],
 )
@@ -147,7 +147,7 @@ async def test_migration_from_0_3(hass, world, entities, states, cable, charging
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await world.settle()
-    assert entry.minor_version == 2
+    assert entry.minor_version == 3
     device = next(iter(entry.runtime_data.chargers.values()))
     found = device.entities, device.states
     assert (
@@ -157,3 +157,45 @@ async def test_migration_from_0_3(hass, world, entities, states, cable, charging
     ) == cable
     assert (found[0].get("state"), found[1].get("state_charging"), found[1].get("state_complete")) == charging
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("path", [["in", "run"], ["run"]])
+async def test_shared_entity_during_a_session(hass, world, path):
+    """Changes between connected and charging are one cable and one session, also right from disconnected."""
+    one, wallbox = car(), charger(only=("switch", "connection", "state"))
+    for item, cable, activity in ((one, "plugged_in", "charging"), (wallbox, "connection", "state")):
+        name = "sensor.car" if item is one else "sensor.box"
+        world.set(name, "out")
+        item["data"]["entities"] |= {cable: name, activity: name}
+        item["data"]["states"] = {
+            f"{cable}_connected": ["in"],
+            f"{cable}_disconnected": ["out"],
+            f"{activity}_charging": ["run"],
+        }
+    m = await world.setup(one, wallbox)
+    a, one_id = world.id("A"), world.id("ONE")
+    started, finished = [], []
+    hass.bus.async_listen("ev_charging_session_started", started.append)
+    hass.bus.async_listen("ev_charging_session_finished", finished.append)
+
+    async def both(state, seconds=60):
+        world.set("sensor.box", state)
+        world.set("sensor.car", state)
+        await world.wait(seconds)
+
+    world.set("switch.a", "on")
+    await world.wait(60)
+    assert not m.car_charger(one_id) and not world.session()
+    for state in path:
+        await both(state)
+    session, assignment = world.session(), dict(m.store.assignments[a])
+    assert session.state == "charging" and session.car_id == one_id
+    plugged = m.car_rt[one_id].plugged_at
+    for state in ("in", "run", "in", "run"):
+        await both(state, 120)
+        assert world.session() is session and m.charger_rt[a].connected
+        assert m.store.assignments[a] == assignment and m.car_rt[one_id].plugged_at == plugged
+    assert len(started) == 1 and not finished
+    await both("out", 300)
+    assert not world.session() and not m.car_charger(one_id)
+    assert len(m.store.history) == len(finished) == 1

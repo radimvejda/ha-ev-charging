@@ -10,6 +10,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ev_charging.states import single_meanings
+
 OLD = json.loads((Path(__file__).parent / "fixtures" / "v0_4_2.json").read_text())
 
 
@@ -55,7 +57,11 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
     assert dict(entry.options) == old["options"] | {"session_at": "charger"}
     assert [
         dict(sub.data) for sub in entry.subentries.values() if sub.subentry_type in ("car", "charger")
-    ] == [sub["data"] for sub in old["subentries"]]
+    ] == [
+        # A state that means charging means a connected cable by itself.
+        sub["data"] | {"states": single_meanings(sub["data"]["entities"], sub["data"]["states"])}
+        for sub in old["subentries"]
+    ]
     assert m.guests and m.limit_budget == 22
 
     # Every entity lives on under the ID it had.

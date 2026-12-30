@@ -35,7 +35,7 @@ from .links import Links
 from .manager import SIGNAL_UPDATE, ChargingManager
 from .preview import async_texts
 from .services import async_setup_services
-from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED
+from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, single_meanings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -204,6 +204,15 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     entry, subentry, data=_separate_cable_and_charging(subentry.data)
                 )
         hass.config_entries.async_update_entry(entry, minor_version=2)
+    if entry.minor_version < 3:
+        # A state could have more meanings at once until 0.13.0.
+        for subentry in list(entry.subentries.values()):
+            if states := subentry.data.get(CONF_STATES):
+                states = single_meanings(subentry.data.get(CONF_ENTITIES, {}), states)
+                hass.config_entries.async_update_subentry(
+                    entry, subentry, data={**subentry.data, CONF_STATES: states}
+                )
+        hass.config_entries.async_update_entry(entry, minor_version=3)
     return True
 
 
