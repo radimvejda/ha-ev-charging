@@ -15,6 +15,7 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Changed
 
 - When a car is not matched yet and just one free charger reports a connected cable, a start of the car uses it, even if other chargers cannot tell whether a cable is connected. This also applies to the button of the car.
+- The fields of a charger with the current have clearer names: **Measured current** for what flows now and **Set current** for what is set and controlled. Stored settings are kept.
 - When a car cannot be started because its charger is not known, the message says whether no charger or more of them are possible.
 
 ## 0.15.0 (2026-12-30)

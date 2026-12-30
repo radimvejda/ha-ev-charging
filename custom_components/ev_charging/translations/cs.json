@@ -326,13 +326,13 @@
               "data": {
                 "power": "Výkon",
                 "energy_total": "Čítač energie (celkový nebo za relaci)",
-                "current": "Proud",
+                "current": "Měřený proud",
                 "voltage": "Napětí"
               },
               "data_description": {
                 "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
                 "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-                "current": "{current_value}",
+                "current": "{current_value}Kolik proudu právě teče. Slouží k zobrazení. Když chybí detekce nabíjení i výkon, pozná se podle něj i nabíjení.",
                 "voltage": "{voltage_value}"
               }
             },
@@ -340,7 +340,7 @@
               "name": "Proud a fáze",
               "description": "Co nabíječka nabízí a zda to jde ovládat.",
               "data": {
-                "current_limit": "Nabíjecí proud",
+                "current_limit": "Nastavený proud",
                 "current_control": "Povolit ovládání proudu",
                 "phases": "Fáze",
                 "phases_control": "Povolit ovládání fází",
@@ -427,13 +427,13 @@
               "data": {
                 "power": "Výkon",
                 "energy_total": "Čítač energie (celkový nebo za relaci)",
-                "current": "Proud",
+                "current": "Měřený proud",
                 "voltage": "Napětí"
               },
               "data_description": {
                 "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
                 "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-                "current": "{current_value}",
+                "current": "{current_value}Kolik proudu právě teče. Slouží k zobrazení. Když chybí detekce nabíjení i výkon, pozná se podle něj i nabíjení.",
                 "voltage": "{voltage_value}"
               }
             },
@@ -441,7 +441,7 @@
               "name": "Proud a fáze",
               "description": "Co nabíječka nabízí a zda to jde ovládat.",
               "data": {
-                "current_limit": "Nabíjecí proud",
+                "current_limit": "Nastavený proud",
                 "current_control": "Povolit ovládání proudu",
                 "phases": "Fáze",
                 "phases_control": "Povolit ovládání fází",

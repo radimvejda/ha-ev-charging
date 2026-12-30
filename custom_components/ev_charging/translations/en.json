@@ -326,13 +326,13 @@
               "data": {
                 "power": "Power",
                 "energy_total": "Energy counter (total or per session)",
-                "current": "Current",
+                "current": "Measured current",
                 "voltage": "Voltage"
               },
               "data_description": {
                 "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
                 "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-                "current": "{current_value}",
+                "current": "{current_value}The current that flows now. It is for display. When both charging detection and power are missing, charging is recognized by it too.",
                 "voltage": "{voltage_value}"
               }
             },
@@ -340,7 +340,7 @@
               "name": "Current and phases",
               "description": "What the charger offers and whether it can be controlled.",
               "data": {
-                "current_limit": "Charging current",
+                "current_limit": "Set current",
                 "current_control": "Allow control of the current",
                 "phases": "Phases",
                 "phases_control": "Allow control of phases",
@@ -427,13 +427,13 @@
               "data": {
                 "power": "Power",
                 "energy_total": "Energy counter (total or per session)",
-                "current": "Current",
+                "current": "Measured current",
                 "voltage": "Voltage"
               },
               "data_description": {
                 "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
                 "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-                "current": "{current_value}",
+                "current": "{current_value}The current that flows now. It is for display. When both charging detection and power are missing, charging is recognized by it too.",
                 "voltage": "{voltage_value}"
               }
             },
@@ -441,7 +441,7 @@
               "name": "Current and phases",
               "description": "What the charger offers and whether it can be controlled.",
               "data": {
-                "current_limit": "Charging current",
+                "current_limit": "Set current",
                 "current_control": "Allow control of the current",
                 "phases": "Phases",
                 "phases_control": "Allow control of phases",

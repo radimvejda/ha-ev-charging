@@ -77,8 +77,9 @@ Below each selected entity the form shows its current value, so you can see that
 | Entity with a fault | optional; replaces faults of the cable and charging entities, see [Faults](#faults) | `sensor.wallbox_fault` |
 | Power | power from the charger; can be left out when you have an energy counter | `sensor.wallbox_power` |
 | Energy counter | total kWh or kWh per session; can be left out when you have power | `sensor.wallbox_energy` |
-| Current, Voltage | display only | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
-| Charging current | an entity with the current that is set, or a fixed value; the range is read from the entity | `number.wallbox_current_limit` |
+| Measured current | the current that flows now, for display; without charging detection and power, charging is recognized by it too | `sensor.wallbox_current` |
+| Voltage | display only | `sensor.wallbox_voltage` |
+| Set current | an entity with the current that is set, or a fixed value; the range is read from the entity | `number.wallbox_current_limit` |
 | Allow control of the current | the limiter and the **Requested current** change the entity | on when a change really works |
 | Device that the entities come from | optional; links the pages of both devices | the device of the charger in its own integration |
 | Phases | an entity with the number of phases, or how the charger is wired; converting current to power | 3 |
