@@ -174,7 +174,7 @@ async def test_recognized_car_replaces_text_silently(hass, world, phone):
     await world.setup(car(), car("TWO"), charger(), **options("start", notify_session_info=False))
     await world.plug(car_name=None)
     await world.charge(car_name=None)
-    assert [m[1] for m in phone()] == ["Unknown car is charging at A."]
+    assert [m[1] for m in phone()] == ["Guest is charging at A."]
     await world.act("assign_car", charger="A", car="TWO", mode="manual")
     ((_, text, data),) = phone()
     assert text == "TWO is charging at A." and data["alert_once"] is True

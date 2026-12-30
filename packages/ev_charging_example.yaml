@@ -11,7 +11,7 @@ automation:
         data:
           title: "Charging finished"
           message: >-
-            {{ trigger.event.data.car or 'Unknown car' }} at {{ trigger.event.data.charger }}:
+            {{ trigger.event.data.car or 'Guest' }} at {{ trigger.event.data.charger }}:
             {{ trigger.event.data.energy_provided | round(1, default="?") }} kWh in
             {{ trigger.event.data.charging_minutes | round(0) }} min,
             battery {{ trigger.event.data.start_soc | round(0, default="?") }} → {{ trigger.event.data.end_soc | round(0, default="?") }} %.

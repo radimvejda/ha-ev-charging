@@ -189,7 +189,7 @@ What remains from the charger includes losses. They are taken from the last sess
 
 **End session** stops charging and writes the session to the history, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
 
-While charging, a car can be selected only when it is unknown; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
+While charging, a car can be selected only until the session has one; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
 
 The car, its charger and the running session are linked with each other. The page of each of them leads to the other two, one under **Connected devices** and one by the link **Connected via**; which is where follows from the choice of the session's place, because a device can be connected through only one other. The car is linked with the charger for as long as the two are paired, even without charging. With the session "At both", the car and the charger lead to each other and each to its own session. A guest is linked in the same way; with more guests at once, the one whose session is shown. The device that the entities come from is under **Linked devices** when you select it in the settings. The **Visit** button of **EV Charging** opens the running session, or the page of the integration when several sessions run.
 
@@ -217,14 +217,18 @@ The same can be done from the car. **Charger selection** lets you select the cha
 
 **Longest response time** is set separately for the car and the charger, the default is 180 s. The longer of the two applies. What is compared is the time when the change appeared in Home Assistant, not the timestamp from the car. Set it according to the slowest usual message. A longer response time makes it more likely that two events close to each other are not told apart and the car has to be selected by hand.
 
-**A guest** is a car that is not configured in the integration. It has no state of charge, capacity or target in percent, but it can have a target in kWh.
+**A guest** is every car the integration does not recognize, usually one that is not configured in it. It has no state of charge, capacity or target in percent, but it can have a target in kWh.
 
 Start it with the **Charge a guest** button of the charger, or with the action `start_charging` and `guest: true`. An ordinary start charges it too, but a match with a configured car is still being looked for. The guest mark lasts until the cable is disconnected.
 
 Guests are allowed in the main settings of the integration, by default they are on. They can be forbidden for a particular charger.
 
-- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. It is shown among cars on the page of the integration, but it cannot be edited there and comes back when deleted. The progress is on the **Guest session** device, or at the charger, depending on where sessions are shown. When you forbid guests, the device disappears and the totals stay stored.
-- Guests forbidden: unidentified charging is stopped after 5 minutes, or after the longest response time if it is longer. When the power of a car is just being compared, it waits up to 10 minutes. The guest button and option are not shown.
+- Guests allowed: charging started from anywhere is valid at once. Until a configured car is recognized, it belongs to the guest, and it is written to the history as such. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. It is shown among cars on the page of the integration, but it cannot be edited there and comes back when deleted. The progress is on the **Guest session** device, or at the charger, depending on where sessions are shown. When you forbid guests, the device disappears and the totals stay stored.
+- Guests forbidden: charging is valid only with a known car, either paired already or recognized after the start. The guest button and option are not shown. The time for recognizing the car is 5 minutes, or the longest response time if it is longer. It is 10 minutes when the power of a car is just being compared, or when a car that may be the one has sent no data since the start. Then charging is stopped and the session ends.
+  - When another integration starts it again, charging is stopped at once for one hour; after the hour there is new time for recognizing the car. After the third such start a problem is reported in **Settings → Repairs**. Selecting the car, a start from this integration or disconnecting the cable cancels this. A charger without an entity for the cable always gets the full time, because it cannot tell that another car has come.
+  - When the charger cannot be turned off from Home Assistant, the problem is reported in **Settings → Repairs**, the event `ev_charging_stop_required` is fired, and the session goes on.
+
+**Charging started elsewhere**, by another integration, an application, the car or the charger itself, is always noticed and gets a session by the same rules.
 
 **Location** is not a condition for charging or matching. If you fill it in for a car, a car outside the zone of the charger is not assigned automatically. The zone is selected at the charger, the default is home. Exactly its radius applies, with nothing added. If the GPS in the garage points elsewhere, create a larger zone. It is mainly useful when you also charge the car elsewhere, and for the match in power where guests are allowed. An outdated location can delay the assignment, so leave it empty to begin with.
 
@@ -350,7 +354,7 @@ The phases, the highest charging power and the highest charging current of a car
 - Where control of phases is allowed, phases the car does not have are lowered before the start. Charging that is already running is not interrupted for it, because such a car takes no more anyway. It is interrupted only when even the lowest current on the present phases is above the highest power.
 - When the limit is below the lowest current of the charger, the lowest one is set and the car limits itself.
 - After the session the original current and phases return, unless you have changed them yourself meanwhile. Phases return only when nothing is charging.
-- Without control, the limits are used in calculations and in the total limit only. They do not apply to a guest or a car that is not recognized.
+- Without control, the limits are used in calculations and in the total limit only. They do not apply to a guest.
 
 Empty fields do not limit anything. It is still recommended to fill them in: without them the integration counts with what the charger offers, and with a slower car it reserves more of the total limit than needed.
 
@@ -366,11 +370,11 @@ The power limiter always takes precedence over the requested current. It does no
 
 **Current and phases during a session.** Both controls are also on the device with the running session, as long as the charger allows them. They change the setting of the charger, so it stays after the session. If the charger does not confirm the phases within a minute, charging continues with those it reports.
 
-**Suspending charging when phases change** is set at the car, at the charger and, for the guest, in the main settings. It is on by default and one side having it on is enough. For a car that is not recognized, charging is always suspended. Turn it off only when the manufacturers of both the car and the charger allow a change of phases during charging.
+**Suspending charging when phases change** is set at the car, at the charger and, for the guest, in the main settings. It is on by default and one side having it on is enough. While guests are forbidden and the car is still being recognized, charging is suspended too. Turn it off only when the manufacturers of both the car and the charger allow a change of phases during charging.
 
-1. The charger is turned off. If it cannot be turned off and on again, charging is stopped by the button of the car. The session goes on.
-2. After charging has stopped there is a pause of 10 seconds, the phases are switched and after another 10 seconds charging continues. If it does not stop in three minutes, or in the response time of a slower car, the phases are switched anyway.
-3. A charger that was turned off is turned on again. Charging stopped by the car is started from the side that started the session, if it can be. When charging was started outside the integration, the side is derived from the time when the charger was turned on; when even that does not tell, the car begins.
+1. Charging is suspended at the side that asks for it: the car by its buttons, the charger by its switch. When both ask for it, the charger is turned off. When the side cannot stop and start charging, the integration interrupts it by the other one. The session goes on.
+2. After charging has stopped there is a pause of 10 seconds, the phases are switched and after another 10 seconds charging continues. If the car does not stop in three minutes, or in its response time when it is longer, the charger is turned off; when that is not possible, the phases are switched anyway.
+3. A charger that was turned off is turned on again. Charging stopped by the car is started by the car when the charger stayed turned on, otherwise from the side that started the session, if it can be. When charging was started outside the integration, the side is derived from the time when the charger was turned on; when even that does not tell, the car begins.
 4. When charging does not continue, it is started again every 45 seconds, alternately from both sides if possible, at most six times. After two minutes, or after the response time of a slower charger, a problem is reported in **Settings → Repairs** and, with faults turned on, by a notification. After ten minutes it is an ordinary break.
 
 When neither side can stop charging and start it again, the phases are switched at once.

@@ -59,7 +59,7 @@ async def test_target_of_session(hass, world):
     assert float(hass.states.get(entity_id).state) == 90
 
 
-async def test_only_unknown_car_can_be_selected(hass, world):
+async def test_only_missing_car_can_be_selected(hass, world):
     m = await world.setup(car(), car("Two", capacity=60), charger(), session_at="charger")
     world.set("sensor.two_soc", 30)
     m.async_set_car_target(world.id("Two"), 60)
@@ -70,7 +70,7 @@ async def test_only_unknown_car_can_be_selected(hass, world):
     await _select(hass, world, "auto")
     await world.charge(None)
     await world.wait(600)
-    assert _state(hass, world, "sensor", "session_car") == "unknown"
+    assert _state(hass, world, "sensor", "session_car") == "Guest"
     world.set("sensor.a_energy", 102, unit_of_measurement="kWh")
     world.set("sensor.two_soc", 33)
     world.fresh("two")

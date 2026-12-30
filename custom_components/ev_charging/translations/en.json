@@ -338,7 +338,7 @@
                 "max_minutes": "Longest charging time"
               },
               "data_description": {
-                "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
+                "allow_unknown": "Off: charging is stopped when no car can be assigned after the start. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
                 "idle_minutes": "0 turns it off.",
                 "max_minutes": "0 means no limit."
               }
@@ -437,7 +437,7 @@
                 "max_minutes": "Longest charging time"
               },
               "data_description": {
-                "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
+                "allow_unknown": "Off: charging is stopped when no car can be assigned after the start. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
                 "idle_minutes": "0 turns it off.",
                 "max_minutes": "0 means no limit."
               }
@@ -567,8 +567,8 @@
               "guest_pause_for_phases": "Suspend charging of a guest when phases change"
             },
             "data_description": {
-              "allow_guest": "A guest is a car that is not configured here. On: an unidentified car charges as a guest and a Guest device with totals and the last session is created. Off: unidentified charging is stopped.",
-              "guest_pause_for_phases": "It is enough when the guest or the charger has it on. For a car that is not recognized, charging is always suspended."
+              "allow_guest": "A guest is any car the integration does not recognize. On: charging of a guest is valid from the start and a Guest device with totals and the last session is created. Off: after the start there is time to assign a car, otherwise charging is stopped.",
+              "guest_pause_for_phases": "It is enough when the guest or the charger has it on."
             }
           },
           "notify": {
@@ -869,7 +869,7 @@
       "message": "The car already has {soc} %. Enter a higher target, or stop charging."
     },
     "car_known": {
-      "message": "The session at {charger} already has its car: {car}. A car can be selected while charging only when it is unknown."
+      "message": "The session at {charger} already has its car: {car}. A car can be selected while charging only until the session has one."
     }
   },
   "issues": {
@@ -880,6 +880,14 @@
     "restart_failed": {
       "title": "{charger}: charging did not continue",
       "description": "Charging was interrupted for a change of phases and repeated attempts to start it again have failed. Start it at {charger} or in the car."
+    },
+    "guest_repeated": {
+      "title": "{charger}: charging of a forbidden guest is being started again",
+      "description": "Guests are not allowed at {charger}, but another integration, automation or application keeps starting charging. If the car is yours, select it at the charger by hand. Otherwise allow guests, or turn off what starts it."
+    },
+    "guest_not_stopped": {
+      "title": "{charger}: a forbidden guest is charging",
+      "description": "The car at {charger} could not be assigned and guests are not allowed, but the charger cannot be turned off from Home Assistant. Stop charging by hand, or select the car."
     }
   },
   "services": {
@@ -984,7 +992,8 @@
   },
   "common": {
     "guest": "Guest",
-    "unknown_car": "Unknown car",
+    "recognizing": "Car being recognized",
+    "guest_forbidden": "Forbidden guest",
     "fault_title": "{device}: fault",
     "fault": "The device reports a fault.",
     "fault_state": "Reported state: {state}.",
@@ -1009,7 +1018,7 @@
     "reason_car_changed": "The cable was disconnected from the car.",
     "reason_switched_off": "The charger was turned off.",
     "reason_time_limit": "The longest charging time has passed.",
-    "reason_unidentified": "The car was not recognized.",
+    "reason_unidentified": "The car could not be assigned and guests are not allowed. If it is yours, select it by hand and start charging again.",
     "reason_stopped": "Stopped by hand.",
     "reason_fault": "The charger reported a fault.",
     "interrupted": "Charging was ended: {car}.",

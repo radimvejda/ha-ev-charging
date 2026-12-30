@@ -49,6 +49,8 @@ class SessionStore:
         self.paused: set[str] = set()
         self.owned: set[str] = set()
         self.stopping: set[str] = set()
+        # When charging of a guest was stopped because guests are forbidden, by charger
+        self.refused: dict[str, str] = {}
         self.history: list[dict[str, Any]] = []
         self.totals: dict[str, dict[str, float]] = {}
         # Notifications that are now visible, by tag.
@@ -72,6 +74,7 @@ class SessionStore:
         self.paused = set(data.get("paused", []))
         self.owned = set(data.get("owned", []))
         self.stopping = set(data.get("stopping", []))
+        self.refused = data.get("refused", {})
         self.history = data.get("history", [])
         self.totals = data.get("totals", {})
         if GUEST_ID not in self.totals:
@@ -139,6 +142,7 @@ class SessionStore:
         self.paused &= chargers
         self.owned &= chargers
         self.stopping &= chargers
+        self.refused = {k: v for k, v in self.refused.items() if k in chargers}
 
     def add_history(self, record: dict[str, Any]) -> None:
         """Store a finished session and add it to lifetime totals."""
@@ -209,6 +213,7 @@ class SessionStore:
             "paused": sorted(self.paused),
             "owned": sorted(self.owned),
             "stopping": sorted(self.stopping),
+            "refused": self.refused,
             "history": self.history,
             "totals": self.totals,
             "notified": self.notified,

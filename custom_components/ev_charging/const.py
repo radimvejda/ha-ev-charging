@@ -103,8 +103,14 @@ CAR_LEFT_DELAY: Final = timedelta(seconds=120)
 DEFAULT_RESPONSE_SECONDS: Final = 180
 MATCH_WINDOW: Final = timedelta(seconds=DEFAULT_RESPONSE_SECONDS)
 IDENTIFY_WINDOW: Final = timedelta(minutes=5)
-# With guests forbidden, wait longer when the power of a car is about to decide.
-IDENTIFY_BY_POWER_WINDOW: Final = timedelta(minutes=10)
+# With guests forbidden, wait longer when the power of a car is about to decide, or when a car
+# that may be the one has sent nothing since the start.
+IDENTIFY_LONG_WINDOW: Final = timedelta(minutes=10)
+# The entities of a car do not change all at once.
+TELEMETRY_SETTLE: Final = timedelta(seconds=30)
+# After charging of a guest was stopped, another start from outside is stopped at once for this long.
+REFUSE_FOR: Final = timedelta(hours=1)
+REFUSED_STARTS_REPORT: Final = 3
 IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
 # Fresh state of charge is welcome, but a slow car must not delay the start; it is accepted later too.
 TELEMETRY_START_WAIT: Final = 5

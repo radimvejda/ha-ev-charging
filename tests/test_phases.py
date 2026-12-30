@@ -262,8 +262,8 @@ async def test_either_side_asks_for_pause(world, phases, at_car, at_charger, pau
 
 @pytest.mark.parametrize(("option", "paused"), [({}, True), ({"guest_pause_for_phases": False}, False)])
 @pytest.mark.parametrize("known", [True, False])
-async def test_guest_and_unknown_car(world, phases, option, paused, known):
-    """A guest has a setting of its own; for a car that is not recognized charging is always suspended."""
+async def test_phases_of_guest(world, phases, option, paused, known):
+    """A car that is not recognized is a guest, chosen or not, and follows the setting of the guest."""
     m = await world.setup(car(), _box(pause_for_phases=False), **option)
     await world.plug(None)
     if known:
@@ -275,8 +275,50 @@ async def test_guest_and_unknown_car(world, phases, option, paused, known):
     world.calls.clear()
     m.async_set_phases(world.id("A"), 1)
     await world.settle()
-    expected = ("turn_off", "switch.a") if paused or not known else ("phases", "1P")
+    expected = ("turn_off", "switch.a") if paused else ("phases", "1P")
     assert _commands(world)[0] == expected
+
+
+@pytest.mark.parametrize(("at_charger", "side"), [(False, "car"), (True, "charger")])
+async def test_pause_at_side_that_asks(world, phases, at_charger, side):
+    """Only the side that needs a pause is suspended, when it can also start again."""
+    m = await world.setup(_car(), _box(pause_for_phases=at_charger))
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    session = world.session()
+    world.calls.clear()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    await world.pause()
+    await world.wait(40)
+    stop, start = (
+        (("press", "button.one_stop"), ("press", "button.one_start"))
+        if side == "car"
+        else (("turn_off", "switch.a"), ("turn_on", "switch.a"))
+    )
+    assert _commands(world) == [stop, ("phases", "1P"), start]
+    await world.charge()
+    assert world.session() is session and session.state == "charging"
+
+
+async def test_charger_helps_car_that_does_not_stop(world, phases):
+    m = await world.setup(_car(), _box(pause_for_phases=False))
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    session = world.session()
+    world.calls.clear()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    await world.wait(170)
+    assert ("turn_off", "switch.a") not in world.calls and ("phases", "1P") not in world.calls
+    await world.wait(30)
+    assert ("turn_off", "switch.a") in world.calls
+    await world.pause()
+    await world.wait(60)
+    assert _commands(world)[-2:] == [("phases", "1P"), ("turn_on", "switch.a")]
+    assert world.session() is session
 
 
 async def test_interrupted_by_car(hass, world, phases):

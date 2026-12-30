@@ -51,7 +51,7 @@ from .const import (
     EVENT_STOP_REQUIRED,
     FAULT_DELAY,
     GUEST_ID,
-    IDENTIFY_BY_POWER_WINDOW,
+    IDENTIFY_LONG_WINDOW,
     IDENTIFY_POLL_INTERVAL,
     IDENTIFY_WINDOW,
     LIMIT_ENTITY,
@@ -68,6 +68,8 @@ from .const import (
     PLAUSIBLE_EFFICIENCY,
     POWER_TOLERANCE,
     RECENT_TELEMETRY,
+    REFUSE_FOR,
+    REFUSED_STARTS_REPORT,
     RESTART_ATTEMPTS,
     RESTART_REPORT_AFTER,
     RESTART_RETRY,
@@ -76,6 +78,7 @@ from .const import (
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
     SWITCH_CONFIRM,
+    TELEMETRY_SETTLE,
     TELEMETRY_STALE,
     TELEMETRY_START_WAIT,
     TICK,
@@ -141,6 +144,11 @@ class ChargerRuntime:
     # For recognizing the car by power.
     trace: PowerTrace = field(default_factory=PowerTrace)
     comparing: bool = False
+    # A car that may be the one has sent nothing since charging started.
+    awaiting: bool = False
+    awaited_at: datetime | None = None
+    # Starts from outside stopped after a guest was refused
+    refused_starts: int = 0
 
 
 @dataclass(kw_only=True)
@@ -207,6 +215,8 @@ class ChargingManager:
         for charger in self.chargers.values():
             if not charger.guest_allowed and self.assign_mode(charger.id) == AssignMode.GUEST:
                 self.store.assignments.pop(charger.id)
+            if charger.guest_allowed:
+                self.store.refused.pop(charger.id, None)
         for charger_id, session in list(self.sessions.items()):
             if session.state is SessionState.PREPARING:
                 self.sessions.pop(charger_id)
@@ -436,6 +446,8 @@ class ChargingManager:
                 self.charger_rt[charger_id].clear_until = None
         if disconnected and charger_id in self.store.owned and charger_id not in self.store.stopping:
             self._stop_charger(charger_id, now)
+        if disconnected:
+            self._forget_refusal(charger_id)
         if self.store.assignments.pop(charger_id, None):
             self.store.save()
 
@@ -542,10 +554,92 @@ class ChargingManager:
 
     def _identify_window(self, charger_id: str) -> timedelta:
         """Return how long to look for the car after something happened at the charger."""
+        rt = self.charger_rt[charger_id]
         slowest = [device.response for device in (self.chargers[charger_id], *self.cars.values())]
-        if self.charger_rt[charger_id].comparing:
-            slowest.append(IDENTIFY_BY_POWER_WINDOW)
+        if rt.comparing or rt.awaiting:
+            slowest.append(IDENTIFY_LONG_WINDOW)
         return max(IDENTIFY_WINDOW, *slowest)
+
+    def _await_data(self, session: Session, now: datetime) -> None:
+        """Note whether a car that may be the one has sent nothing since charging started."""
+        rt = self.charger_rt[session.charger_id]
+        started = session.charging_started
+        if started is None or not self._recognizing(session):
+            rt.awaiting, rt.awaited_at = False, None
+            return
+        taken = {a["car"] for a in self.store.assignments.values() if a.get("car")}
+        charger = self.chargers[session.charger_id]
+        if any(
+            car.has("telemetry", "soc")
+            and car.has("plugged_in", "charging", "battery_power", "energy_total")
+            and not readings.car_away(self.hass, car, charger)
+            and ((sent := readings.telemetry_time(self.hass, car)) is None or sent < started)
+            for car_id, car in self.cars.items()
+            if car_id not in taken
+        ):
+            rt.awaited_at = now
+        rt.awaiting = rt.awaited_at is not None and now - rt.awaited_at < TELEMETRY_SETTLE
+
+    def _recognizing(self, session: Session) -> bool:
+        """Return whether charging is valid only once its car is recognized."""
+        return (
+            session.car_id is None
+            and not session.guest
+            and not self.chargers[session.charger_id].guest_allowed
+        )
+
+    def is_guest(self, session: Session) -> bool:
+        """Return whether a session belongs to a guest: a car that is not recognized, where guests are allowed."""
+        return session.car_id is None and self.chargers[session.charger_id].guest_allowed
+
+    def guest_connected(self, charger_id: str) -> bool:
+        """Return whether a guest is connected to a charger."""
+        return self.assign_mode(charger_id) == AssignMode.GUEST or (
+            self.charger_rt[charger_id].connected is True
+            and self.chargers[charger_id].guest_allowed
+            and self.assigned_car(charger_id) is None
+        )
+
+    def _refuse_start(self, charger_id: str, now: datetime) -> bool:
+        """Stop charging started again from outside soon after a guest was refused."""
+        since = dt_util.parse_datetime(self.store.refused.get(charger_id, ""))
+        if since is None or self.assigned_car(charger_id):
+            return False
+        if now - since >= REFUSE_FOR:
+            self._forget_refusal(charger_id)
+            return False
+        rt = self.charger_rt[charger_id]
+        if rt.command_at and now - rt.command_at < COMMAND_RETRY:
+            return True  # do not switch the charger too often
+        rt.refused_starts += 1
+        _LOGGER.warning(
+            "Charging at %s was started again without a known car", self.chargers[charger_id].name
+        )
+        if rt.refused_starts == REFUSED_STARTS_REPORT:
+            self._report(charger_id, "guest_repeated")
+        # Power may drop later than the switch; that is not another start.
+        rt.clear_until = now + CLEAR_TIMEOUT
+        self._stop_charger(charger_id, now)
+        return True
+
+    def _forget_refusal(self, charger_id: str) -> None:
+        self.charger_rt[charger_id].refused_starts = 0
+        if self.store.refused.pop(charger_id, None):
+            self.store.save()
+        for key in ("guest_repeated", "guest_not_stopped"):
+            ir.async_delete_issue(self.hass, DOMAIN, f"{key}_{charger_id}")
+
+    def _report(self, charger_id: str, key: str) -> None:
+        """Report a problem of a charger in repairs."""
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{key}_{charger_id}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=key,
+            translation_placeholders={"charger": self.chargers[charger_id].name},
+        )
 
     def _assign(self, charger_id: str, car_id: str | None, mode: AssignMode) -> None:
         self.store.assignments[charger_id] = {
@@ -553,6 +647,7 @@ class ChargingManager:
             "mode": mode.value,
             "since": dt_util.utcnow().isoformat(),
         }
+        self._forget_refusal(charger_id)
         if session := self.sessions.get(charger_id):
             self._set_session_car(session, car_id)
         self.store.save()
@@ -561,6 +656,8 @@ class ChargingManager:
         if session.car_id == car_id and car_id is not None:
             return
         session.car_id = car_id
+        if session.guest_refused:
+            session.guest_refused = session.stop_announced = False
         session.guest = self.assign_mode(session.charger_id) == AssignMode.GUEST
         session.start_soc = session.snapshots.get(car_id) if car_id else None
         session.start_soc_verified = False
@@ -710,6 +807,8 @@ class ChargingManager:
             if self._fault(charger_id, self.assigned_car(charger_id)):
                 return
             if rt.charging and rt.clear_until is None and charger_id not in self.store.stopping:
+                if self._refuse_start(charger_id, now):
+                    return
                 session = self._new_session(charger_id, ORIGIN_EXTERNAL, now)
                 session.state = SessionState.STARTING
                 session.enabled_at = now
@@ -756,6 +855,7 @@ class ChargingManager:
             self._assist_start(session, now)
             self._retry_restart(session, now)
 
+        self._await_data(session, now)
         if reason := self._end_reason(session, now):
             self._end(session, reason, now)
         elif reason := self._stop_reason(session, now):
@@ -871,9 +971,7 @@ class ChargingManager:
         if limit and session.charging_seconds >= limit * 60:
             return "time_limit"
         if (
-            session.car_id is None
-            and not session.guest
-            and not charger.guest_allowed
+            self._recognizing(session)
             and session.charging_started
             and now - session.charging_started >= self._identify_window(charger.id)
         ):
@@ -905,6 +1003,9 @@ class ChargingManager:
         elif car and car.has("stop_button"):
             self._run(self._press(car.entities["stop_button"]), f"stop charging of {car.name}")
         else:
+            if reason == "unidentified":
+                session.guest_refused = True
+                self._report(charger.id, "guest_not_stopped")
             if not session.stop_announced:
                 session.stop_announced = True
                 self.hass.bus.async_fire(EVENT_STOP_REQUIRED, self.describe(session) | {"reason": reason})
@@ -925,6 +1026,14 @@ class ChargingManager:
         rt = self.charger_rt[charger_id]
         rt.clear_until = now + CLEAR_TIMEOUT if rt.charging else None
         rt.blocked_since = rt.allowed_since = None
+        self._forget_refusal(charger_id)
+        # Only the cable tells whether another car has come.
+        if (
+            session.end_reason == "unidentified"
+            and rt.connected
+            and self.chargers[charger_id].has("connection")
+        ):
+            self.store.refused[charger_id] = now.isoformat()
         if reason == "start_failed":
             # Never leave a charger enabled that would later charge without supervision.
             self._stop_charger(charger_id, now)
@@ -1005,15 +1114,7 @@ class ChargingManager:
             self._run(self._set_enabled(charger_id, False), "stop charger")
             if rt.failed_stops == 3:
                 _LOGGER.error("Charger %s does not confirm that it is off", charger.name)
-                ir.async_create_issue(
-                    self.hass,
-                    DOMAIN,
-                    issue_id,
-                    is_fixable=False,
-                    severity=ir.IssueSeverity.ERROR,
-                    translation_key="stop_failed",
-                    translation_placeholders={"charger": charger.name},
-                )
+                self._report(charger_id, "stop_failed")
 
     # ---------------------------------------------------------- user commands
 
@@ -1050,6 +1151,7 @@ class ChargingManager:
             self._check_guest(charger)
             self._assign(charger_id, None, AssignMode.GUEST)
 
+        self._forget_refusal(charger_id)
         # A pending stop is replaced by the new request.
         self.store.stopping.discard(charger_id)
         session = self._new_session(charger_id, ORIGIN_MANUAL, now)
@@ -1349,9 +1451,9 @@ class ChargingManager:
             return True
         if car := self.cars.get(self.assigned_car(charger_id) or ""):
             return car.pause_for_phases
-        if self.assign_mode(charger_id) == AssignMode.GUEST:
+        if self.chargers[charger_id].guest_allowed:
             return bool(self.options.get(CONF_GUEST_PAUSE_FOR_PHASES, True))
-        return True  # nothing is known about the car
+        return True  # the car is still being recognized
 
     def _started_by(self, charger_id: str, now: datetime) -> str | None:
         """Guess which side started charging that was noticed from outside."""
@@ -1372,13 +1474,25 @@ class ChargingManager:
             sides.append("charger")
         if car and car.has("start_button"):
             sides.append("car")
-        # The car gets no power until a charger that was turned off is on again.
-        first = "charger" if session.interrupted_by == "charger" else session.started_by or "car"
+        # The car gets no power until a charger that was turned off is on again. A charger that stayed
+        # on has nothing to start.
+        if session.interrupted_by == "car" and readings.charger_enabled(self.hass, charger):
+            first = "car"
+        else:
+            first = "charger" if session.interrupted_by == "charger" else session.started_by or "car"
         return sorted(sides, key=lambda side: side != first)
 
     def _stop_side(self, session: Session) -> str | None:
-        """Return the side that can interrupt charging; the charger when it can also start it again."""
+        """Return the side to interrupt charging: the one that asks for a pause, if it can also start again."""
         charger, car = self.chargers[session.charger_id], self.cars.get(session.car_id or "")
+        if (
+            car
+            and car.pause_for_phases
+            and not charger.pause_for_phases
+            and car.has("stop_button")
+            and car.has("start_button")
+        ):
+            return "car"
         if charger.can_stop and charger.can_start:
             return "charger"
         if car and car.has("stop_button"):
@@ -1451,15 +1565,7 @@ class ChargingManager:
         if not session.restart_failed and elapsed >= max(RESTART_REPORT_AFTER, charger.response):
             session.restart_failed = True
             _LOGGER.error("Charging at %s did not continue after the change of phases", charger.name)
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                f"restart_failed_{charger.id}",
-                is_fixable=False,
-                severity=ir.IssueSeverity.ERROR,
-                translation_key="restart_failed",
-                translation_placeholders={"charger": charger.name},
-            )
+            self._report(charger.id, "restart_failed")
         if elapsed >= max(RESTART_TIMEOUT, charger.response):
             # From now on it is an ordinary break.
             session.interrupted_by = session.restart_since = None
@@ -1506,6 +1612,11 @@ class ChargingManager:
             pause = False  # nothing can suspend it, so the phases change at once
         if pause and session and session.interrupted_by == "car" and rt.charging and not running:
             pause = self._keep_stopping(session, now)
+            if not pause and charger.can_stop and charger.can_start:
+                # The car did not obey, so the charger interrupts it.
+                session.interrupted_by = "charger"
+                self._stop_charger(charger_id, now)
+                return
             if not pause:
                 _LOGGER.warning("Charging at %s did not stop before the change of phases", charger.name)
         if confirmed or refused or not charger.controls_phases:
@@ -1967,7 +2078,7 @@ class ChargingManager:
         """Return the car of a session, or the translated word for a guest."""
         if car := self.cars.get(session.car_id or ""):
             return car.name
-        return self.notifier.guest_name if session.guest else None
+        return self.notifier.guest_name if self.is_guest(session) else None
 
     def car_session(self, car_id: str) -> Session | None:
         """Return the running session of a car."""
@@ -1994,17 +2105,13 @@ class ChargingManager:
         return self.guest_subentry_id if holder.name is None and self.guest_subentry_id else holder.id
 
     def guest_status(self) -> str | None:
-        """Return what the guest is doing, None while a connected car is not recognized."""
+        """Return what the guest is doing."""
         if session := session_of(self, GUEST_ID):
             return session.state.value
-        marked = [key for key in self.chargers if self.assign_mode(key) == AssignMode.GUEST]
-        if marked:
-            return "stopping" if self.store.stopping.intersection(marked) else "connected"
-        unknown = any(
-            self.charger_rt[key].connected and charger.guest_allowed and self.assigned_car(key) is None
-            for key, charger in self.chargers.items()
-        )
-        return None if unknown else "disconnected"
+        connected = [key for key in self.chargers if self.guest_connected(key)]
+        if not connected:
+            return "disconnected"
+        return "stopping" if self.store.stopping.intersection(connected) else "connected"
 
     def provided_power(self, charger_id: str) -> float | None:
         """Return power delivered by the charger in kW, measured or calculated from its counter."""
@@ -2103,9 +2210,7 @@ class ChargingManager:
             "charger": charger.name if charger else None,
             "car_id": session.car_id,
             "car": car.name if car else None,
-            # Without a car a finished session belongs to a guest, if guests are allowed.
-            "guest": session.guest
-            or bool(session.ended and session.car_id is None and charger and charger.guest_allowed),
+            "guest": session.guest or bool(charger and self.is_guest(session)),
             "origin": session.origin,
             "start": (session.charging_started or session.created).isoformat(),
             "end": session.ended.isoformat() if session.ended else None,

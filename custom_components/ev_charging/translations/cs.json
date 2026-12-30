@@ -338,7 +338,7 @@
                 "max_minutes": "Nejdelší doba nabíjení"
               },
               "data_description": {
-                "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
+                "allow_unknown": "Vypnuto: když se po spuštění nepodaří přiřadit vozidlo, nabíjení se zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
                 "idle_minutes": "0 funkci vypne.",
                 "max_minutes": "0 znamená bez omezení."
               }
@@ -437,7 +437,7 @@
                 "max_minutes": "Nejdelší doba nabíjení"
               },
               "data_description": {
-                "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
+                "allow_unknown": "Vypnuto: když se po spuštění nepodaří přiřadit vozidlo, nabíjení se zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
                 "idle_minutes": "0 funkci vypne.",
                 "max_minutes": "0 znamená bez omezení."
               }
@@ -567,8 +567,8 @@
               "guest_pause_for_phases": "Pozastavit nabíjení hosta při změně fází"
             },
             "data_description": {
-              "allow_guest": "Host je vozidlo, které tu není nastavené. Zapnuto: nerozpoznané vozidlo se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví.",
-              "guest_pause_for_phases": "Stačí, když to má zapnuté host, nebo nabíječka. U nerozpoznaného vozidla se nabíjení pozastaví vždy."
+              "allow_guest": "Host je každé vozidlo, které integrace nerozpozná. Zapnuto: nabíjení hosta platí hned od začátku a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: po spuštění je čas na přiřazení vozidla, jinak se nabíjení zastaví.",
+              "guest_pause_for_phases": "Stačí, když to má zapnuté host, nebo nabíječka."
             }
           },
           "notify": {
@@ -869,7 +869,7 @@
       "message": "Vozidlo má už {soc} %. Zadej vyšší cíl, nebo nabíjení zastav."
     },
     "car_known": {
-      "message": "Na nabíječce {charger} běží nabíjecí relace, ve které už je {car}. Vozidlo lze během nabíjení vybrat, jen když je neznámé."
+      "message": "Na nabíječce {charger} běží nabíjecí relace, ve které už je {car}. Vozidlo lze během nabíjení vybrat, jen dokud v relaci žádné není."
     }
   },
   "issues": {
@@ -880,6 +880,14 @@
     "restart_failed": {
       "title": "{charger}: nabíjení nepokračuje",
       "description": "Nabíjení bylo přerušeno kvůli změně fází a opakované pokusy o nové spuštění se nepovedly. Spusť ho na nabíječce {charger} nebo ve vozidle."
+    },
+    "guest_repeated": {
+      "title": "{charger}: nabíjení nepovoleného hosta se spouští znovu",
+      "description": "Host není na nabíječce {charger} povolený, ale jiná integrace, automatizace nebo aplikace nabíjení opakovaně spouští. Pokud je vozidlo tvoje, vyber ho u nabíječky ručně. Jinak hosta povol, nebo spouštění vypni."
+    },
+    "guest_not_stopped": {
+      "title": "{charger}: nabíjí se nepovolený host",
+      "description": "Vozidlo na nabíječce {charger} se nepodařilo přiřadit a host není povolený. Nabíječku ale nejde z Home Assistantu vypnout. Zastav nabíjení ručně, nebo vyber vozidlo."
     }
   },
   "services": {
@@ -984,7 +992,8 @@
   },
   "common": {
     "guest": "Host",
-    "unknown_car": "Neznámé vozidlo",
+    "recognizing": "Vozidlo se rozpoznává",
+    "guest_forbidden": "Nepovolený host",
     "fault_title": "{device}: chyba",
     "fault": "Zařízení hlásí chybu.",
     "fault_state": "Hlášený stav: {state}.",
@@ -1009,7 +1018,7 @@
     "reason_car_changed": "Kabel byl odpojen od vozidla.",
     "reason_switched_off": "Nabíječka byla vypnuta.",
     "reason_time_limit": "Vypršela nejdelší doba nabíjení.",
-    "reason_unidentified": "Vozidlo se nepodařilo rozpoznat.",
+    "reason_unidentified": "Vozidlo se nepodařilo přiřadit a host není povolený. Pokud je tvoje, vyber ho ručně a spusť nabíjení znovu.",
     "reason_stopped": "Zastaveno ručně.",
     "reason_fault": "Nabíječka ohlásila chybu.",
     "interrupted": "Nabíjení bylo ukončeno: {car}.",

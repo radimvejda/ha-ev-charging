@@ -299,6 +299,8 @@ class Session:
     original_limit: float | None = None
     car_start_sent: bool = False
     stop_announced: bool = False
+    # Guests are forbidden, but the charger cannot be turned off.
+    guest_refused: bool = False
     waiting_for: str | None = None
     # Side that started charging, "charger" or "car", None when it cannot be told
     started_by: str | None = None

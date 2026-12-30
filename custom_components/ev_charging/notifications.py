@@ -146,9 +146,7 @@ class Notifier:
             if NOTIFY_START not in self._events:
                 return False
             # The car may be recognized later, the text is then replaced without a sound.
-            self._show(
-                tag, f"{session.id}:{session.car_id}:{session.guest}", *self._start_text(session), session.id
-            )
+            self._show(tag, f"{session.id}:{session.car_id}", *self._start_text(session), session.id)
             return True
         if (shown := self._store.notified.get(tag)) is None:
             return False
@@ -176,7 +174,9 @@ class Notifier:
         return text.replace(".", ",") if self.hass.config.language == "cs" else text
 
     def _car(self, record: dict[str, Any]) -> str:
-        return record["car"] or self._text("guest" if record["guest"] else "unknown_car")
+        if record["car"] or record["guest"]:
+            return record["car"] or self._text("guest")
+        return self._text("guest_forbidden" if record["end"] else "recognizing")
 
     def _fault_text(self, device: Device, names: list[str]) -> tuple[str, str]:
         parts = [self._text("fault_state", state=", ".join(names)) if names else self._text("fault")]
@@ -231,6 +231,8 @@ class Notifier:
     def _stop_text(self, session: Session) -> tuple[str, str]:
         record = self._manager.describe(session)
         parts = [self._text("stop", charger=record["charger"])]
+        if session.guest_refused:
+            parts.append(self._text("reason_unidentified"))
         if self._info:
             parts.append(self._energy(record))
         return self._text("stop_title"), self._join(parts)

@@ -14,7 +14,6 @@ from .const import (
     SESSION_AT_BOTH,
     SESSION_AT_CAR,
     SESSION_AT_CHARGER,
-    AssignMode,
 )
 from .models import Session
 
@@ -138,21 +137,17 @@ def session_of(manager: ChargingManager, holder_id: str) -> Session | None:
 
 
 def guest_sessions(manager: ChargingManager) -> list[Session]:
-    """Return sessions of guests. An unknown car counts as one where guests are allowed."""
-    return [
-        session
-        for charger_id, session in manager.sessions.items()
-        if session.car_id is None and manager.chargers[charger_id].guest_allowed
-    ]
+    """Return sessions of guests: every car that is not recognized, where guests are allowed."""
+    return [session for session in manager.sessions.values() if manager.is_guest(session)]
 
 
 def guest_chargers(manager: ChargingManager) -> list[str]:
-    """Return chargers with a guest."""
+    """Return chargers with a guest, charging or only connected."""
     charging = {session.charger_id for session in guest_sessions(manager)}
     return [
         charger_id
         for charger_id in manager.chargers
-        if charger_id in charging or manager.assign_mode(charger_id) == AssignMode.GUEST
+        if charger_id in charging or manager.guest_connected(charger_id)
     ]
 
 

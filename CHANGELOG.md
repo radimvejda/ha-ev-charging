@@ -12,7 +12,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 - The number of phases of a charger can be read from an entity: a number, a selection, a switch or a sensor. What its states mean is chosen in the next step. While the entity is not available, its last known value applies, also after a restart.
 - Phases can be changed from the charger and from the running session. By default the integration suspends charging, waits until it really stops, switches the phases and continues in the same session.
-- The setting **Suspend charging when phases change** of a car, a charger and the guest, on by default. One side having it on is enough. For a car that is not recognized, charging is always suspended.
+- The setting **Suspend charging when phases change** of a car, a charger and the guest, on by default. One side having it on is enough. Charging is suspended at the side that asks for it, by the buttons of the car or by the charger; when that side cannot do it, the other one interrupts charging.
 - When the charger cannot be turned off and on again, charging is interrupted for a change of phases by the car and the session goes on. It is started again from the side that started the session, and then from the other one. When charging does not continue, the start is repeated and reported. A change is never refused: when neither side can stop charging and start it again, the phases change at once.
 - Limits of a car: **Highest charging power** and **Highest charging current**, both optional but recommended. Together with the phases of the car they lower the current of the charger in a session, and its phases when the lowest current is still too much. The original current and phases return after the session. Where control is not allowed, the limits are used in calculations only.
 - The diagnostic sensor **Active session** at every car, charger and the guest. It is on from the start of a session until the charger confirms that it is off, including breaks and waiting for power. Unlike the status of a car, charging elsewhere without a session does not turn it on.
@@ -20,6 +20,8 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Changed
 
+- A car that is not recognized is a guest from the start of charging, where guests are allowed. There is no separate unknown car any more, in sensors, notifications and settings. A connected car that is not recognized is shown at the guest too.
+- With guests forbidden, charging started from outside is valid only with a known car. A car that has sent no data since the start gets up to 10 minutes instead of 5 to be recognized. After charging was stopped, further starts from outside are stopped at once for an hour, unless the car becomes known or the cable is disconnected. Repeated starts, and a charger that cannot be turned off, are reported in repairs.
 - The forms of a car and a charger and the main settings are divided into collapsible sections. The basic ones are open, the others are collapsed; a section with an error opens on saving. Saved settings are not changed.
 - A charger does not use more phases in a session than its car. Where control of phases is allowed, they are lowered before the start.
 - The current and the phases of a charger each have one field for an entity or an entered value, and a switch that allows control below it. Without it the value is only used in calculations and no controls are created. Chargers with an entity for the current keep control turned on; for new ones it has to be turned on.

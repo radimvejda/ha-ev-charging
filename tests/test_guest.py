@@ -185,7 +185,9 @@ async def test_empty_disconnected(hass, world):
 async def test_unrecognized_car_is_guest(hass, world):
     await world.setup(car(), charger())
     await world.plug(None)
-    assert _guest(hass, "car_status").state == "unknown"
+    # Where guests are allowed, a car that is not recognized is a guest from the beginning.
+    assert _guest(hass, "car_status").state == "connected"
+    assert _guest(hass, "car_charger").state == "A"
     await world.charge(None)
     assert _guest(hass, "car_status").state == "charging" and _guest(hass, "car_charger").state == "A"
     world.set("binary_sensor.one_plug", "on")
