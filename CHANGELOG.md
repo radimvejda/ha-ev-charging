@@ -11,12 +11,16 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Added
 
 - The number of phases of a charger can be read from an entity: a number, a selection, a switch or a sensor. What its states mean is chosen in the next step. While the entity is not available, its last known value applies, also after a restart.
-- Phases can be changed from the charger and from the running session. During charging the integration suspends charging, waits until it really stops, switches the phases and continues in the same session. A charger that cannot be suspended from Home Assistant refuses the change until charging ends.
+- Phases can be changed from the charger and from the running session. By default the integration suspends charging, waits until it really stops, switches the phases and continues in the same session.
+- The setting **Suspend charging when phases change** of a car, a charger and the guest, on by default. One side having it on is enough. For a car that is not recognized, charging is always suspended.
+- When the charger cannot be turned off and on again, charging is interrupted for a change of phases by the car and the session goes on. It is started again from the side that started the session, and then from the other one. When charging does not continue, the start is repeated and reported. A change is never refused: when neither side can stop charging and start it again, the phases change at once.
+- Limits of a car: **Highest charging power** and **Highest charging current**, both optional but recommended. Together with the phases of the car they lower the current of the charger in a session, and its phases when the lowest current is still too much. The original current and phases return after the session. Where control is not allowed, the limits are used in calculations only.
 - The diagnostic sensor **Active session** at every car, charger and the guest. It is on from the start of a session until the charger confirms that it is off, including breaks and waiting for power. Unlike the status of a car, charging elsewhere without a session does not turn it on.
 - The current can be changed from the running session too, by the **Requested current** number. It is the same value as at the charger and it stays after the session.
 
 ### Changed
 
+- A charger does not use more phases in a session than its car. Where control of phases is allowed, they are lowered before the start.
 - The current and the phases of a charger each have one field for an entity or an entered value, and a switch that allows control below it. Without it the value is only used in calculations and no controls are created. Chargers with an entity for the current keep control turned on; for new ones it has to be turned on.
 - An entity that only reports the set current, such as a sensor, can be selected too.
 

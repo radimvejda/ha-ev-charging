@@ -34,6 +34,8 @@ EVENT_STOP_REQUIRED: Final = "ev_charging_stop_required"
 CONF_ENTITIES: Final = "entities"
 CONF_CURRENT_CONTROL: Final = "current_control"
 CONF_PHASES_CONTROL: Final = "phases_control"
+CONF_PAUSE_FOR_PHASES: Final = "pause_for_phases"
+CONF_GUEST_PAUSE_FOR_PHASES: Final = "guest_pause_for_phases"
 CONF_STATES: Final = "states"
 CONF_SETTINGS: Final = "settings"
 CONF_LEGACY_ID: Final = "legacy_id"
@@ -84,6 +86,8 @@ DEFAULT_POLL_MINUTES: Final = 5
 DEFAULT_IDLE_MINUTES: Final = 30
 
 VOLTAGE: Final = 230
+# Car makers round: 11 kW means 16 A on three phases, which is 11.04 kW.
+POWER_TOLERANCE: Final = 1.02
 # Share of charger energy that normally reaches the battery. Used for forecasts only.
 ASSUMED_EFFICIENCY: Final = 0.9
 # A share from history outside this range comes from wrong data, e.g. a wrong capacity.
@@ -123,6 +127,13 @@ CURRENT_CONFIRM: Final = timedelta(seconds=60)
 # Phases are switched only without load: a pause before the change, and another one before charging continues.
 PHASE_PAUSE: Final = timedelta(seconds=10)
 PHASE_CONFIRM: Final = timedelta(seconds=60)
+# How long to wait until charging stops, or longer for a slow car
+PHASE_STOP_TIMEOUT: Final = timedelta(minutes=3)
+# Charging that does not continue is started again, each time from the other side when there is one.
+RESTART_RETRY: Final = timedelta(seconds=45)
+RESTART_ATTEMPTS: Final = 6
+RESTART_REPORT_AFTER: Final = timedelta(minutes=2)
+RESTART_TIMEOUT: Final = timedelta(minutes=10)
 LIMIT_ENTITY_GRACE: Final = timedelta(seconds=60)
 
 HISTORY_LIMIT: Final = 2000

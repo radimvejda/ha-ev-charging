@@ -198,6 +198,25 @@ async def test_stop_required(hass, world, phone):
     assert [m[1] for m in phone()] == ["clear_notification"]
 
 
+async def test_charging_did_not_continue(hass, world, phone):
+    """Shown while attempts to start charging after a change of phases fail."""
+    world.set("number.phases", 3, min=1, max=3, step=2)
+    box = charger(phases_control=True)
+    box["data"]["entities"]["phases"] = "number.phases"
+    m = await world.setup(car(), box, **options("fault"))
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    m.async_set_phases(world.id("A"), 1)
+    world.silent.add("switch.a")
+    await world.pause()
+    await world.wait(240)
+    assert [message[0] for message in phone()] == ["Charging did not continue"]
+    await world.charge()
+    await world.wait(10)
+    assert [message[1] for message in phone()] == ["clear_notification"]
+
+
 async def test_restart_and_turning_off(hass, world, phone):
     await world.setup(car(), charger(), **options("fault"))
     world.set("sensor.a_state", "fault")

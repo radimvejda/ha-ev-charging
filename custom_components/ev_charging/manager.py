@@ -14,6 +14,7 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 import logging
+import math
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -32,6 +33,7 @@ from .const import (
     CHARGING_POWER_KW,
     CLEAR_TIMEOUT,
     COMMAND_RETRY,
+    CONF_GUEST_PAUSE_FOR_PHASES,
     CONF_LIMIT_ENTITY,
     CONF_LIMIT_INCLUDES_CHARGING,
     CONF_LIMIT_MAX_KW,
@@ -62,8 +64,14 @@ from .const import (
     LIMIT_SUSPEND_AFTER,
     PHASE_CONFIRM,
     PHASE_PAUSE,
+    PHASE_STOP_TIMEOUT,
     PLAUSIBLE_EFFICIENCY,
+    POWER_TOLERANCE,
     RECENT_TELEMETRY,
+    RESTART_ATTEMPTS,
+    RESTART_REPORT_AFTER,
+    RESTART_RETRY,
+    RESTART_TIMEOUT,
     SETTLE_TIMEOUT,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
@@ -119,6 +127,9 @@ class ChargerRuntime:
     phase_first_sent: datetime | None = None
     phase_sent: datetime | None = None
     phase_done: datetime | None = None
+    # When charging was asked to stop for it, first and last
+    phase_stop_first: datetime | None = None
+    phase_stop: datetime | None = None
     # Current left by the limiter after a session, until the requested one is back, and when to give up.
     restoring: tuple[float, datetime] | None = None
     blocked_since: datetime | None = None
@@ -373,6 +384,7 @@ class ChargingManager:
         self.limit_budget = self._total_budget(now)
         for charger_id in self.chargers:
             self._sync_current(charger_id, now)
+            self._fit_phases(charger_id, now)
             self._change_phases(charger_id, now)
         self._apply_limits(now)
         self.notifier.update(now)
@@ -701,6 +713,7 @@ class ChargingManager:
                 session = self._new_session(charger_id, ORIGIN_EXTERNAL, now)
                 session.state = SessionState.STARTING
                 session.enabled_at = now
+                session.started_by = self._started_by(charger_id, now)
                 if session.car_id is None:
                     self._poll_candidates(charger_id, now)
                 self._identify(now)
@@ -721,7 +734,12 @@ class ChargingManager:
             session.enabled_seen = True
 
         if session.state is SessionState.LIMITED:
-            if rt.charging and rt.enabled is not False and charger_id not in self.store.stopping:
+            if (
+                rt.charging
+                and rt.enabled is not False
+                and charger_id not in self.store.stopping
+                and charger_id not in self.store.phase_change
+            ):
                 # Somebody enabled the charger although it was waiting.
                 session.state = SessionState.CHARGING
         elif rt.charging:
@@ -730,11 +748,13 @@ class ChargingManager:
                 self.hass.bus.async_fire(EVENT_SESSION_STARTED, self.describe(session))
             session.state = SessionState.CHARGING
             session.idle_since = None
+            self._forget_restart(session)
         else:
             if session.state is SessionState.CHARGING:
                 session.state = SessionState.PAUSED
             session.idle_since = session.idle_since or now
             self._assist_start(session, now)
+            self._retry_restart(session, now)
 
         if reason := self._end_reason(session, now):
             self._end(session, reason, now)
@@ -790,6 +810,7 @@ class ChargingManager:
             and not session.car_start_sent
             and session.origin != ORIGIN_EXTERNAL
             and session.charging_started is None
+            and session.restart_since is None
             and session.enabled_at
             # A charger that cannot be controlled is started only by the car.
             and (
@@ -797,6 +818,7 @@ class ChargingManager:
             )
         ):
             session.car_start_sent = True
+            session.started_by = "car"
             self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
 
     def _end_reason(self, session: Session, now: datetime) -> str | None:
@@ -808,9 +830,14 @@ class ChargingManager:
         if readings.charger_enabled(self.hass, charger) is False and not rt.charging:
             if session.enabled_seen:
                 return "switched_off"
-            if session.enabled_at and now - session.enabled_at >= SWITCH_CONFIRM:
+            if (
+                session.enabled_at
+                and session.restart_since is None
+                and now - session.enabled_at >= SWITCH_CONFIRM
+            ):
                 return "start_failed"
-        if rt.charging:
+        if rt.charging or session.restart_since is not None:
+            # After an interruption the charger may report the end until charging continues.
             return None
         if (
             not charger.can_start
@@ -891,6 +918,7 @@ class ChargingManager:
             return  # the command that stops the charger already ended it
         self._account(session, now)
         self.sessions.pop(charger_id)
+        self._forget_restart(session)
         session.state = SessionState.SETTLING
         session.ended = now
         session.end_reason = session.end_reason or reason
@@ -902,6 +930,8 @@ class ChargingManager:
             self._stop_charger(charger_id, now)
         if session.original_limit is not None:
             self._restore_current(session, now)
+        if session.original_phases and self.phases(charger_id) == session.fitted_phases:
+            self._request_phases(charger_id, session.original_phases, restore=True)
         self.store.settling.append(session)
         if session.car_id:
             self._poll(session.car_id, now, force=True)
@@ -1190,21 +1220,22 @@ class ChargingManager:
 
     @callback
     def async_set_phases(self, charger_id: str, count: int) -> None:
-        """Change the number of phases; charging is suspended meanwhile."""
-        charger, session = self.chargers[charger_id], self.sessions.get(charger_id)
-        if not charger.controls_phases:
+        """Change the number of phases; charging is suspended meanwhile when any side needs it."""
+        if not self.chargers[charger_id].controls_phases:
             return
-        loaded = self.charger_rt[charger_id].charging or (session is not None and session.state in RUNNING)
-        if (
-            loaded
-            and count != readings.phases(self.hass, charger)
-            and not (session and charger.can_start and charger.can_stop)
-        ):
-            raise self._error("phases_while_charging", charger)
+        if session := self.sessions.get(charger_id):
+            session.original_phases = None  # a choice of the user stays after the session
+        self._request_phases(charger_id, count)
+        self._evaluate(dt_util.utcnow())
+
+    def _request_phases(self, charger_id: str, count: int, restore: bool = False) -> None:
         self.store.phase_change[charger_id] = count
+        if restore:
+            self.store.phase_restore.add(charger_id)
+        else:
+            self.store.phase_restore.discard(charger_id)
         self._forget_phase_change(charger_id)
         self.store.save()
-        self._evaluate(dt_util.utcnow())
 
     @staticmethod
     def _error(key: str, charger: Charger) -> ServiceValidationError:
@@ -1253,6 +1284,56 @@ class ChargingManager:
         step = float(state.attributes.get("step") or 1)
         return [n for n in (1, 2, 3) if low <= n <= high and abs((n - low) / step % 1) < 1e-6]
 
+    def _car_amps(self, charger_id: str, phases: int | None = None) -> float | None:
+        """Return the highest current for the car in the session, None when it is not limited."""
+        session = self.sessions.get(charger_id)
+        if (car := self.cars.get(session.car_id or "") if session else None) is None:
+            return None
+        if phases is None:
+            return car.max_amps(self._kw_per_amp(charger_id))
+        return car.max_amps(VOLTAGE * min(phases, car.phases) / 1000)
+
+    def allowed_phases(self, charger_id: str) -> list[int]:
+        """Return numbers of phases that can be set and suit the car in the session."""
+        choices = self.phase_choices(charger_id)
+        session = self.sessions.get(charger_id)
+        if not choices or (car := self.cars.get(session.car_id or "") if session else None) is None:
+            return choices
+        suitable = [count for count in choices if count <= car.phases] or choices[:1]
+        if not car.settings.get("max_power_kw"):
+            return suitable
+        # Fewer phases are needed when even the lowest current is too much.
+        lowest = (
+            self._entity_range(charger_id)[0]
+            if self.chargers[charger_id].controls_current
+            else self._present_current(charger_id)
+        )
+        power = float(car.settings["max_power_kw"]) * POWER_TOLERANCE
+        return [n for n in suitable if lowest * VOLTAGE * n / 1000 <= power] or suitable[:1]
+
+    def _fit_phases(self, charger_id: str, now: datetime) -> None:
+        """Lower the phases of the charger to what the car in the session can take."""
+        session = self.sessions.get(charger_id)
+        if (
+            session is None
+            or session.state is SessionState.PREPARING
+            or charger_id in self.store.phase_change
+            or (present := self.phases(charger_id)) is None
+            or not (allowed := self.allowed_phases(charger_id))
+            or present <= max(allowed)
+        ):
+            return
+        target = max(allowed)
+        car = self.cars[session.car_id or ""]
+        # A car with fewer phases takes no more anyway, so running charging is not interrupted for it.
+        if session.fitted_phases == target or (
+            present > car.phases and target == car.phases and session.state is not SessionState.LIMITED
+        ):
+            return
+        session.fitted_phases = target
+        session.original_phases = session.original_phases or present
+        self._request_phases(charger_id, target)
+
     def chosen_phases(self, charger_id: str) -> int | None:
         """Return phases that are being set, otherwise the present ones."""
         return self.store.phase_change.get(charger_id) or self.phases(charger_id)
@@ -1260,13 +1341,156 @@ class ChargingManager:
     def _forget_phase_change(self, charger_id: str) -> None:
         rt = self.charger_rt[charger_id]
         rt.phase_idle = rt.phase_first_sent = rt.phase_sent = None
+        rt.phase_stop_first = rt.phase_stop = None
+
+    def _pause_for_phases(self, charger_id: str) -> bool:
+        """Return whether the charger, or the car or guest on it, needs charging to be suspended."""
+        if self.chargers[charger_id].pause_for_phases:
+            return True
+        if car := self.cars.get(self.assigned_car(charger_id) or ""):
+            return car.pause_for_phases
+        if self.assign_mode(charger_id) == AssignMode.GUEST:
+            return bool(self.options.get(CONF_GUEST_PAUSE_FOR_PHASES, True))
+        return True  # nothing is known about the car
+
+    def _started_by(self, charger_id: str, now: datetime) -> str | None:
+        """Guess which side started charging that was noticed from outside."""
+        switch = readings.state_of(self.hass, self.chargers[charger_id].entities.get("switch"))
+        if switch is None or switch.state != "on":
+            return None
+        if now - switch.last_changed <= SWITCH_CONFIRM:
+            return "charger"
+        connected = self.charger_rt[charger_id].connected_at
+        # Power was offered to a connected car for some time, so the car has started by itself.
+        return "car" if connected and now - connected > SWITCH_CONFIRM else None
+
+    def _start_sides(self, session: Session) -> list[str]:
+        """Return sides that can start charging, the one to begin with first."""
+        charger, car = self.chargers[session.charger_id], self.cars.get(session.car_id or "")
+        sides = []
+        if charger.can_start:
+            sides.append("charger")
+        if car and car.has("start_button"):
+            sides.append("car")
+        # The car gets no power until a charger that was turned off is on again.
+        first = "charger" if session.interrupted_by == "charger" else session.started_by or "car"
+        return sorted(sides, key=lambda side: side != first)
+
+    def _stop_side(self, session: Session) -> str | None:
+        """Return the side that can interrupt charging; the charger when it can also start it again."""
+        charger, car = self.chargers[session.charger_id], self.cars.get(session.car_id or "")
+        if charger.can_stop and charger.can_start:
+            return "charger"
+        if car and car.has("stop_button"):
+            return "car"
+        return "charger" if charger.can_stop else None
+
+    def _can_interrupt(self, session: Session) -> bool:
+        return self._stop_side(session) is not None and bool(self._start_sides(session))
+
+    def _interrupt(self, session: Session, now: datetime) -> None:
+        """Stop charging for a change of phases; the session goes on."""
+        rt = self.charger_rt[session.charger_id]
+        session.state = SessionState.LIMITED
+        session.waiting_for = "phases"
+        self._forget_restart(session)
+        session.interrupted_by = self._stop_side(session)
+        rt.blocked_since = rt.allowed_since = None
+        rt.phase_stop_first = rt.phase_stop = now
+        self.store.save()
+        if session.interrupted_by == "charger":
+            self._stop_charger(session.charger_id, now)
+        else:
+            self._press_car(session, "stop_button")
+
+    def _press_car(self, session: Session, key: str) -> None:
+        if (car := self.cars.get(session.car_id or "")) and car.has(key):
+            what = "start" if key == "start_button" else "stop"
+            self._run(self._press(car.entities[key]), f"{what} charging of {car.name}")
+
+    def _keep_stopping(self, session: Session, now: datetime) -> bool:
+        """Repeat the stop of a car; return False when charging did not stop in time."""
+        rt = self.charger_rt[session.charger_id]
+        rt.phase_stop_first = rt.phase_stop_first or now
+        car = self.cars.get(session.car_id or "")
+        if now - rt.phase_stop_first >= max(PHASE_STOP_TIMEOUT, car.response if car else PHASE_STOP_TIMEOUT):
+            return False
+        if rt.phase_stop is None or now - rt.phase_stop >= RESTART_RETRY:
+            rt.phase_stop = now
+            self._press_car(session, "stop_button")
+        return True
+
+    def _restart(self, session: Session, now: datetime, current: float | None = None) -> None:
+        """Start interrupted charging; every other attempt goes to the other side when there is one."""
+        if not (sides := self._start_sides(session)):
+            return
+        side = sides[session.restarts % len(sides)]
+        session.restarts += 1
+        self.store.save()
+
+        async def start() -> None:
+            if current is not None:
+                await self._set_current(session.charger_id, current)
+            if self.sessions.get(session.charger_id) is not session or session.state not in RUNNING:
+                return
+            if side == "charger":
+                await self._set_enabled(session.charger_id, True)
+            else:
+                await self._press(self.cars[session.car_id or ""].entities["start_button"])
+
+        if side == "charger":
+            self.store.owned.add(session.charger_id)
+        self._run(start(), f"continue charging from the {side}")
+
+    def _retry_restart(self, session: Session, now: datetime) -> None:
+        """Try again when charging does not continue after a change of phases, and report it."""
+        if session.restart_since is None:
+            return
+        charger = self.chargers[session.charger_id]
+        elapsed = now - session.restart_since
+        if not session.restart_failed and elapsed >= max(RESTART_REPORT_AFTER, charger.response):
+            session.restart_failed = True
+            _LOGGER.error("Charging at %s did not continue after the change of phases", charger.name)
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                f"restart_failed_{charger.id}",
+                is_fixable=False,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key="restart_failed",
+                translation_placeholders={"charger": charger.name},
+            )
+        if elapsed >= max(RESTART_TIMEOUT, charger.response):
+            # From now on it is an ordinary break.
+            session.interrupted_by = session.restart_since = None
+            session.idle_since = now
+            return
+        if session.restarts >= RESTART_ATTEMPTS or elapsed < session.restarts * RESTART_RETRY:
+            return
+        # The charger was turned off by somebody meanwhile.
+        if session.enabled_seen and not readings.charger_enabled(self.hass, charger):
+            return
+        self._restart(session, now)
+
+    def _forget_restart(self, session: Session) -> None:
+        if session.restart_failed:
+            ir.async_delete_issue(self.hass, DOMAIN, f"restart_failed_{session.charger_id}")
+        session.interrupted_by = session.restart_since = None
+        session.restarts = 0
+        session.restart_failed = False
 
     def _phases_changing(self, charger_id: str, now: datetime) -> bool:
+        """Return whether charging has to wait for a change of phases."""
+        if not self._pause_for_phases(charger_id):
+            return False
+        session = self.sessions.get(charger_id)
+        if session and session.state in RUNNING and not self._can_interrupt(session):
+            return False
         done = self.charger_rt[charger_id].phase_done
         return charger_id in self.store.phase_change or (done is not None and now - done < PHASE_PAUSE)
 
     def _change_phases(self, charger_id: str, now: datetime) -> None:
-        """Send a requested number of phases once nothing is charging, and wait for its confirmation."""
+        """Send a requested number of phases, once nothing is charging if required, and wait for it."""
         if (count := self.store.phase_change.get(charger_id)) is None:
             return
         charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
@@ -1274,23 +1498,34 @@ class ChargingManager:
         confirmed = readings.phases(self.hass, charger) == count
         refused = rt.phase_first_sent is not None and now - rt.phase_first_sent >= PHASE_CONFIRM
         running = session is not None and session.state in RUNNING
-        # The settings may have changed meanwhile, so that charging can no longer be suspended.
-        impossible = not charger.controls_phases or (running and not (charger.can_start and charger.can_stop))
-        if confirmed or refused or impossible:
+        pause = self._pause_for_phases(charger_id)
+        waits = charger_id in self.store.stopping or (
+            session is None and charger_id in self.store.phase_restore
+        )
+        if pause and not waits and (session is None or (running and not self._can_interrupt(session))):
+            pause = False  # nothing can suspend it, so the phases change at once
+        if pause and session and session.interrupted_by == "car" and rt.charging and not running:
+            pause = self._keep_stopping(session, now)
+            if not pause:
+                _LOGGER.warning("Charging at %s did not stop before the change of phases", charger.name)
+        if confirmed or refused or not charger.controls_phases:
             if refused and not confirmed:
                 _LOGGER.warning("%s did not change the number of phases", charger.name)
             if rt.phase_first_sent is not None:
                 rt.phase_done = now
             del self.store.phase_change[charger_id]
+            self.store.phase_restore.discard(charger_id)
             self._forget_phase_change(charger_id)
             self.store.save()
             return
-        if rt.charging or running or charger_id in self.store.stopping:
-            rt.phase_idle = None
-            return
-        rt.phase_idle = rt.phase_idle or now
-        if session is not None and now - rt.phase_idle < PHASE_PAUSE:
-            return
+        if pause:
+            if rt.charging or running or charger_id in self.store.stopping:
+                rt.phase_idle = None
+                return
+            rt.phase_idle = rt.phase_idle or now
+            # Before the first start nothing has been charging yet.
+            if session is not None and session.enabled_at and now - rt.phase_idle < PHASE_PAUSE:
+                return
         if rt.phase_sent is None or now - rt.phase_sent >= COMMAND_RETRY:
             rt.phase_first_sent = rt.phase_first_sent or now
             rt.phase_sent = now
@@ -1321,7 +1556,8 @@ class ChargingManager:
         power = readings.power_kw(self.hass, charger.entities.get("power"))
         if power is not None:
             return max(0.0, power)
-        return self._present_current(charger.id) * self._kw_per_amp(charger.id, unknown=1)
+        amps = min(self._present_current(charger.id), self._car_amps(charger.id) or math.inf)
+        return amps * self._kw_per_amp(charger.id, unknown=1)
 
     def _present_current(self, charger_id: str) -> float:
         """Return the current set in the charger, or the entered one."""
@@ -1334,6 +1570,23 @@ class ChargingManager:
         return current or charger.max_current
 
     def current_range(self, charger_id: str) -> tuple[float, float, float]:
+        """Return lowest and highest current and its step, lowered to what the car in the session can take."""
+        low, high, step = self._entity_range(charger_id)
+        cap = self._current_cap(charger_id)
+        return low, high if cap is None else cap, step
+
+    def _current_cap(self, charger_id: str) -> float | None:
+        """Return the highest current for the car, None when the charger offers no more than that."""
+        if (
+            not self.chargers[charger_id].controls_current
+            or (amps := self._car_amps(charger_id)) is None
+            or amps >= (span := self._entity_range(charger_id))[1]
+        ):
+            return None
+        low, _, step = span
+        return round(low + max(0, math.floor((amps - low) / step + 1e-6)) * step, 2)
+
+    def _entity_range(self, charger_id: str) -> tuple[float, float, float]:
         """Return lowest and highest current and its step as offered by the control entity."""
         charger = self.chargers[charger_id]
         state = readings.state_of(self.hass, charger.entities.get("current_limit"))
@@ -1358,12 +1611,18 @@ class ChargingManager:
         if adjustable:
             low, high, step = self.current_range(charger_id)
         else:
-            low = high = self._present_current(charger_id)
+            low = high = min(self._present_current(charger_id), self._car_amps(charger_id) or math.inf)
             step = 1.0
         if adjustable and (requested := self.store.requested.get(charger_id)) is not None:
             high = min(high, max(low, requested))
         session = self.sessions.get(charger_id)
-        if adjustable and session and session.state is SessionState.PAUSED and session.charging_started:
+        if (
+            adjustable
+            and self.limit_budget is not None
+            and session
+            and session.state is SessionState.PAUSED
+            and session.charging_started
+        ):
             # A car that takes nothing keeps only the minimum reserved.
             high = low
         return Load(
@@ -1429,7 +1688,7 @@ class ChargingManager:
         paused = self._paused(charger.id)
         changing = self._phases_changing(charger.id, now)
         blocked_by = "permission" if paused else "phases" if changing else "limit" if limit is None else None
-        controlled = load.adjustable and self.limit_budget is not None
+        controlled = load.adjustable and self._limiter_controls(charger.id)
 
         if session.state is SessionState.LIMITED:
             if self._fault(charger.id, session.car_id):
@@ -1453,7 +1712,7 @@ class ChargingManager:
             session.idle_since = None
             rt.blocked_since = rt.allowed_since = None
             self.store.stopping.discard(charger.id)
-            if charger.can_start:
+            if charger.can_start and not session.interrupted_by:
                 self.store.owned.add(charger.id)
             self.store.save()
             current = limit if controlled else None
@@ -1461,6 +1720,11 @@ class ChargingManager:
                 self._remember_limit(session)
                 rt.restoring = None
                 rt.limit_sent, rt.limit_changed, rt.limit_accepted = current, now, False
+            if session.interrupted_by:
+                session.restart_since = now
+                self._restart(session, now, current)
+                return
+            session.started_by = session.started_by or ("charger" if charger.can_start else "car")
             self._run(self._enable(session, current), "enable charger")
             if not charger.can_start:
                 self._assist_start(session, now)
@@ -1468,7 +1732,10 @@ class ChargingManager:
 
         if blocked_by:
             rt.blocked_since = rt.blocked_since or now
-            if (paused or changing or now - rt.blocked_since >= LIMIT_SUSPEND_AFTER) and (
+            if changing and not paused and self._can_interrupt(session):
+                self._interrupt(session, now)
+                return
+            if (paused or now - rt.blocked_since >= LIMIT_SUSPEND_AFTER) and (
                 charger.can_stop and charger.can_start
             ):
                 session.state = SessionState.LIMITED
@@ -1505,7 +1772,10 @@ class ChargingManager:
         return readings.number(self.hass, self.chargers[charger_id].entities.get("current_limit"))
 
     def _limiter_controls(self, charger_id: str) -> bool:
-        return self.limit_budget is not None and charger_id in self.sessions
+        """Return whether the current is set by the integration, for the total limit or for the car."""
+        return charger_id in self.sessions and (
+            self.limit_budget is not None or self._current_cap(charger_id) is not None
+        )
 
     def _sync_current(self, charger_id: str, now: datetime) -> None:
         """Keep the requested current equal to the charger's own, unless the limiter changed it.

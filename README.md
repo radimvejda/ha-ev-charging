@@ -61,7 +61,10 @@ Below each selected entity the form shows its current value, so you can see that
 | Device that the entities come from | optional; links the pages of both devices | the device of the car in its own integration |
 | Entity with battery capacity | optional; the present usable capacity after wear, in kWh or Wh, or the health of the battery in % | `sensor.car_battery_capacity` |
 | Usable battery capacity | estimates and energy to the battery; with the entity it is only a substitute, or the capacity of the new battery when the entity is in % | 60 kWh |
-| Phases of the on-board charger | converting current to power | according to the specification of the car |
+| Phases the car can charge from | limits the phases of the charger; converting current to power | according to the specification of the car |
+| Highest charging power | optional, recommended; limits the charger, see [limits of the car](#limits-of-the-car) | 11 kW |
+| Highest charging current | optional, recommended; per phase, limits the charger | 16 A |
+| Suspend charging when phases change | see [external control](#interface-for-external-control) | on |
 
 ### Charger
 
@@ -79,6 +82,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Device that the entities come from | optional; links the pages of both devices | the device of the charger in its own integration |
 | Phases | an entity with the number of phases, or how the charger is wired; converting current to power | 3 |
 | Allow control of phases | the **Phases** selection changes the entity | off when phases cannot be switched |
+| Suspend charging when phases change | see [external control](#interface-for-external-control) | on |
 
 Power can be in W or kW, energy in Wh, kWh or other units known to Home Assistant. An entity without a unit is read as kW or kWh. Whatever the units of the source are, the integration shows power in whole watts, energy in kWh with one decimal, and state of charge and efficiency in whole percent. Only what is shown is rounded; calculations, totals and the stored history stay precise.
 
@@ -336,6 +340,18 @@ Events: `ev_charging_session_started`, `ev_charging_session_finished`, `ev_charg
 
 Your own rules and differently worded notifications belong in packages; there is an example in [English](packages/ev_charging_example.yaml) and in [Czech](packages/ev_charging_example_cs.yaml). Use only one of them. Do not turn on the same notifications in both the package and the integration, they would arrive twice.
 
+## Limits of the car
+
+The phases, the highest charging power and the highest charging current of a car limit the charger while the car is in its session. The lower one of the highest current and the highest power divided by voltage and phases applies. Makers round the power, so 11 kW on three phases still means 16 A.
+
+- Where control of the current is allowed, a higher current is lowered before the start, and also when a car is recognized during charging. The **Requested current** cannot be set above the limit in the session.
+- Where control of phases is allowed, phases the car does not have are lowered before the start. Charging that is already running is not interrupted for it, because such a car takes no more anyway. It is interrupted only when even the lowest current on the present phases is above the highest power.
+- When the limit is below the lowest current of the charger, the lowest one is set and the car limits itself.
+- After the session the original current and phases return, unless you have changed them yourself meanwhile. Phases return only when nothing is charging.
+- Without control, the limits are used in calculations and in the total limit only. They do not apply to a guest or a car that is not recognized.
+
+Empty fields do not limit anything. It is still recommended to fill them in: without them the integration counts with what the charger offers, and with a slower car it reserves more of the total limit than needed.
+
 ## Interface for external control
 
 For a separate module for solar power and spot prices. The integration does not depend on it in any way.
@@ -346,7 +362,16 @@ For a separate module for solar power and spot prices. The integration does not 
 
 The power limiter always takes precedence over the requested current. It does not switch phases by itself.
 
-**Current and phases during a session.** Both controls are also on the device with the running session, as long as the charger allows them. They change the setting of the charger, so it stays after the session. Phases are never switched under load: charging is suspended, after it stops there is a pause of 10 seconds, the phases are switched and charging continues 10 seconds after the charger confirms them. If it does not confirm them within a minute, charging continues with the phases the charger reports. Whether the car can handle a change of phases during one connection is stated by its manufacturer.
+**Current and phases during a session.** Both controls are also on the device with the running session, as long as the charger allows them. They change the setting of the charger, so it stays after the session. If the charger does not confirm the phases within a minute, charging continues with those it reports.
+
+**Suspending charging when phases change** is set at the car, at the charger and, for the guest, in the main settings. It is on by default and one side having it on is enough. For a car that is not recognized, charging is always suspended. Turn it off only when the manufacturers of both the car and the charger allow a change of phases during charging.
+
+1. The charger is turned off. If it cannot be turned off and on again, charging is stopped by the button of the car. The session goes on.
+2. After charging has stopped there is a pause of 10 seconds, the phases are switched and after another 10 seconds charging continues. If it does not stop in three minutes, or in the response time of a slower car, the phases are switched anyway.
+3. A charger that was turned off is turned on again. Charging stopped by the car is started from the side that started the session, if it can be. When charging was started outside the integration, the side is derived from the time when the charger was turned on; when even that does not tell, the car begins.
+4. When charging does not continue, it is started again every 45 seconds, alternately from both sides if possible, at most six times. After two minutes, or after the response time of a slower charger, a problem is reported in **Settings → Repairs** and, with faults turned on, by a notification. After ten minutes it is an ordinary break.
+
+When neither side can stop charging and start it again, the phases are switched at once.
 
 ## Languages
 

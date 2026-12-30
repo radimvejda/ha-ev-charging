@@ -37,7 +37,10 @@
             "source_device": "Zařízení, ze kterého entity pocházejí",
             "battery_capacity": "Entita s kapacitou baterie",
             "battery_capacity_kwh": "Využitelná kapacita baterie",
-            "phases": "Počet fází palubní nabíječky",
+            "phases": "Kolik fází vozidlo při nabíjení využije",
+            "max_power_kw": "Nejvyšší nabíjecí výkon (doporučeno)",
+            "max_current": "Nejvyšší nabíjecí proud (doporučeno)",
+            "pause_for_phases": "Pozastavit nabíjení při změně fází",
             "response_seconds": "Nejdelší odezva"
           },
           "data_description": {
@@ -55,7 +58,11 @@
             "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
             "soc": "{soc_value}",
             "telemetry": "{telemetry_value}",
-            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
+            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
+            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
+            "phases": "Fáze palubní nabíječky podle technických údajů vozidla. Nabíječka jich v relaci nepoužije víc.",
+            "max_power_kw": "Výkon palubní nabíječky pro střídavé nabíjení podle technických údajů vozidla, například 11 kW. Nepovinné. Sníží proud nabíječky, a když nestačí ani nejnižší proud, i počet fází. Zpřesní také výpočty a limit celkového příkonu.",
+            "max_current": "Na jednu fázi, například 16 A. Nepovinné. Když vyplníš výkon i proud, platí nižší z nich."
           }
         },
         "reconfigure": {
@@ -77,7 +84,10 @@
             "source_device": "Zařízení, ze kterého entity pocházejí",
             "battery_capacity": "Entita s kapacitou baterie",
             "battery_capacity_kwh": "Využitelná kapacita baterie",
-            "phases": "Počet fází palubní nabíječky",
+            "phases": "Kolik fází vozidlo při nabíjení využije",
+            "max_power_kw": "Nejvyšší nabíjecí výkon (doporučeno)",
+            "max_current": "Nejvyšší nabíjecí proud (doporučeno)",
+            "pause_for_phases": "Pozastavit nabíjení při změně fází",
             "response_seconds": "Nejdelší odezva"
           },
           "data_description": {
@@ -95,7 +105,11 @@
             "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
             "soc": "{soc_value}",
             "telemetry": "{telemetry_value}",
-            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
+            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
+            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
+            "phases": "Fáze palubní nabíječky podle technických údajů vozidla. Nabíječka jich v relaci nepoužije víc.",
+            "max_power_kw": "Výkon palubní nabíječky pro střídavé nabíjení podle technických údajů vozidla, například 11 kW. Nepovinné. Sníží proud nabíječky, a když nestačí ani nejnižší proud, i počet fází. Zpřesní také výpočty a limit celkového příkonu.",
+            "max_current": "Na jednu fázi, například 16 A. Nepovinné. Když vyplníš výkon i proud, platí nižší z nich."
           }
         },
         "states": {
@@ -169,6 +183,7 @@
             "current_control": "Povolit ovládání proudu",
             "phases": "Fáze",
             "phases_control": "Povolit ovládání fází",
+            "pause_for_phases": "Pozastavit nabíjení při změně fází",
             "source_device": "Zařízení, ze kterého entity pocházejí",
             "allow_unknown": "Povolit hosta na této nabíječce",
             "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
@@ -195,7 +210,8 @@
             "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
             "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
             "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
-            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze. Během nabíjení integrace nabíjení nejdřív pozastaví, přepne fáze a pak pokračuje.",
+            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze.",
+            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
             "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
@@ -218,6 +234,7 @@
             "current_control": "Povolit ovládání proudu",
             "phases": "Fáze",
             "phases_control": "Povolit ovládání fází",
+            "pause_for_phases": "Pozastavit nabíjení při změně fází",
             "source_device": "Zařízení, ze kterého entity pocházejí",
             "allow_unknown": "Povolit hosta na této nabíječce",
             "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
@@ -244,7 +261,8 @@
             "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
             "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
             "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
-            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze. Během nabíjení integrace nabíjení nejdřív pozastaví, přepne fáze a pak pokračuje.",
+            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze.",
+            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
             "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
@@ -328,6 +346,7 @@
           "limit_reserve_kw": "Rezerva",
           "poll_minutes": "Při nabíjení aktualizovat data vozidla každých",
           "allow_guest": "Povolit hosta",
+          "guest_pause_for_phases": "Pozastavit nabíjení hosta při změně fází",
           "session_at": "Kde ukázat nabíjecí relaci"
         },
         "data_description": {
@@ -337,6 +356,7 @@
           "limit_reserve_kw": "Tolik výkonu zůstane volných.",
           "poll_minutes": "0 funkci vypne.",
           "allow_guest": "Host je vozidlo, které tu není nastavené. Zapnuto: nerozpoznané vozidlo se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví.",
+          "guest_pause_for_phases": "Stačí, když to má zapnuté host, nebo nabíječka. U nerozpoznaného vozidla se nabíjení pozastaví vždy.",
           "session_at": "Relace má vlastní zařízení hned vedle svého vozidla nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozidla relace ukazuje nabíjení na kterékoli nabíječce."
         },
         "sections": {
@@ -639,15 +659,16 @@
     },
     "car_known": {
       "message": "Na nabíječce {charger} běží nabíjecí relace, ve které už je {car}. Vozidlo lze během nabíjení vybrat, jen když je neznámé."
-    },
-    "phases_while_charging": {
-      "message": "Nabíječka {charger} nabíjí a z Home Assistantu ji nelze pozastavit. Fáze půjdou změnit až po skončení nabíjení."
     }
   },
   "issues": {
     "stop_failed": {
       "title": "Nabíječka {charger} se nevypíná",
       "description": "Home Assistant opakovaně vypínal nabíječku {charger}, ale její spínač to nepotvrdil. Zkontroluj ji, nabíjení může stále běžet."
+    },
+    "restart_failed": {
+      "title": "{charger}: nabíjení nepokračuje",
+      "description": "Nabíjení bylo přerušeno kvůli změně fází a opakované pokusy o nové spuštění se nepovedly. Spusť ho na nabíječce {charger} nebo ve vozidle."
     }
   },
   "services": {
@@ -786,7 +807,9 @@
     "value_pressed": "Naposledy stisknuto: {value}",
     "value_unknown": "Aktuální hodnota není známá.",
     "value_unavailable": "Entita je teď nedostupná.",
-    "value_missing": "Entita v Home Assistantu není."
+    "value_missing": "Entita v Home Assistantu není.",
+    "restart_title": "Nabíjení nepokračuje",
+    "restart": "{car}, {charger}: nabíjení bylo přerušeno kvůli změně fází a znovu se nerozjelo. Spusť ho ručně."
   },
   "device": {
     "guest": {

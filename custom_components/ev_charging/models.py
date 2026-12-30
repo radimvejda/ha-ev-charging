@@ -18,12 +18,14 @@ from .const import (
     CONF_ALLOW_GUEST,
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
+    CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
     CONF_SETTINGS,
     CONF_SOURCE_DEVICE,
     CONF_STATES,
     DEFAULT_RESPONSE_SECONDS,
     HOME_ZONE,
+    POWER_TOLERANCE,
     SUBENTRY_CHARGER,
     SessionState,
 )
@@ -57,6 +59,11 @@ class Device:
         return self.settings.get(CONF_SOURCE_DEVICE) or None
 
     @property
+    def pause_for_phases(self) -> bool:
+        """Return whether charging has to be suspended before the number of phases changes."""
+        return bool(self.settings.get(CONF_PAUSE_FOR_PHASES, True))
+
+    @property
     def response(self) -> timedelta:
         """Return how late the device may report a change to Home Assistant."""
         return timedelta(seconds=float(self.settings.get("response_seconds") or DEFAULT_RESPONSE_SECONDS))
@@ -83,6 +90,15 @@ class Car(Device):
     def phases(self) -> int:
         """Return how many phases the on-board charger uses."""
         return int(self.settings.get("phases") or 3)
+
+    def max_amps(self, kw_per_amp: float) -> float | None:
+        """Return the highest current the car can take, None when it is not limited."""
+        limits = []
+        if current := float(self.settings.get("max_current") or 0):
+            limits.append(current)
+        if power := float(self.settings.get("max_power_kw") or 0):
+            limits.append(power * POWER_TOLERANCE / kw_per_amp)
+        return min(limits, default=None)
 
     @property
     def measures_energy(self) -> bool:
@@ -284,6 +300,16 @@ class Session:
     car_start_sent: bool = False
     stop_announced: bool = False
     waiting_for: str | None = None
+    # Side that started charging, "charger" or "car", None when it cannot be told
+    started_by: str | None = None
+    # Side by which charging was interrupted for a change of phases, until it continues
+    interrupted_by: str | None = None
+    restart_since: datetime | None = None
+    restarts: int = 0
+    restart_failed: bool = False
+    # Phases before they were lowered for the car, and the number they were lowered to
+    original_phases: int | None = None
+    fitted_phases: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return a JSON serializable copy."""
@@ -310,6 +336,7 @@ _DATETIMES = {
     "idle_since",
     "accounted_at",
     "ended",
+    "restart_since",
     "last_change",
     "last_power_at",
 }

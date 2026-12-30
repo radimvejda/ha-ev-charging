@@ -217,6 +217,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
         "limit_reserve_kw": 0.5,
         "poll_minutes": 5,
         "allow_guest": True,
+        "guest_pause_for_phases": True,
         "session_at": "car",
         "notify": {"notify_enabled": False},
     }
@@ -234,6 +235,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
                 "limit_mode": mode,
                 "poll_minutes": 5,
                 "allow_guest": True,
+                "guest_pause_for_phases": True,
                 "session_at": "car",
                 "notify": {"notify_enabled": False},
             }

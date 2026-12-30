@@ -37,7 +37,10 @@
             "source_device": "Device that the entities come from",
             "battery_capacity": "Entity with battery capacity",
             "battery_capacity_kwh": "Usable battery capacity",
-            "phases": "Phases of the on-board charger",
+            "phases": "Phases the car can charge from",
+            "max_power_kw": "Highest charging power (recommended)",
+            "max_current": "Highest charging current (recommended)",
+            "pause_for_phases": "Suspend charging when phases change",
             "response_seconds": "Longest response time"
           },
           "data_description": {
@@ -55,7 +58,11 @@
             "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
             "soc": "{soc_value}",
             "telemetry": "{telemetry_value}",
-            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over."
+            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
+            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
+            "phases": "The phases of the on-board charger from the data of the car. The charger does not use more of them in a session.",
+            "max_power_kw": "AC charging power of the on-board charger from the data of the car, for example 11 kW. Optional. It lowers the current of the charger, or its phases when the lowest current is still too much, and makes calculations and the total limit more precise.",
+            "max_current": "Per phase, for example 16 A. Optional. When both the power and the current are filled in, the lower one applies."
           }
         },
         "reconfigure": {
@@ -77,7 +84,10 @@
             "source_device": "Device that the entities come from",
             "battery_capacity": "Entity with battery capacity",
             "battery_capacity_kwh": "Usable battery capacity",
-            "phases": "Phases of the on-board charger",
+            "phases": "Phases the car can charge from",
+            "max_power_kw": "Highest charging power (recommended)",
+            "max_current": "Highest charging current (recommended)",
+            "pause_for_phases": "Suspend charging when phases change",
             "response_seconds": "Longest response time"
           },
           "data_description": {
@@ -95,7 +105,11 @@
             "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
             "soc": "{soc_value}",
             "telemetry": "{telemetry_value}",
-            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over."
+            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
+            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
+            "phases": "The phases of the on-board charger from the data of the car. The charger does not use more of them in a session.",
+            "max_power_kw": "AC charging power of the on-board charger from the data of the car, for example 11 kW. Optional. It lowers the current of the charger, or its phases when the lowest current is still too much, and makes calculations and the total limit more precise.",
+            "max_current": "Per phase, for example 16 A. Optional. When both the power and the current are filled in, the lower one applies."
           }
         },
         "states": {
@@ -169,6 +183,7 @@
             "current_control": "Allow control of the current",
             "phases": "Phases",
             "phases_control": "Allow control of phases",
+            "pause_for_phases": "Suspend charging when phases change",
             "source_device": "Device that the entities come from",
             "allow_unknown": "Allow a guest at this charger",
             "idle_minutes": "End the session after a pause of",
@@ -195,7 +210,8 @@
             "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
             "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
             "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
-            "phases_control": "Turn on only when a change of the entity really switches the phases. During charging the integration first suspends charging, switches the phases and then continues.",
+            "phases_control": "Turn on only when a change of the entity really switches the phases.",
+            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
             "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
@@ -218,6 +234,7 @@
             "current_control": "Allow control of the current",
             "phases": "Phases",
             "phases_control": "Allow control of phases",
+            "pause_for_phases": "Suspend charging when phases change",
             "source_device": "Device that the entities come from",
             "allow_unknown": "Allow a guest at this charger",
             "idle_minutes": "End the session after a pause of",
@@ -244,7 +261,8 @@
             "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
             "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
             "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
-            "phases_control": "Turn on only when a change of the entity really switches the phases. During charging the integration first suspends charging, switches the phases and then continues.",
+            "phases_control": "Turn on only when a change of the entity really switches the phases.",
+            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
             "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
@@ -328,6 +346,7 @@
           "limit_reserve_kw": "Reserve",
           "poll_minutes": "Refresh car data while charging every",
           "allow_guest": "Allow a guest",
+          "guest_pause_for_phases": "Suspend charging of a guest when phases change",
           "session_at": "Where to show the charging session"
         },
         "data_description": {
@@ -337,6 +356,7 @@
           "limit_reserve_kw": "This much power stays free.",
           "poll_minutes": "0 turns it off.",
           "allow_guest": "A guest is a car that is not configured here. On: an unidentified car charges as a guest and a Guest device with totals and the last session is created. Off: unidentified charging is stopped.",
+          "guest_pause_for_phases": "It is enough when the guest or the charger has it on. For a car that is not recognized, charging is always suspended.",
           "session_at": "The session has its own device next to its car or charger. \"At both\" creates the same sensors twice and the database stores them twice. At the car, the session shows charging on any charger."
         },
         "sections": {
@@ -639,15 +659,16 @@
     },
     "car_known": {
       "message": "The session at {charger} already has its car: {car}. A car can be selected while charging only when it is unknown."
-    },
-    "phases_while_charging": {
-      "message": "{charger} is charging and cannot be suspended from Home Assistant, so its phases can be changed only after charging ends."
     }
   },
   "issues": {
     "stop_failed": {
       "title": "{charger} does not turn off",
       "description": "Home Assistant repeatedly asked {charger} to stop but its switch did not confirm it. Check the charger; charging may still be running."
+    },
+    "restart_failed": {
+      "title": "{charger}: charging did not continue",
+      "description": "Charging was interrupted for a change of phases and repeated attempts to start it again have failed. Start it at {charger} or in the car."
     }
   },
   "services": {
@@ -786,7 +807,9 @@
     "value_pressed": "Last pressed: {value}",
     "value_unknown": "The current value is not known.",
     "value_unavailable": "The entity is unavailable now.",
-    "value_missing": "The entity is not in Home Assistant."
+    "value_missing": "The entity is not in Home Assistant.",
+    "restart_title": "Charging did not continue",
+    "restart": "{car}, {charger}: charging was interrupted for a change of phases and does not start again. Start it by hand."
   },
   "device": {
     "guest": {

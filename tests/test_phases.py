@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Current and phases as an entity or a value, with control allowed or not."""
 
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 import pytest
 
@@ -103,16 +103,17 @@ async def test_without_session(hass, world, phases):
 
 
 async def test_cannot_be_suspended(hass, world, phases):
-    """Phases are never switched under load."""
+    """A change is never refused: when nothing can suspend charging, the phases change at once."""
     m = await world.setup(car(), _box(only=("connection", "state", "power")))
     await world.plug()
     await world.charge()
     await world.wait(20)
-    assert world.session()
-    with pytest.raises(ServiceValidationError):
-        m.async_set_phases(world.id("A"), 1)
-    await world.wait(60)
-    assert not [call for call in world.calls if call[0] == "phases"]
+    session = world.session()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    await world.wait(10)
+    assert [call for call in world.calls if call[0] == "phases"] == [("phases", "1P")]
+    assert world.session() is session and session.state == "charging" and not m.store.phase_change
 
 
 async def test_outage(hass, world, phases):
@@ -224,3 +225,254 @@ async def test_form(hass, world, phases):
     assert data["entities"]["current_limit"] == "number.a_limit"
     assert "max_current" not in data["settings"] and "phases" not in data["settings"]
     assert data["settings"]["current_control"] and data["settings"]["phases_control"]
+
+
+def _car(name="ONE", *, buttons=("start", "stop"), **settings):
+    result = car(name, **settings)
+    result["data"]["entities"] |= {f"{key}_button": f"button.{name.lower()}_{key}" for key in buttons}
+    return result
+
+
+def _commands(world):
+    kinds = ("turn_off", "turn_on", "press", "phases")
+    return [call for call in world.calls if call[0] in kinds and not str(call[1]).endswith("_poll")]
+
+
+WATCHED = ("connection", "state", "power", "energy_total")
+
+
+@pytest.mark.parametrize(
+    ("at_car", "at_charger", "paused"),
+    [(True, True, True), (True, False, True), (False, True, True), (False, False, False)],
+)
+async def test_either_side_asks_for_pause(world, phases, at_car, at_charger, paused):
+    m = await world.setup(car(pause_for_phases=at_car), _box(pause_for_phases=at_charger))
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    world.calls.clear()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    await world.wait(20)
+    assert _commands(world)[0] == (("turn_off", "switch.a") if paused else ("phases", "1P"))
+    if not paused:
+        assert len(_commands(world)) == 1 and world.session().state == "charging"
+        assert not m.store.phase_change
+
+
+@pytest.mark.parametrize(("option", "paused"), [({}, True), ({"guest_pause_for_phases": False}, False)])
+@pytest.mark.parametrize("known", [True, False])
+async def test_guest_and_unknown_car(world, phases, option, paused, known):
+    """A guest has a setting of its own; for a car that is not recognized charging is always suspended."""
+    m = await world.setup(car(), _box(pause_for_phases=False), **option)
+    await world.plug(None)
+    if known:
+        await world.act("start_charging", charger="A", guest=True)
+    else:
+        world.set("switch.a", "on")
+    await world.charge(None)
+    assert world.session().guest is known
+    world.calls.clear()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    expected = ("turn_off", "switch.a") if paused or not known else ("phases", "1P")
+    assert _commands(world)[0] == expected
+
+
+async def test_interrupted_by_car(hass, world, phases):
+    """The charger cannot be controlled, so the car stops and starts; the session goes on."""
+    m = await world.setup(_car(), _box(only=WATCHED))
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    session = world.session()
+    assert session.started_by == "car"
+    world.calls.clear()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    assert _commands(world) == [("press", "button.one_stop")]
+    # The car is slow, so it is asked again.
+    await world.wait(60)
+    assert _commands(world) == [("press", "button.one_stop")] * 2 and session.state == "limited"
+    world.calls.clear()
+    # The charger may even report the end meanwhile.
+    await world.pause()
+    world.set("sensor.a_state", "end")
+    await world.wait(60)
+    assert _commands(world) == [("phases", "1P"), ("press", "button.one_start")]
+    assert world.session() is session
+    await world.charge()
+    assert session.state == "charging" and session.restart_since is None and not m.store.settling
+
+
+async def test_car_does_not_stop(world, phases):
+    """The car ignores the stop: the phases change after a while anyway and the session continues."""
+    m = await world.setup(_car(), _box(only=WATCHED))
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    session = world.session()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    await world.wait(160)
+    assert not [call for call in world.calls if call[0] == "phases"]
+    await world.wait(80)
+    assert ("phases", "1P") in world.calls and not m.store.phase_change
+    assert world.session() is session and session.state == "charging"
+
+
+@pytest.mark.parametrize("origin", ["charger", "car"])
+async def test_start_returns_to_its_side(hass, world, phases, origin):
+    """The car stops charging; it starts where the session was started, then from the other side."""
+    box = _box(only=(*WATCHED, "switch"))
+    del box["data"]["entities"]["switch"]
+    box["data"]["entities"]["start_button"] = "button.a_start"
+    m = await world.setup(_car(), box)
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    if origin == "car":
+        await world.wait(50)
+    await world.charge()
+    session = world.session()
+    assert session.started_by == origin
+    world.calls.clear()
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    await world.pause()
+    await world.wait(100)
+    first, second = ("a", "one") if origin == "charger" else ("one", "a")
+    assert _commands(world) == [
+        ("press", "button.one_stop"),
+        ("phases", "1P"),
+        ("press", f"button.{first}_start"),
+        ("press", f"button.{second}_start"),
+    ]
+
+
+async def test_failed_restart(hass, world, phases):
+    """It is tried repeatedly and reported, and the session does not end at once."""
+    issues = ir.async_get(hass)
+    m = await world.setup(car(), _box(response_seconds=60), idle_minutes=30)
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    session, issue = world.session(), ("ev_charging", f"restart_failed_{world.id('A')}")
+    m.async_set_phases(world.id("A"), 1)
+    await world.settle()
+    await world.pause()
+    world.silent.add("switch.a")
+    world.calls.clear()
+    await world.wait(120)
+    assert not issues.async_get_issue(*issue)
+    await world.wait(60)
+    assert issues.async_get_issue(*issue) and session.restart_failed and world.session() is session
+    assert _commands(world).count(("turn_on", "switch.a")) >= 3
+    # Started by hand
+    world.set("switch.a", "on")
+    await world.charge()
+    assert not issues.async_get_issue(*issue) and session.state == "charging"
+    assert not session.restart_failed and world.session() is session
+
+
+@pytest.mark.parametrize(("since", "side"), [(0, "charger"), (120, "car")])
+async def test_side_of_external_start(world, since, side):
+    await world.setup(car(), charger())
+    world.set("sensor.a_state", "insert")
+    world.set("switch.a", "on")
+    await world.settle()
+    await world.wait(since)
+    await world.charge()
+    assert world.session().started_by == side
+
+
+@pytest.mark.parametrize(
+    ("limits", "current"),
+    [
+        ({"max_power_kw": 11}, 16),  # 15.94 A, but 11 kW means 16 A
+        ({"max_power_kw": 7.4}, 10),
+        ({"max_current": 13}, 13),
+        ({"max_power_kw": 7.4, "max_current": 9}, 9),
+        ({"max_power_kw": 7.4, "phases": 1}, 16),
+        ({"max_power_kw": 3, "phases": 1}, 13),
+        ({"max_current": 6}, 8),  # below the minimum of the charger the car limits itself
+        ({}, 16),
+    ],
+)
+async def test_current_for_car(hass, world, limits, current):
+    """The charger gets a current the car can take, and the original one after the session."""
+    m = await world.setup(car(**limits), charger())
+
+    def value():
+        return float(hass.states.get("number.a_limit").state)
+
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    assert value() == current
+    if current != 16:
+        assert world.calls.index(("set", current)) < world.calls.index(("turn_on", "switch.a"))
+    await world.charge()
+    number = _find(hass, world, "number", "ONE", "session_current")
+    assert number.native_max_value == current == float(_state(hass, number))
+    # A break does not lower the current further, and a higher request does not exceed the limit.
+    await world.pause()
+    await world.wait(90)
+    assert value() == current
+    await world.charge()
+    m.async_set_requested_current(world.id("A"), 16)
+    await world.wait(90)
+    assert value() == current
+    await world.act("stop_charging", charger="A")
+    await world.pause()
+    await world.wait(30)
+    assert value() == 16
+
+
+async def test_phases_for_car(hass, world, phases):
+    """A single-phase car gets one phase before the start and the charger returns to three afterwards."""
+    m = await world.setup(car(phases=1), _box())
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.wait(30)
+    assert _commands(world)[:2] == [("phases", "1P"), ("turn_on", "switch.a")]
+    await world.charge()
+    assert _find(hass, world, "select", "ONE", "session_phases").options == ["1"]
+    await world.act("stop_charging", charger="A")
+    await world.wait(20)
+    assert _commands(world)[-1] == ("turn_off", "switch.a")  # not under load
+    await world.pause()
+    await world.wait(20)
+    assert _commands(world)[-1] == ("phases", "3P") and not m.store.phase_change
+    assert m.phases(world.id("A")) == 3
+
+
+async def test_running_single_phase_car_is_left(world, phases):
+    """Charging started elsewhere is not interrupted when fewer phases would change nothing."""
+    m = await world.setup(car(phases=1), _box())
+    world.set("switch.a", "on")
+    await world.plug()
+    await world.charge()
+    await world.wait(60)
+    assert world.session().car_id and not _commands(world)
+    assert m._kw_per_amp(world.id("A")) == 0.23
+
+
+async def test_lowest_current_is_too_much(world, phases):
+    """8 A on three phases is 5.5 kW, so a car for 3.7 kW needs a single phase."""
+    m = await world.setup(car(max_power_kw=3.7), _box())
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.wait(30)
+    assert ("phases", "1P") in world.calls and m.phases(world.id("A")) == 1
+    assert m.current_range(world.id("A"))[1] == 16 and ("turn_on", "switch.a") in world.calls
+
+
+async def test_limits_only_in_calculations(world):
+    """Nothing can be controlled, so the limits of the car are only counted with."""
+    m = await world.setup(
+        car(max_power_kw=7.4), charger(current_control=False), limit_mode="fixed", limit_max_kw=9
+    )
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    load = m._load(world.id("A"))
+    assert round(load.max_current * load.kw_per_amp, 1) == 7.5 and ("turn_on", "switch.a") in world.calls
+    assert not [call for call in world.calls if call[0] == "set"]

@@ -32,6 +32,7 @@ from .const import (
     CONF_ALLOW_GUEST,
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
+    CONF_GUEST_PAUSE_FOR_PHASES,
     CONF_LEGACY_ID,
     CONF_LIMIT_ENTITY,
     CONF_LIMIT_INCLUDES_CHARGING,
@@ -39,6 +40,7 @@ from .const import (
     CONF_LIMIT_MODE,
     CONF_LIMIT_RESERVE_KW,
     CONF_NOTIFY,
+    CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
     CONF_POLL_MINUTES,
     CONF_SESSION_AT,
@@ -196,6 +198,9 @@ CAR_SETTINGS: dict[Any, Any] = {
     vol.Optional("battery_capacity_kwh"): _number(0, 250, 0.1, "kWh"),
     **SOURCE_DEVICE,
     vol.Required("phases", default="3"): PHASES,
+    vol.Optional("max_power_kw"): _number(1, 50, 0.1, "kW"),
+    vol.Optional("max_current"): _number(6, 80, 1, "A"),
+    vol.Required(CONF_PAUSE_FOR_PHASES, default=True): selector.BooleanSelector(),
     RESPONSE: _number(10, 1800, 1, "s"),
 }
 CHARGER_SETTINGS: dict[Any, Any] = {
@@ -205,6 +210,7 @@ CHARGER_SETTINGS: dict[Any, Any] = {
     vol.Required(CONF_CURRENT_CONTROL, default=False): selector.BooleanSelector(),
     vol.Required("phases", default="3"): _entity_or(CHARGER_ENTITIES["phases"], PHASES),
     vol.Required(CONF_PHASES_CONTROL, default=False): selector.BooleanSelector(),
+    vol.Required(CONF_PAUSE_FOR_PHASES, default=True): selector.BooleanSelector(),
     **SOURCE_DEVICE,
     vol.Required(GUEST_SETTING, default=True): selector.BooleanSelector(),
     vol.Required("zone", default=HOME_ZONE): selector.EntitySelector(
@@ -307,6 +313,11 @@ class EVChargingOptionsFlow(OptionsFlow):
                 vol.Required(CONF_ALLOW_GUEST, default=guests_allowed(self.config_entry)): (
                     selector.BooleanSelector()
                 ),
+                RequiredField(
+                    CONF_GUEST_PAUSE_FOR_PHASES,
+                    default=True,
+                    visible={"field": CONF_ALLOW_GUEST, "value": True},
+                ): selector.BooleanSelector(),
                 vol.Required(CONF_SESSION_AT, default=SESSION_AT_CAR): _choice(
                     [SESSION_AT_CAR, SESSION_AT_CHARGER, SESSION_AT_BOTH], "session_at"
                 ),

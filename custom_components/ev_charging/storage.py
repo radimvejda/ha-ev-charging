@@ -42,6 +42,8 @@ class SessionStore:
         self.requested: dict[str, float] = {}
         # Phases that wait for charging to stop, by charger
         self.phase_change: dict[str, int] = {}
+        # Chargers where the change only returns phases after a session
+        self.phase_restore: set[str] = set()
         # Last known values of entities that only inform, by charger
         self.known: dict[str, dict[str, float]] = {}
         self.paused: set[str] = set()
@@ -65,6 +67,7 @@ class SessionStore:
         self.targets = data.get("targets", {})
         self.requested = data.get("requested", {})
         self.phase_change = data.get("phase_change", {})
+        self.phase_restore = set(data.get("phase_restore", []))
         self.known = data.get("known", {})
         self.paused = set(data.get("paused", []))
         self.owned = set(data.get("owned", []))
@@ -131,6 +134,7 @@ class SessionStore:
         self.targets = {k: v for k, v in self.targets.items() if k in cars}
         self.requested = {k: v for k, v in self.requested.items() if k in chargers}
         self.phase_change = {k: v for k, v in self.phase_change.items() if k in chargers}
+        self.phase_restore &= chargers
         self.known = {k: v for k, v in self.known.items() if k in chargers}
         self.paused &= chargers
         self.owned &= chargers
@@ -200,6 +204,7 @@ class SessionStore:
             "targets": self.targets,
             "requested": self.requested,
             "phase_change": self.phase_change,
+            "phase_restore": sorted(self.phase_restore),
             "known": self.known,
             "paused": sorted(self.paused),
             "owned": sorted(self.owned),

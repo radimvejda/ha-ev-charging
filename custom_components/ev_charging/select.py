@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
@@ -102,13 +102,24 @@ class ChargerSelect(EVEntity, SelectEntity):
         self.manager.async_assign_charger(self.device_id_key, self._chargers.get(option))
 
 
+def _phase_options(manager: ChargingManager, chargers: Iterable[str]) -> list[str]:
+    """Return phases that suit the car in the session, and those that are set now."""
+    options: set[int] = set()
+    for charger_id in chargers:
+        if choices := manager.phase_choices(charger_id):
+            options.update(manager.allowed_phases(charger_id))
+            if (present := manager.chosen_phases(charger_id)) in choices:
+                options.add(present)
+    return [str(count) for count in sorted(options)]
+
+
 class PhaseSelect(EVEntity, SelectEntity):
     """Number of phases the charger uses."""
 
     @property
     def options(self) -> list[str]:
         """Return numbers of phases that can be set."""
-        return [str(count) for count in self.manager.phase_choices(self.device_id_key)]
+        return _phase_options(self.manager, [self.device_id_key])
 
     @property
     def current_option(self) -> str | None:
@@ -135,7 +146,7 @@ class SessionPhases(SessionEntity, SelectEntity):
     def options(self) -> list[str]:
         """Return numbers of phases that can be set."""
         chargers = [self.session.charger_id] if self.available else self.manager.chargers
-        return sorted({str(count) for key in chargers for count in self.manager.phase_choices(key)})
+        return _phase_options(self.manager, chargers)
 
     @property
     def current_option(self) -> str | None:

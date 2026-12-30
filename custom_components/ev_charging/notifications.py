@@ -112,6 +112,11 @@ class Notifier:
                 tag = f"{DOMAIN}_stop_{charger_id}"
                 self._show(tag, session.id, *self._stop_text(session))
                 valid.add(tag)
+            if session and session.restart_failed and NOTIFY_FAULT in self._events:
+                tag = f"{DOMAIN}_restart_{charger_id}"
+                title = self._text("restart_title")
+                self._show(tag, session.id, title, self._text("restart", **self._names(session)))
+                valid.add(tag)
         for tag in set(self._store.notified) - valid:
             self._clear(tag)
 
@@ -190,6 +195,10 @@ class Notifier:
             if self._info:
                 parts.append(self._energy(record))
         return self._text("fault_title", device=device.name), self._join(parts)
+
+    def _names(self, session: Session) -> dict[str, str]:
+        record = self._manager.describe(session)
+        return {"car": self._car(record), "charger": record["charger"]}
 
     def _start_text(self, session: Session) -> tuple[str, str]:
         record = self._manager.describe(session)
