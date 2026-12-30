@@ -98,6 +98,9 @@ async def test_links_to_running_session(hass, world):
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
     assert link(a) == link(hub) == page(one) and link(b) is link(one) is None
+    # The charger is connected to the session, the session to the car.
+    assert device(a).via_device_id == device(f"{one}_session").id
+    assert device(one).via_device_id is device(hub).via_device_id is None
     changes = []
     hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, changes.append)
     await world.wait(120)
@@ -109,6 +112,16 @@ async def test_links_to_running_session(hass, world):
     assert link(hub) == "homeassistant://config/integrations/integration/ev_charging"
     await world.act("stop_charging", charger="A")
     assert link(a) is None and link(hub) == page("guest")
+    assert device(a).via_device_id is None
+    assert device(b).via_device_id == device("guest_session").id
+
+    # Another choice leaves no link behind.
+    options = {**world.entry.options, "session_at": "both"}
+    hass.config_entries.async_update_entry(world.entry, options=options)
+    await world.settle()
+    assert world.session("B") and link(b) is device(b).via_device_id is None
+    for owner in (one, "guest", a, b):
+        assert device(f"{owner}_session").via_device_id == device(owner).id
 
 
 async def test_links_to_session_at_charger(hass, world):
@@ -120,3 +133,6 @@ async def test_links_to_session_at_charger(hass, world):
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
     assert link(one) == link(world.entry.entry_id) == page(a) and link(a) is None
+    assert device(one).via_device_id == device(f"{a}_session").id and device(a).via_device_id is None
+    await world.act("stop_charging", charger="A")
+    assert link(one) is device(one).via_device_id is None

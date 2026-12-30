@@ -178,7 +178,7 @@ What remains from the charger includes losses. They are taken from the last sess
 
 While charging, a car can be selected only when it is unknown; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
 
-The page of a car or a charger with a session of its own shows it under connected devices. While charging, the **Visit** button of the other one and of **EV Charging** itself opens the running session. When several sessions run, the button of **EV Charging** opens the page of the integration.
+The page of a car or a charger with a session of its own shows it under connected devices. While charging, the other one is connected to the session too: its page shows a link **Connected via**, and the session shows it under connected devices. A device can be connected through only one other, so the session is in the list of connected devices of its owner only; choose "At both" to have one on either side. The **Visit** button of the other one and of **EV Charging** itself opens the running session as well. When several sessions run, the button of **EV Charging** opens the page of the integration.
 
 **Matching a car with a charger.** A car is assigned automatically in three cases:
 

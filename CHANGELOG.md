@@ -6,6 +6,12 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.7.2 (2026-12-30)
+
+### Added
+
+- While charging, the car, the charger or the guest without a session of its own is connected to the running session. Its page has the link **Connected via** with the name of the session, and the session shows it under connected devices. The connection ends with the session.
+
 ## 0.7.1 (2026-12-30)
 
 ### Added
