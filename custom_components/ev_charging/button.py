@@ -34,9 +34,10 @@ async def async_setup_entry(
         if charger.can_stop:
             entities.append(StopButton(manager, charger, "stop"))
         async_add_entities(entities, config_subentry_id=charger.id)
+    for holder in manager.holders.values():
         async_add_entities(
-            [EndSessionButton(manager, charger, "end_session")],
-            config_subentry_id=manager.sessions_subentry_id,
+            [EndSessionButton(manager, holder, "end_session")],
+            config_subentry_id=manager.holder_subentry(holder),
         )
 
 
@@ -64,13 +65,18 @@ class StopButton(EVEntity, ButtonEntity):
         self.manager.async_stop_charging(self.device_id_key)
 
 
-class EndSessionButton(SessionEntity, StopButton):
+class EndSessionButton(SessionEntity, ButtonEntity):
     """End the running session: stop charging and write it to the history."""
 
     @property
     def available(self) -> bool:
         """Return whether a session is running."""
         return self.session is not None
+
+    async def async_press(self) -> None:
+        """Stop the session that is shown."""
+        if session := self.session:
+            self.manager.async_stop_charging(session.charger_id)
 
 
 class StartCarButton(EVEntity, ButtonEntity):

@@ -10,8 +10,10 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
-from .const import DOMAIN, GUEST_ID, SESSION_SUFFIX
+from .const import DOMAIN, GUEST_ID
+from .holders import holder_of, session_of
 from .manager import ChargingManager
+from .models import Session
 
 SEVERAL = f"homeassistant://config/integrations/integration/{DOMAIN}"
 
@@ -27,11 +29,11 @@ class SessionLinks:
 
     @callback
     def attach(self) -> None:
-        """Connect devices with sessions to their chargers; both pages then show the other device."""
-        for charger_id in self._manager.chargers:
-            charger, session = self._device(charger_id), self._device(f"{charger_id}{SESSION_SUFFIX}")
-            if charger and session and session.via_device_id != charger.id:
-                dr.async_get(self._hass).async_update_device(session.id, via_device_id=charger.id)
+        """Connect devices with sessions to their owners; both pages then show the other device."""
+        for holder in self._manager.holders.values():
+            owner, session = self._device(holder.id), self._device(holder.identifier[1])
+            if owner and session and session.via_device_id != owner.id:
+                dr.async_get(self._hass).async_update_device(session.id, via_device_id=owner.id)
 
     @callback
     def update(self) -> None:
@@ -52,18 +54,18 @@ class SessionLinks:
 
     def _links(self) -> dict[str, str | None]:
         manager = self._manager
-        running = list(manager.sessions)
+        owners = [*manager.cars, *manager.chargers, *([GUEST_ID] if manager.guests else [])]
         links: dict[str, str | None] = {}
-        for car_id in manager.cars:
-            links[car_id] = self._link([key for key in running if manager.sessions[key].car_id == car_id])
-        if manager.guests:
-            links[GUEST_ID] = self._link([key for key in running if manager.sessions[key].guest])
-        links[manager.entry.entry_id] = self._link(running)
+        for owner_id in owners:
+            session = session_of(manager, owner_id)
+            # A device with a session of its own is connected to it permanently.
+            links[owner_id] = self._link(session) if session and owner_id not in manager.holders else None
+        running = list(manager.sessions.values())
+        links[manager.entry.entry_id] = SEVERAL if len(running) > 1 else self._link(*running)
         return links
 
-    def _link(self, charger_ids: list[str]) -> str | None:
-        if len(charger_ids) > 1:
-            return SEVERAL
-        if not charger_ids or not (device := self._device(f"{charger_ids[0]}{SESSION_SUFFIX}")):
+    def _link(self, session: Session | None = None) -> str | None:
+        if session is None or (holder := holder_of(self._manager, session)) is None:
             return None
-        return f"homeassistant://config/devices/device/{device.id}"
+        device = self._device(holder.identifier[1])
+        return f"homeassistant://config/devices/device/{device.id}" if device else None

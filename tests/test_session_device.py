@@ -1,15 +1,22 @@
 # Copyright (C) 2026 radimvejda
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Values of the running session have a device of their own."""
+"""The running session has a device of its own next to its car, charger or the guest."""
 
+from types import MappingProxyType
+
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 import pytest
 
-from custom_components.ev_charging.const import SESSION_KEYS
+from custom_components.ev_charging.holders import SESSION_ENTITIES
 
 from .conftest import car, charger
+
+ALL_KEYS = {key for keys in SESSION_ENTITIES.values() for key in keys}
+# The car reports its state of charge and power by itself.
+AT_CHARGER_ONLY = {"session_car", "current_soc", "power_useful"}
 
 
 def _device(hass, world, identifier):
@@ -18,91 +25,226 @@ def _device(hass, world, identifier):
     )
 
 
-def _group(world):
-    return next(s for s in world.entry.subentries.values() if s.subentry_type == "sessions")
+def _keys(hass, world, owner):
+    """Return keys of entities on the device with the session of an owner."""
+    if (device := _device(hass, world, f"{owner}_session")) is None:
+        return None
+    entities = er.async_entries_for_device(er.async_get(hass), device.id)
+    return {entity.unique_id.removeprefix(f"{owner}_"): entity.entity_id for entity in entities}
 
 
-@pytest.mark.parametrize("version", ["0.5", "0.6.0"])
-async def test_entities_move_and_keep_identity(hass, world, caplog, version):
-    """Put everything where older versions had it, then load again."""
+def _value(hass, world, owner, key):
+    return hass.states.get(_keys(hass, world, owner)[key]).state
+
+
+async def _choose(hass, world, choice):
+    options = {**world.entry.options, "session_at": choice}
+    hass.config_entries.async_update_entry(world.entry, options=options)
+    await world.settle()
+
+
+async def test_choice(hass, world, caplog):
+    """Only chosen devices exist and entities return with the same IDs."""
     caplog.set_level("WARNING")
     await world.setup(car(), charger())
-    entities, devices = er.async_get(hass), dr.async_get(hass)
-    entry_id, box = world.entry.entry_id, world.id("A")
+    one, box = world.id("ONE"), world.id("A")
+    entities = er.async_get(hass)
+    assert _device(hass, world, f"{one}_session").name == "ONE session"
+    assert _device(hass, world, f"{one}_session").config_subentry_id == one
+    assert _device(hass, world, "guest_session").name == "Guest session"
+    guest = _device(hass, world, "guest")
+    assert _device(hass, world, "guest_session").config_subentry_id == guest.config_subentry_id
+    at_car, at_guest = _keys(hass, world, one), _keys(hass, world, "guest")
+    assert set(at_car) == ALL_KEYS - AT_CHARGER_ONLY
+    assert "energy_provided" in at_guest and not {
+        "start_soc",
+        "session_target_soc",
+        "energy_needed_useful",
+    } & {*at_guest}
+    assert _keys(hass, world, box) is None
+    entities.async_update_entity(at_car["start_soc"], new_entity_id="sensor.mine")
+    at_car["start_soc"] = "sensor.mine"
     count = len(entities.entities)
-    old, new = _device(hass, world, box), _device(hass, world, f"{box}_session")
-    assert new.name == "A charging session" and new.config_subentry_id == _group(world).subentry_id
-    assert _group(world).title == "Charging sessions"
-    moved = er.async_entries_for_device(entities, new.id)
-    moved = [entity for entity in moved if entity.domain == "sensor"]
-    assert {e.unique_id.removeprefix(f"{box}_") for e in moved} == set(SESSION_KEYS)
 
+    await _choose(hass, world, "charger")
+    at_charger = _keys(hass, world, box)
+    assert set(at_charger) == ALL_KEYS
+    assert _device(hass, world, f"{box}_session").config_subentry_id == box
+    assert _keys(hass, world, one) is None and _keys(hass, world, "guest") is None
+    # Nothing is left without its device.
+    assert all(entity.device_id for entity in entities.entities.values())
+    assert not hass.states.get("sensor.mine")
+
+    await _choose(hass, world, "both")
+    assert _keys(hass, world, one) == at_car and _keys(hass, world, box) == at_charger
+    await _choose(hass, world, "car")
+    assert _keys(hass, world, one) == at_car and _keys(hass, world, "guest") == at_guest
+    assert _keys(hass, world, box) is None and len(entities.entities) == count
+    assert "different config subentry" not in caplog.text
+
+
+async def test_choice_during_session(hass, world):
+    await world.setup(car(), charger())
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    await _choose(hass, world, "both")
+    assert world.session()
+    for owner in (world.id("ONE"), world.id("A")):
+        assert float(_value(hass, world, owner, "start_soc")) == 50
+
+
+@pytest.mark.parametrize("version", ["0.5", "0.6.0", "0.6.1"])
+@pytest.mark.parametrize("choice", ["charger", "car"])
+async def test_upgrade(hass, world, caplog, version, choice):
+    """Put everything where older versions had it, then load again."""
+    caplog.set_level("WARNING")
+    await world.setup(car(), charger(), session_at="both")
+    entities, devices = er.async_get(hass), dr.async_get(hass)
+    entry_id, one, box = world.entry.entry_id, world.id("ONE"), world.id("A")
     garage = ar.async_get(hass).async_create("Garage")
+    old = _device(hass, world, box)
     devices.async_update_device(old.id, area_id=garage.id)
+    at_charger, at_car = _keys(hass, world, box), _keys(hass, world, one)
     assert await hass.config_entries.async_unload(entry_id)
-    ids = {}
-    for entity in moved:
-        key = entity.unique_id.removeprefix(f"{box}_")
-        ids[key] = f"sensor.my_{key}"
-        entities.async_update_entity(
-            entity.entity_id,
-            device_id=old.id,
-            config_subentry_id=box,
-            new_entity_id=ids[key],
-            name=f"My {key}",
-        )
-    devices.async_remove_device(new.id)
-    # The registry would restore the removed device; older versions never had it.
+    for owner in (one, "guest", box):
+        for entity_id in _keys(hass, world, owner).values():
+            entities.async_update_entity(entity_id, device_id=None)
+        devices.async_remove_device(_device(hass, world, f"{owner}_session").id)
+    # The registry would restore removed devices; older versions never had them.
     devices._deleted_devices.clear()
-    hass.config_entries.async_remove_subentry(world.entry, _group(world).subentry_id)
-    if version == "0.6.0":
+
+    place = box
+    if version == "0.6.1":
+        group = ConfigSubentry(
+            data=MappingProxyType({}), subentry_type="sessions", title="Sessions", unique_id="sessions"
+        )
+        hass.config_entries.async_add_subentry(world.entry, group)
+        place = group.subentry_id
+    new = old
+    if version != "0.5":
         new = devices.async_get_or_create(
             config_entry_id=entry_id,
-            config_subentry_id=box,
+            config_subentry_id=place,
             identifiers={("ev_charging", f"{box}_session")},
         )
         devices.async_update_device(new.id, area_id=garage.id, name_by_user="Mine")
-        for entity_id in ids.values():
-            entities.async_update_entity(entity_id, device_id=new.id)
+    for key, entity_id in list(at_charger.items()):
+        at_charger[key] = entity_id.replace(".", ".my_")
+        entities.async_update_entity(
+            entity_id, new_entity_id=at_charger[key], name=f"My {key}", config_subentry_id=place
+        )
+        entities.async_update_entity(at_charger[key], device_id=new.id)
+    # 0.6.1 had some values at the car too.
+    before = {
+        "start_soc": "start_soc",
+        "session_start": "session_start",
+        "expected_end": "expected_end",
+        "session_power_provided": "car_power",
+        "energy_provided": "car_energy",
+    }
+    for key, entity_id in list(at_car.items()):
+        if version != "0.6.1" or key not in before:
+            entities.async_remove(entity_id)
+            del at_car[key]
+            continue
+        at_car[key] = f"sensor.car_{key}"
+        if before[key] != key:
+            entities.async_update_entity(entity_id, new_unique_id=f"{one}_{before[key]}")
+        entities.async_update_entity(
+            entity_id,
+            new_entity_id=at_car[key],
+            device_id=_device(hass, world, one).id,
+        )
+    hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "session_at": choice})
 
+    owner, kept = (box, at_charger) if choice == "charger" else (one, at_car)
     for _ in range(2):  # the second load changes nothing
         assert await hass.config_entries.async_setup(entry_id)
         await world.settle()
-        device = _device(hass, world, f"{box}_session")
-        assert device.config_subentry_id == _group(world).subentry_id
-        assert device.area_id == garage.id and len(entities.entities) == count
-        if version == "0.6.0":
-            assert device.id == new.id and device.name_by_user == "Mine"
-        for key, entity_id in ids.items():
-            entry = entities.async_get(entity_id)
-            assert entry.unique_id == f"{box}_{key}" and entry.name == f"My {key}"
-            assert entry.device_id == device.id
-            assert entry.config_subentry_id == _group(world).subentry_id
-            assert hass.states.get(entity_id)
+        found = _keys(hass, world, owner)
+        assert set(found) == ALL_KEYS - (AT_CHARGER_ONLY if choice == "car" else set())
+        assert found | kept == found
+        device = _device(hass, world, f"{owner}_session")
+        assert device.config_subentry_id == owner
+        if choice == "charger":
+            assert device.area_id == garage.id
+            assert all(entities.async_get(e).name == f"My {key}" for key, e in kept.items())
+            if version != "0.5":
+                assert device.id == new.id and device.name_by_user == "Mine"
+        assert all(hass.states.get(entity_id) for entity_id in found.values())
+        other = one if choice == "charger" else box
+        assert _device(hass, world, f"{other}_session") is None
+        assert not [
+            entity.unique_id
+            for entity in entities.entities.values()
+            if entity.device_id is None
+            or entity.unique_id.endswith(("_car_power", "_car_energy"))
+            or any(entity.unique_id == f"{other}_{key}" for key in ALL_KEYS)
+        ]
+        assert "sessions" not in {s.subentry_type for s in world.entry.subentries.values()}
         assert await hass.config_entries.async_unload(entry_id)
     assert "different config subentry" not in caplog.text
 
-    # Either device can be chosen in an action.
-    assert await hass.config_entries.async_setup(entry_id)
-    for service in world._services:
-        hass.services.async_register(*service)
+
+@pytest.mark.parametrize("choice", ["car", "charger"])
+async def test_device_in_action(hass, world, choice):
+    """The device with the session can be chosen instead of its owner."""
+    await world.setup(car(), charger(), session_at=choice)
+    owner = world.id("ONE" if choice == "car" else "A")
     await world.plug()
-    await world.act("start_charging", charger=device.id)
+    device = _device(hass, world, f"{owner}_session").id
+    await world.act("start_charging", charger=device if choice == "charger" else "A")
     assert world.session()
 
 
-async def test_group_follows_chargers(hass, world):
+async def test_removed_with_owner(hass, world):
     world.add_charger("b")
-    await world.setup(car(), charger(), charger("B"))
-    first, second = world.id("A"), world.id("B")
-    hass.config_entries.async_remove_subentry(world.entry, first)
+    await world.setup(car(), car("Two"), charger(), charger("B"), session_at="both")
+    one, box = world.id("ONE"), world.id("A")
+    for owner in (one, box):
+        hass.config_entries.async_remove_subentry(world.entry, owner)
+        await world.settle()
+        assert _device(hass, world, f"{owner}_session") is None
+    assert _device(hass, world, f"{world.id('Two')}_session")
+    assert _device(hass, world, f"{world.id('B')}_session")
+
+
+async def test_guests(hass, world):
+    """Of two guests at once, the first one is shown until it ends."""
+    world.add_charger("b")
+    await world.setup(car(), charger(), charger("B"), session_at="both")
+    assert _value(hass, world, "guest", "end_session") == "unavailable"
+    for name in ("A", "B"):
+        await world.plug(None, name.lower())
+        await world.act("start_charging", charger=name, guest=True)
+        await world.charge(None, name.lower())
+        await world.wait(60)
+    a, b = world.id("A"), world.id("B")
+
+    def start(owner):
+        return _value(hass, world, owner, "session_start")
+
+    assert start("guest") == start(a) != start(b)
+    assert _value(hass, world, world.id("ONE"), "session_start") == "unknown"
+    await world.act("stop_charging", charger="A")
+    await world.pause(None)
+    await world.wait(30)
+    assert start("guest") == start(b) != "unknown"
+
+
+async def test_unset_counters(hass, world):
+    """Entities that lost their source do not stay unavailable, and return with it."""
+    await world.setup(car(), charger())
+    before = _keys(hass, world, world.id("ONE"))
+    box = world.entry.subentries[world.id("A")]
+    less = {k: v for k, v in box.data["entities"].items() if k not in ("power", "energy_total")}
+    hass.config_entries.async_update_subentry(world.entry, box, data={**box.data, "entities": less})
     await world.settle()
-    assert _device(hass, world, f"{first}_session") is None
-    assert _device(hass, world, f"{second}_session")
-    # A group deleted by hand comes back.
-    hass.config_entries.async_remove_subentry(world.entry, _group(world).subentry_id)
+    gone = {"session_power_provided", "energy_provided", "efficiency"}
+    assert set(before) - set(_keys(hass, world, world.id("ONE"))) == gone
+    box = world.entry.subentries[box.subentry_id]
+    entities = {**less, "power": "sensor.a_power", "energy_total": "sensor.a_energy"}
+    hass.config_entries.async_update_subentry(world.entry, box, data={**box.data, "entities": entities})
     await world.settle()
-    assert _device(hass, world, f"{second}_session").config_subentry_id == _group(world).subentry_id
-    hass.config_entries.async_remove_subentry(world.entry, second)
-    await world.settle()
-    assert not [s for s in world.entry.subentries.values() if s.subentry_type == "sessions"]
+    assert _keys(hass, world, world.id("ONE")) == before

@@ -144,6 +144,19 @@ async def test_slow_car_with_configured_response(world):
     assert m.assigned_car(world.id("A")) == world.id("ONE")
 
 
+async def test_rarely_reporting_car_is_asked_at_once(world):
+    """A car started from its own app sends data every two hours; the charger reports first."""
+    m = await world.setup(car(), charger())
+    await world.plug()
+    await world.wait(1800)
+    before = world.polls
+    await world.charge(None)
+    assert world.session() and world.polls == before + 1
+    world.set("binary_sensor.one_charging", "on")
+    await world.settle()
+    assert m.assigned_car(world.id("A")) == world.id("ONE")
+
+
 @pytest.mark.parametrize(("meters", "matched"), [(0, True), (90, True), (110, False), (580, False)])
 async def test_location_in_selected_zone(world, meters, matched):
     """The selected zone decides exactly as the user drew it."""

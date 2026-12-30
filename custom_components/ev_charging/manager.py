@@ -72,6 +72,7 @@ from .const import (
     AssignMode,
     SessionState,
 )
+from .holders import Holder, session_holders
 from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
 from .models import Car, Charger, CounterPower, Session, guests_allowed
@@ -149,9 +150,8 @@ class ChargingManager:
         self.hass = hass
         self.entry = entry
         self.guests = guests_allowed(entry)
-        # Places of the guest and of the devices with sessions
+        # Place of the guest on the page of the integration
         self.guest_subentry_id: str | None = None
-        self.sessions_subentry_id: str | None = None
         self.cars: dict[str, Car] = {}
         self.chargers: dict[str, Charger] = {}
         for subentry in entry.subentries.values():
@@ -162,6 +162,7 @@ class ChargingManager:
                 if not self.guests:
                     charger = replace(charger, settings={**charger.settings, "allow_unknown": False})
                 self.chargers[charger.id] = charger
+        self.holders = session_holders(self)
         self.store = SessionStore(hass, entry)
         self.charger_rt = {charger_id: ChargerRuntime() for charger_id in self.chargers}
         self.car_rt = {car_id: CarRuntime() for car_id in self.cars}
@@ -1568,11 +1569,13 @@ class ChargingManager:
             return "starting"
         return None if rt.plugged is None else "connected" if rt.plugged else "disconnected"
 
-    def car_power(self, car_id: str) -> float | None:
-        """Return power from the charger of a car in kW, None when it charges on an unknown one."""
-        if session := self.car_session(car_id):
-            return self.provided_power(session.charger_id)
-        return None if self.car_rt[car_id].charging and not self.car_charger(car_id) else 0.0
+    def holder_subentry(self, holder: Holder) -> str:
+        """Return the subentry where the session of a holder belongs."""
+        return self.guest_subentry_id if holder.name is None and self.guest_subentry_id else holder.id
+
+    def charges_elsewhere(self, car_id: str) -> bool:
+        """Return whether a car charges and its charger is not known."""
+        return bool((rt := self.car_rt.get(car_id)) and rt.charging and not self.car_charger(car_id))
 
     def provided_power(self, charger_id: str) -> float | None:
         """Return power delivered by the charger in kW, measured or calculated from its counter."""

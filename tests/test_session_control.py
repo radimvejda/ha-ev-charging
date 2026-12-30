@@ -13,7 +13,11 @@ from .conftest import car, charger
 
 
 def _entity(hass, world, domain, key):
-    entity_id = er.async_get(hass).async_get_entity_id(domain, "ev_charging", f"{world.id('A')}_{key}")
+    """Find an entity at the charger, or at the car, where sessions are by default."""
+    found = er.async_get(hass).async_get_entity_id
+    entity_id = found(domain, "ev_charging", f"{world.id('A')}_{key}") or found(
+        domain, "ev_charging", f"{world.id('ONE')}_{key}"
+    )
     return hass.data[DATA_INSTANCES][domain].get_entity(entity_id)
 
 
@@ -56,7 +60,7 @@ async def test_target_of_session(hass, world):
 
 
 async def test_only_unknown_car_can_be_selected(hass, world):
-    m = await world.setup(car(), car("Two", capacity=60), charger())
+    m = await world.setup(car(), car("Two", capacity=60), charger(), session_at="charger")
     world.set("sensor.two_soc", 30)
     m.async_set_car_target(world.id("Two"), 60)
     # Free choice before the start
@@ -94,7 +98,7 @@ async def test_only_unknown_car_can_be_selected(hass, world):
 
 
 async def test_guest_started_on_purpose_stays(hass, world):
-    await world.setup(car(), charger())
+    await world.setup(car(), charger(), session_at="charger")
     await world.plug(None)
     await world.act("start_charging", charger="A", guest=True)
     await world.charge(None)

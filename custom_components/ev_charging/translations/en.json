@@ -279,13 +279,6 @@
         "user": "The guest is created by the integration according to its main settings"
       },
       "step": {}
-    },
-    "sessions": {
-      "entry_type": "Managed by the integration",
-      "initiate_flow": {
-        "user": "The integration creates this group itself"
-      },
-      "step": {}
     }
   },
   "options": {
@@ -300,7 +293,8 @@
           "limit_includes_charging": "The remaining power already accounts for charging",
           "limit_reserve_kw": "Reserve",
           "poll_minutes": "Refresh car data while charging every",
-          "allow_guest": "Allow a guest"
+          "allow_guest": "Allow a guest",
+          "session_at": "Where to show the charging session"
         },
         "data_description": {
           "limit_max_kw": "The most power that charging may take. In the entity mode it is an optional upper bound.",
@@ -308,7 +302,8 @@
           "limit_includes_charging": "On: the value drops when charging runs, for example a limit minus the house meter. Off: the value does not react to charging.",
           "limit_reserve_kw": "This much power stays free.",
           "poll_minutes": "0 turns it off.",
-          "allow_guest": "A guest is a car that is not configured here. On: an unidentified car charges as a guest and a Guest device with totals and the last session is created. Off: unidentified charging is stopped."
+          "allow_guest": "A guest is a car that is not configured here. On: an unidentified car charges as a guest and a Guest device with totals and the last session is created. Off: unidentified charging is stopped.",
+          "session_at": "The session has its own device next to its car or charger. \"At both\" creates the same sensors twice and the database stores them twice. At the car, the session shows charging on any charger."
         },
         "sections": {
           "notify": {
@@ -366,6 +361,13 @@
         "end": "End of charging",
         "stop_required": "Charging has to be stopped by hand"
       }
+    },
+    "session_at": {
+      "options": {
+        "car": "At the car",
+        "charger": "At the charger",
+        "both": "At both (duplicate sensors)"
+      }
     }
   },
   "entity": {
@@ -391,7 +393,7 @@
         "name": "Requested current"
       },
       "session_target_soc": {
-        "name": "Session target charge"
+        "name": "Target charge"
       }
     },
     "select": {
@@ -446,12 +448,6 @@
           "fault": "Fault"
         }
       },
-      "car_power": {
-        "name": "Power from the charger"
-      },
-      "car_energy": {
-        "name": "Energy from the charger"
-      },
       "car_charger": {
         "name": "Charger"
       },
@@ -471,16 +467,16 @@
         "name": "Car"
       },
       "session_start": {
-        "name": "Session start"
+        "name": "Start"
       },
       "session_duration": {
-        "name": "Session charging time"
+        "name": "Charging time"
       },
       "start_soc": {
-        "name": "Session start charge"
+        "name": "Charge at start"
       },
       "current_soc": {
-        "name": "Session current charge"
+        "name": "Current charge"
       },
       "energy_provided": {
         "name": "Charged from the charger"
@@ -489,7 +485,7 @@
         "name": "Charged to the battery"
       },
       "efficiency": {
-        "name": "Session efficiency"
+        "name": "Efficiency"
       },
       "energy_needed": {
         "name": "Remaining from the charger"
@@ -498,7 +494,7 @@
         "name": "Remaining to the battery"
       },
       "charged_soc": {
-        "name": "Session added charge"
+        "name": "Added charge"
       },
       "remaining_soc": {
         "name": "Remaining charge"
@@ -720,15 +716,17 @@
     "value_pressed": "Last pressed: {value}",
     "value_unknown": "The current value is not known.",
     "value_unavailable": "The entity is unavailable now.",
-    "value_missing": "The entity is not in Home Assistant.",
-    "sessions": "Charging sessions"
+    "value_missing": "The entity is not in Home Assistant."
   },
   "device": {
     "guest": {
       "name": "Guest"
     },
     "session": {
-      "name": "{charger} charging session"
+      "name": "{name} session"
+    },
+    "guest_session": {
+      "name": "Guest session"
     }
   }
 }

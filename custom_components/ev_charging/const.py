@@ -35,27 +35,12 @@ GUEST_ID: Final = "guest"
 # Place of the guest on the page of the integration, created by the integration itself
 SUBENTRY_GUEST: Final = "guest"
 
-# Device with entities of the session on a charger
-SESSION_SUFFIX: Final = "_session"
-SESSION_KEYS: Final = (
-    "session_car",
-    "session_start",
-    "session_duration",
-    "start_soc",
-    "current_soc",
-    "energy_provided",
-    "session_power_provided",
-    "energy_useful",
-    "power_useful",
-    "efficiency",
-    "energy_needed",
-    "energy_needed_useful",
-    "charged_soc",
-    "remaining_soc",
-    "remaining_time",
-    "expected_end",
-)
-# Group of these devices on the page of the integration, created by the integration itself
+# Whose devices show the running session
+CONF_SESSION_AT: Final = "session_at"
+SESSION_AT_CAR: Final = "car"
+SESSION_AT_CHARGER: Final = "charger"
+SESSION_AT_BOTH: Final = "both"
+# Group of the devices with sessions in 0.6.1
 SUBENTRY_SESSIONS: Final = "sessions"
 
 # Load limiter options

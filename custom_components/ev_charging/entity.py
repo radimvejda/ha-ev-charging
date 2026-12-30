@@ -11,7 +11,8 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN, GUEST_ID, SESSION_SUFFIX
+from .const import DOMAIN, GUEST_ID
+from .holders import Holder, session_of
 from .manager import SIGNAL_UPDATE, ChargingManager
 from .models import Car, Charger, Session
 
@@ -58,23 +59,30 @@ class EVEntity(Entity):
 
 
 class SessionEntity(EVEntity):
-    """Entity about charging on a charger, whichever car it is and whoever started it.
+    """Entity about the running session of a car, a charger or the guest.
 
-    Home Assistant keeps entities permanently, so there is one device for all sessions of a charger.
+    Home Assistant keeps entities permanently, so there is one device for all sessions of its owner.
     """
 
-    def __init__(self, manager: ChargingManager, charger: Charger, key: str) -> None:
+    def __init__(self, manager: ChargingManager, holder: Holder, key: str) -> None:
         """Set identity."""
-        super().__init__(manager, charger, key)
+        super().__init__(manager, None, key)
+        self.device_id_key = holder.id
+        self._attr_unique_id = f"{holder.id}_{key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{charger.id}{SESSION_SUFFIX}")},
-            translation_key="session",
-            translation_placeholders={"charger": charger.name},
+            identifiers={holder.identifier},
+            translation_key="session" if holder.name else "guest_session",
+            translation_placeholders={"name": holder.name} if holder.name else {},
             entry_type=DeviceEntryType.SERVICE,
         )
-        # Used only when the device is created: it belongs to the same place as the charger.
+        # Used only when the device is created: it belongs to the same place as its owner.
         device = dr.async_get(manager.hass).async_get_device_by_identifier(
-            (DOMAIN, charger.id), manager.entry.entry_id
+            (DOMAIN, holder.id), manager.entry.entry_id
         )
         if device and device.area_id and (area := ar.async_get(manager.hass).async_get_area(device.area_id)):
             self._attr_device_info["suggested_area"] = area.name
+
+    @property
+    def session(self) -> Session | None:
+        """Return the running session of the owner."""
+        return session_of(self.manager, self.device_id_key)

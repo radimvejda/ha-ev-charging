@@ -127,7 +127,7 @@ The **Disconnected** field can be left empty. Then every state other than connec
 | battery capacity | no estimated end; energy to the battery only from the counter or power of the car |
 | both cable and charging state of the car | you select the car by hand; it is assigned automatically only when it is the only one and guests are forbidden |
 | cable detection of the charger | the car is recognized only once it charges |
-| refresh button | the data the car sends by itself are used |
+| refresh button | the data the car sends by itself are used; when it sends them rarely, a car charged from its own app is recognized late or not at all, and with guests forbidden its charging is then stopped |
 | energy counter of the charger | energy is calculated from power |
 | power of the charger | power is calculated from the energy counter |
 | both counter and power of the charger | no energy from the charger |
@@ -138,18 +138,32 @@ Entities that would have nothing to show are not created.
 
 ## How it works
 
-**Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device named after the charger, for example **Wallbox charging session**. These devices have their own group **Charging sessions** on the page of the integration, which it creates and maintains itself. Each charger has one permanent device, because entities in Home Assistant cannot appear and disappear with every session. Outside charging its values are unknown. Finished sessions are in the history.
+**Devices.** The charger and the car each show their own values, controls and totals. Values of the running session, calculated from both, are on a separate device right next to the car or the charger, for example **My car session**. It is permanent, because entities in Home Assistant cannot appear and disappear with every session. Outside charging the power is 0 and the other values are unknown. Finished sessions are in the history.
 
-The car shows its own progress on whichever charger it is: **Charging status**, **Power from the charger**, **Energy from the charger**, the state of charge at the start, the start and the expected end. A dashboard of the car can use them without knowing which charger it will be. The status changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power is 0 when the car does not charge; the other values are unknown then.
+**Where to show the charging session** is chosen in the main settings:
 
-The session shows its car, which is chosen only at the charger or at the car. **Session target charge** changes the target of this session only. **Target charge** of the car shows the target that applies, so during such a session it shows the changed one and returns to its own value afterwards, which is in the attribute `car_target`. **Session target charge** is available while a car with a known state of charge is charging, and a value the car already has is refused. It also shows what is done and what remains:
+| Choice | Devices | Good for |
+|---|---|---|
+| **At the car** (default) | every car has its session, and so does the **Guest** where guests are allowed | a dashboard of the car: it does not matter which charger the car is on |
+| **At the charger** | every charger has its session, whoever is charging; it also shows the car, its current state of charge and its power to the battery | a dashboard of the charger |
+| **At both** | all of the above | both, but every sensor exists twice and the database stores it twice |
+
+At the car, the session leaves out what the car already reports by itself: the current state of charge and, when it is selected for the car, the power to the battery.
+
+After a change, sessions that are no longer wanted disappear with their entities. When you change it back, they return with the same entity IDs. Entities at the car and at the charger have different IDs, so adjust dashboards and automations.
+
+At the car, values appear once its charger is known. When charging is started from the car, this takes until the car reports it. The start, its state of charge and the energy are taken over from the beginning, but Home Assistant records the history of the sensor only from that moment. The whole course of the power is in **Power from the charger** of the charger itself. Until the car is recognized, its session is shown at the guest where guests are allowed. When several guests charge at once, the guest shows the session that began first, until it ends; to see all of them, show sessions at the charger.
+
+The **Charging status** of the car changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power in its session is unknown then.
+
+**Target charge** of the session changes the target of this session only. **Target charge** of the car shows the target that applies, so during such a session it shows the changed one and returns to its own value afterwards, which is in the attribute `car_target`. The target of the session is available while a car with a known state of charge is charging, and a value the car already has is refused. The session also shows what is done and what remains:
 
 | | Done | Remaining to the target |
 |---|---|---|
 | Energy from the charger | **Charged from the charger** | **Remaining from the charger** |
 | Energy to the battery | **Charged to the battery** | **Remaining to the battery** |
-| State of charge | **Session added charge** | **Remaining charge** |
-| Time | **Session charging time**, without breaks | **Remaining time** |
+| State of charge | **Added charge** | **Remaining charge** |
+| Time | **Charging time**, without breaks | **Remaining time** |
 
 What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging.
 
@@ -157,7 +171,7 @@ What remains from the charger includes losses. They are taken from the last sess
 
 While charging, a car can be selected only when it is unknown; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
 
-The page of the charger shows its session under connected devices. While charging, the pages of the car, the guest and of **EV Charging** itself have the **Visit** button, which opens the running session. When several sessions run, it opens the page of the integration.
+The page of a car or a charger with a session of its own shows it under connected devices. While charging, the **Visit** button of the other one and of **EV Charging** itself opens the running session. When several sessions run, the button of **EV Charging** opens the page of the integration.
 
 **Matching a car with a charger.** A car is assigned automatically in three cases:
 
@@ -187,7 +201,7 @@ Start it with the **Charge a guest** button of the charger, or with the action `
 
 Guests are allowed in the main settings of the integration, by default they are on. They can be forbidden for a particular charger.
 
-- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. It is shown among cars on the page of the integration, but it cannot be edited there and comes back when deleted. The progress is on the **charging session** device of the charger. When you forbid guests, the device disappears and the totals stay stored.
+- Guests allowed: an unidentified car charges and is written to the history as a guest. A **Guest** device is created with the number of sessions, energy from the chargers, charging time and the last session. It is shown among cars on the page of the integration, but it cannot be edited there and comes back when deleted. The progress is on the **Guest session** device, or at the charger, depending on where sessions are shown. When you forbid guests, the device disappears and the totals stay stored.
 - Guests forbidden: unidentified charging is stopped after 5 minutes, or after the longest response time if it is longer. When the power of a car is just being compared, it waits up to 10 minutes. The guest button and option are not shown.
 
 **Location** is not a condition for charging or matching. If you fill it in for a car, a car outside the zone of the charger is not assigned automatically. The zone is selected at the charger, the default is home. Exactly its radius applies, with nothing added. If the GPS in the garage points elsewhere, create a larger zone. It is mainly useful when you also charge the car elsewhere, and for the match in power where guests are allowed. An outdated location can delay the assignment, so leave it empty to begin with.
@@ -260,14 +274,14 @@ Progress of a car with [interval-slider-card](https://github.com/radimvejda/inte
 ```yaml
 type: custom:interval-slider-card
 min: 0
-start: sensor.my_car_session_start_charge
+start: sensor.my_car_session_charge_at_start
 current: sensor.car_battery_level          # the entity of the car itself
-target: number.my_car_target_charge
+target: number.my_car_session_target_charge
 max: 100
 graph:
-  intensity: sensor.my_car_power_from_the_charger
+  intensity: sensor.my_car_session_power_from_the_charger
   start_time: sensor.my_car_session_start
-  end_time: sensor.my_car_expected_end
+  end_time: sensor.my_car_session_expected_end
 ```
 
 A card with the last sessions. Check the entity ID in your installation, it depends on the language Home Assistant had when the entity was created:

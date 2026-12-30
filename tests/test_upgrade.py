@@ -22,7 +22,7 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
         entry_id=old["entry_id"],
         version=old["version"],
         minor_version=old["minor_version"],
-        options=old["options"],
+        options=old["options"] | {"session_at": "charger"},
         subentries_data=[ConfigSubentryData(**sub) for sub in old["subentries"]],
     )
     entry.add_to_hass(hass)
@@ -52,7 +52,7 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
     m = world.manager
 
     # Settings
-    assert dict(entry.options) == old["options"]
+    assert dict(entry.options) == old["options"] | {"session_at": "charger"}
     assert [
         dict(sub.data) for sub in entry.subentries.values() if sub.subentry_type in ("car", "charger")
     ] == [sub["data"] for sub in old["subentries"]]

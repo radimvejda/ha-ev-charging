@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 from . import EVChargingConfigEntry, readings
 from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, AssignMode, SessionState
 from .entity import EVEntity, SessionEntity
+from .holders import Holder
 from .manager import ChargingManager, efficiency
 from .models import Car, Charger, Session
 
@@ -50,8 +51,6 @@ CAR_STATUSES = [
     "stopping",
     "fault",
 ]
-# Values of the session shown at the car too, whichever charger it is on.
-CAR_SESSION_KEYS = ("start_soc", "session_start", "expected_end")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -59,7 +58,6 @@ class SessionSensorDescription(SensorEntityDescription):
     """Sensor whose value comes from the running session."""
 
     value: Callable[[ChargingManager, Session], Any]
-    needs: Callable[[ChargingManager, Charger], bool] = lambda manager, charger: True
 
 
 def _rounded(value: float | None, digits: int = 2) -> float | None:
@@ -103,10 +101,6 @@ def _remaining_time(manager: ChargingManager, session: Session) -> int | None:
     return max(5, round(minutes / 5) * 5)
 
 
-def _any_soc(manager: ChargingManager, charger: Charger) -> bool:
-    return any(car.has("soc") for car in manager.cars.values())
-
-
 def _any_useful(manager: ChargingManager, charger: Charger) -> bool:
     return any(car.measures_energy for car in manager.cars.values())
 
@@ -130,14 +124,12 @@ SESSION_SENSORS = (
     SessionSensorDescription(
         key="start_soc",
         native_unit_of_measurement=PERCENTAGE,
-        needs=_any_soc,
         value=lambda manager, session: session.start_soc,
     ),
     SessionSensorDescription(
         key="current_soc",
         device_class=SensorDeviceClass.BATTERY,
         native_unit_of_measurement=PERCENTAGE,
-        needs=_any_soc,
         value=lambda manager, session: manager.soc(session),
     ),
     SessionSensorDescription(
@@ -145,7 +137,6 @@ SESSION_SENSORS = (
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        needs=lambda manager, charger: charger.measures_energy,
         value=lambda manager, session: _rounded(session.provided.kwh),
     ),
     SessionSensorDescription(
@@ -153,13 +144,11 @@ SESSION_SENSORS = (
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        needs=_any_useful,
         value=lambda manager, session: _rounded(manager.useful_energy(session)[0]),
     ),
     SessionSensorDescription(
         key="efficiency",
         native_unit_of_measurement=PERCENTAGE,
-        needs=lambda manager, charger: charger.measures_energy and _any_useful(manager, charger),
         value=lambda manager, session: efficiency(session.provided.kwh, manager.useful_energy(session)[0]),
     ),
     SessionSensorDescription(
@@ -177,13 +166,11 @@ SESSION_SENSORS = (
     SessionSensorDescription(
         key="charged_soc",
         native_unit_of_measurement=PERCENTAGE,
-        needs=_any_soc,
         value=_charged_soc,
     ),
     SessionSensorDescription(
         key="remaining_soc",
         native_unit_of_measurement=PERCENTAGE,
-        needs=_any_soc,
         value=_remaining_soc,
     ),
     SessionSensorDescription(
@@ -237,17 +224,8 @@ async def async_setup_entry(
             AssignedCarSensor(manager, charger, "assigned_car"),
             LastSessionSensor(manager, charger, "last_session"),
         ]
-        session_entities: list[EVEntity] = []
         if charger.has("power", "energy_total"):
             entities.append(PowerSensor(manager, charger, "power_provided"))
-            session_entities.append(SessionPowerSensor(manager, charger, "session_power_provided"))
-        if any(car.has("battery_power", "energy_total") for car in manager.cars.values()):
-            session_entities.append(UsefulPowerSensor(manager, charger, "power_useful"))
-        session_entities.extend(
-            SessionSensor(manager, charger, description)
-            for description in SESSION_SENSORS
-            if description.needs(manager, charger)
-        )
         entities.extend(
             TotalSensor(manager, charger, description)
             for description in TOTAL_SENSORS
@@ -255,7 +233,6 @@ async def async_setup_entry(
             and (description.key != "energy_useful" or _any_useful(manager, charger))
         )
         async_add_entities(entities, config_subentry_id=charger.id)
-        async_add_entities(session_entities, config_subentry_id=manager.sessions_subentry_id)
 
     for car in manager.cars.values():
         entities = [
@@ -263,18 +240,6 @@ async def async_setup_entry(
             CarChargerSensor(manager, car, "car_charger"),
             LastSessionSensor(manager, car, "last_session"),
         ]
-        entities.extend(
-            CarSessionSensor(manager, car, description)
-            for description in SESSION_SENSORS
-            if description.key in CAR_SESSION_KEYS and (description.key != "start_soc" or car.has("soc"))
-        )
-        if any(charger.measures_energy for charger in manager.chargers.values()):
-            entities.append(CarPowerSensor(manager, car, "car_power"))
-            entities.extend(
-                CarSessionSensor(manager, car, replace(description, key="car_energy"))
-                for description in SESSION_SENSORS
-                if description.key == "energy_provided"
-            )
         entities.extend(
             TotalSensor(manager, car, description)
             for description in TOTAL_SENSORS
@@ -301,6 +266,19 @@ async def async_setup_entry(
             )
         )
         async_add_entities(guest, config_subentry_id=manager.guest_subentry_id)
+
+    for holder in manager.holders.values():
+        values: list[EVEntity] = [
+            SessionSensor(manager, holder, description)
+            for description in SESSION_SENSORS
+            if holder.shows("sensor", description.key)
+        ]
+        values.extend(
+            SessionPowerSensor(manager, holder, key)
+            for key in ("session_power_provided", "power_useful")
+            if holder.shows("sensor", key)
+        )
+        async_add_entities(values, config_subentry_id=manager.holder_subentry(holder))
 
     common: list[EVEntity] = [RecentSessionsSensor(manager, None, "recent_sessions")]
     if entry.options.get(CONF_LIMIT_MODE, LIMIT_OFF) != LIMIT_OFF:
@@ -380,7 +358,7 @@ class CarChargerSensor(EVEntity, SensorEntity):
 
 
 class PowerSensor(EVEntity, SensorEntity):
-    """Power given by the charger or taken by the battery."""
+    """Power given by the charger."""
 
     _attr_device_class = SensorDeviceClass.POWER
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -390,44 +368,48 @@ class PowerSensor(EVEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         """Return power."""
-        if self.translation_key != "power_useful":
-            return _rounded(self.manager.provided_power(self.device_id_key), 3)
-        return _rounded(self.manager.useful_power(self.device_id_key), 3)
+        return _rounded(self.manager.provided_power(self.device_id_key), 3)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Tell whether the value is measured or calculated."""
-        return {
-            "source": self.manager.power_source(self.device_id_key, self.translation_key == "power_useful")
-        }
+        return {"source": self.manager.power_source(self.device_id_key, False)}
 
 
 class SessionPowerSensor(SessionEntity, PowerSensor):
-    """Power given by the charger, next to the other values of its session."""
-
-
-class UsefulPowerSensor(SessionEntity, PowerSensor):
-    """Power taken by the battery of the car being charged."""
-
-
-class CarPowerSensor(EVEntity, SensorEntity):
-    """Power that the charger gives to the car, whichever charger it is."""
-
-    _attr_device_class = SensorDeviceClass.POWER
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
-    _attr_suggested_display_precision = 2
+    """Power given by the charger or taken by the battery in the running session."""
 
     @property
     def native_value(self) -> float | None:
-        """Return the power, 0 when the car does not charge."""
-        return _rounded(self.manager.car_power(self.device_id_key), 3)
+        """Return power, 0 when nothing charges."""
+        if (session := self.session) is None:
+            return None if self.manager.charges_elsewhere(self.device_id_key) else 0.0
+        power = self.manager.useful_power if self._useful else self.manager.provided_power
+        return _rounded(power(session.charger_id), 3)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Tell whether the value is measured or calculated."""
+        if (session := self.session) is None:
+            return None
+        return {"source": self.manager.power_source(session.charger_id, self._useful)}
+
+    @property
+    def _useful(self) -> bool:
+        return self.translation_key == "power_useful"
 
 
-class SessionValue(EVEntity, SensorEntity):
+class SessionSensor(SessionEntity, SensorEntity):
     """Value of the running session; unknown when nothing runs."""
 
     entity_description: SessionSensorDescription
+
+    def __init__(
+        self, manager: ChargingManager, holder: Holder, description: SessionSensorDescription
+    ) -> None:
+        """Set description."""
+        super().__init__(manager, holder, description.key)
+        self.entity_description = description
 
     @property
     def native_value(self) -> Any:
@@ -452,31 +434,6 @@ class SessionValue(EVEntity, SensorEntity):
         if self.entity_description.key == "energy_useful":
             return {"source": self.manager.useful_energy(session)[1]}
         return None
-
-
-class SessionSensor(SessionEntity, SessionValue):
-    """Value on the device of the session."""
-
-    def __init__(
-        self, manager: ChargingManager, charger: Charger, description: SessionSensorDescription
-    ) -> None:
-        """Set description."""
-        super().__init__(manager, charger, description.key)
-        self.entity_description = description
-
-
-class CarSessionSensor(SessionValue):
-    """Value at the car, whichever charger it is on."""
-
-    def __init__(self, manager: ChargingManager, car: Car, description: SessionSensorDescription) -> None:
-        """Set description."""
-        super().__init__(manager, car, description.key)
-        self.entity_description = description
-
-    @property
-    def session(self) -> Session | None:
-        """Return the running session of the car."""
-        return self.manager.car_session(self.device_id_key)
 
 
 class TotalSensor(EVEntity, SensorEntity):

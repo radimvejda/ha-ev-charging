@@ -22,14 +22,15 @@ async def async_setup_entry(
         if car.has("soc"):
             async_add_entities([TargetSoc(manager, car, "target_soc")], config_subentry_id=car.id)
     for charger in manager.chargers.values():
-        if any(car.has("soc") for car in manager.cars.values()):
-            async_add_entities(
-                [SessionTargetSoc(manager, charger, "session_target_soc")],
-                config_subentry_id=manager.sessions_subentry_id,
-            )
         if charger.has("current_limit"):
             async_add_entities(
                 [RequestedCurrent(manager, charger, "requested_current")], config_subentry_id=charger.id
+            )
+    for holder in manager.holders.values():
+        if holder.shows("number", "session_target_soc"):
+            async_add_entities(
+                [SessionTargetSoc(manager, holder, "session_target_soc")],
+                config_subentry_id=manager.holder_subentry(holder),
             )
 
 
@@ -123,4 +124,5 @@ class SessionTargetSoc(SessionEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Change the target."""
-        self.manager.async_set_session_target(self.device_id_key, value)
+        if session := self.session:
+            self.manager.async_set_session_target(session.charger_id, value)

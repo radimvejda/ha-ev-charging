@@ -6,25 +6,15 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
-## 0.7.0 (unreleased)
+## 0.7.0 (2026-12-30)
 
 ### Added
 
+- The charging session shows **Remaining to the battery** in kWh, **Added charge**, **Remaining charge** to the target and **Remaining time** to the expected end, in steps of five minutes.
+- **Where to show the charging session** in the main settings: at the car (default), at the charger, or at both. "At both" creates every sensor twice.
+- The session at the charger shows **Current charge** of the car. The session at the car leaves out this value and the measured power to the battery, because the car has them already.
+- **Guest session**: where sessions are shown at the car, the guest has one too. When several guests charge at once, it shows the one that began first.
 - A car can be recognized by its **power** when the time of events does not decide, for example when two cars start charging at the same moment. Steady power of the charger is compared with the power stored in the battery, with the usual efficiency of the car and the charger taken from history. Cars with similar power are still not guessed, and a manual selection always wins. Where guests are allowed, the location of the car is needed as well.
-
-### Changed
-
-- With guests forbidden, unidentified charging may run up to 10 minutes instead of 5 when the power of a car is just being compared.
-
-### Fixed
-
-- Useful energy of a car with an energy counter includes the time before the car was assigned to a running session.
-
-## 0.6.2 (2026-12-30)
-
-### Added
-
-- The charging session shows **Remaining to the battery** in kWh, **Session added charge**, **Remaining charge** to the target and **Remaining time** to the expected end, in steps of five minutes.
 
 ### Changed
 
@@ -35,6 +25,18 @@ So far the versions have only passed simulated tests, not operation with real de
   - **Provided power** is **Power from the charger**,
   - **Useful power** is **Power to the battery**.
 - The remaining energy and the expected end use the usual efficiency of the car and the charger from history instead of a fixed 90 %, once there are at least three sessions with 10 kWh or more.
+- The charging session is a device right next to its car or charger, for example **My car session**, and the group **Charging sessions** is gone. The default is at the car, so the sessions at chargers and their entities disappear after the update. To keep them under the same entity IDs, choose "At the charger" or "At both"; they return with their IDs.
+- Values of the session that 0.6.1 showed directly at the car have moved to its session. Entity IDs and history are kept. **Energy from the charger** is now **Charged from the charger**.
+- Names of session entities no longer repeat the word session, because the device already has it. Existing entity IDs do not change.
+- The **Visit** button is at the device that has no session of its own.
+- Session entities that have nothing to show, for example after the energy counter was unset, are removed instead of staying unavailable.
+- With guests forbidden, unidentified charging may run up to 10 minutes instead of 5 when the power of a car is just being compared.
+
+### Fixed
+
+- Useful energy of a car with an energy counter includes the time before the car was assigned to a running session.
+
+## 0.6.2 (2026-12-30)
 
 ### Fixed
 

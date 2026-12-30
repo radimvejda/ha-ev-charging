@@ -36,6 +36,7 @@ from .const import (
     CONF_LIMIT_RESERVE_KW,
     CONF_NOTIFY,
     CONF_POLL_MINUTES,
+    CONF_SESSION_AT,
     CONF_SETTINGS,
     CONF_STATES,
     DEFAULT_IDLE_MINUTES,
@@ -55,6 +56,9 @@ from .const import (
     NOTIFY_START,
     NOTIFY_STOP_REQUIRED,
     NOTIFY_TARGETS,
+    SESSION_AT_BOTH,
+    SESSION_AT_CAR,
+    SESSION_AT_CHARGER,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
 )
@@ -241,6 +245,9 @@ class EVChargingOptionsFlow(OptionsFlow):
                 vol.Required(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES): _number(0, 120, 1, "min"),
                 vol.Required(CONF_ALLOW_GUEST, default=guests_allowed(self.config_entry)): (
                     selector.BooleanSelector()
+                ),
+                vol.Required(CONF_SESSION_AT, default=SESSION_AT_CAR): _choice(
+                    [SESSION_AT_CAR, SESSION_AT_CHARGER, SESSION_AT_BOTH], "session_at"
                 ),
                 vol.Required(CONF_NOTIFY): section(notify_schema, {"collapsed": False}),
             }

@@ -279,13 +279,6 @@
         "user": "Hosta vytváří integrace podle hlavního nastavení"
       },
       "step": {}
-    },
-    "sessions": {
-      "entry_type": "Spravuje integrace",
-      "initiate_flow": {
-        "user": "Integrace tuto skupinu vytváří sama"
-      },
-      "step": {}
     }
   },
   "options": {
@@ -300,7 +293,8 @@
           "limit_includes_charging": "Zbývající výkon už započítává nabíjení",
           "limit_reserve_kw": "Rezerva",
           "poll_minutes": "Při nabíjení aktualizovat data vozu každých",
-          "allow_guest": "Povolit hosta"
+          "allow_guest": "Povolit hosta",
+          "session_at": "Kde ukázat nabíjecí relaci"
         },
         "data_description": {
           "limit_max_kw": "Nejvyšší příkon, který si nabíjení smí vzít. U režimu podle entity je to nepovinný strop.",
@@ -308,7 +302,8 @@
           "limit_includes_charging": "Zapnuto: hodnota při nabíjení klesá, například limit minus měření na přívodu domu. Vypnuto: hodnota na nabíjení nereaguje.",
           "limit_reserve_kw": "Tolik výkonu zůstane volných.",
           "poll_minutes": "0 funkci vypne.",
-          "allow_guest": "Host je vůz, který tu není nastavený. Zapnuto: nerozpoznaný vůz se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví."
+          "allow_guest": "Host je vůz, který tu není nastavený. Zapnuto: nerozpoznaný vůz se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví.",
+          "session_at": "Relace má vlastní zařízení hned vedle svého vozu nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozu relace ukazuje nabíjení na kterékoli nabíječce."
         },
         "sections": {
           "notify": {
@@ -366,6 +361,13 @@
         "end": "Konec nabíjení",
         "stop_required": "Nabíjení je nutné zastavit ručně"
       }
+    },
+    "session_at": {
+      "options": {
+        "car": "U vozu",
+        "charger": "U nabíječky",
+        "both": "U obou (zdvojené senzory)"
+      }
     }
   },
   "entity": {
@@ -391,7 +393,7 @@
         "name": "Požadovaný proud"
       },
       "session_target_soc": {
-        "name": "Cílové SOC relace"
+        "name": "Cílové SOC"
       }
     },
     "select": {
@@ -445,12 +447,6 @@
           "stopping": "Zastavuje se",
           "fault": "Chyba"
         }
-      },
-      "car_power": {
-        "name": "Výkon z nabíječky"
-      },
-      "car_energy": {
-        "name": "Energie z nabíječky"
       },
       "car_charger": {
         "name": "Nabíječka"
@@ -720,15 +716,17 @@
     "value_pressed": "Naposledy stisknuto: {value}",
     "value_unknown": "Aktuální hodnota není známá.",
     "value_unavailable": "Entita je teď nedostupná.",
-    "value_missing": "Entita v Home Assistantu není.",
-    "sessions": "Nabíjecí relace"
+    "value_missing": "Entita v Home Assistantu není."
   },
   "device": {
     "guest": {
       "name": "Host"
     },
     "session": {
-      "name": "Nabíjecí relace {charger}"
+      "name": "Relace {name}"
+    },
+    "guest_session": {
+      "name": "Relace Host"
     }
   }
 }
