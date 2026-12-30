@@ -22,94 +22,190 @@
           "title": "Add car",
           "description": "Only the name is required. Functions without the needed entity are left out. Power or an energy counter is enough for power and energy stored to the battery. The other one is calculated.",
           "data": {
-            "name": "Name",
-            "soc": "State of charge",
-            "plugged_in": "Cable detection",
-            "charging": "Charging detection",
-            "fault": "Entity with a fault",
-            "battery_power": "Battery power",
-            "energy_total": "Counter of energy charged to the battery",
-            "telemetry": "Time of last telemetry",
-            "force_poll": "Refresh telemetry",
-            "tracker": "Location",
-            "start_button": "Start charging",
-            "stop_button": "Stop charging",
-            "source_device": "Device that the entities come from",
-            "battery_capacity": "Entity with battery capacity",
-            "battery_capacity_kwh": "Usable battery capacity",
-            "phases": "Phases the car can charge from",
-            "max_power_kw": "Highest charging power (recommended)",
-            "max_current": "Highest charging current (recommended)",
-            "pause_for_phases": "Suspend charging when phases change",
-            "response_seconds": "Longest response time"
+            "name": "Name"
           },
-          "data_description": {
-            "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
-            "charging": "{charging_value}Only decides whether charging is in progress.",
-            "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
-            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
-            "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
-            "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
-            "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
-            "stop_button": "{stop_button_value}Used only when the charger cannot be turned off.",
-            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
-            "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}",
-            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
-            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
-            "phases": "The phases of the on-board charger from the data of the car. The charger does not use more of them in a session.",
-            "max_power_kw": "AC charging power of the on-board charger from the data of the car, for example 11 kW. Optional. It lowers the current of the charger, or its phases when the lowest current is still too much, and makes calculations and the total limit more precise.",
-            "max_current": "Per phase, for example 16 A. Optional. When both the power and the current are filled in, the lower one applies."
+          "sections": {
+            "battery": {
+              "name": "Battery",
+              "description": "State of charge, capacity and energy to the battery.",
+              "data": {
+                "soc": "State of charge",
+                "battery_capacity": "Entity with battery capacity",
+                "battery_capacity_kwh": "Usable battery capacity",
+                "battery_power": "Battery power",
+                "energy_total": "Counter of energy charged to the battery"
+              },
+              "data_description": {
+                "soc": "{soc_value}",
+                "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
+                "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
+                "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+                "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
+              }
+            },
+            "detection": {
+              "name": "Cable and charging",
+              "description": "How the car reports a connected cable, charging and a fault.",
+              "data": {
+                "plugged_in": "Cable detection",
+                "charging": "Charging detection",
+                "fault": "Entity with a fault"
+              },
+              "data_description": {
+                "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
+                "charging": "{charging_value}Only decides whether charging is in progress.",
+                "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
+              }
+            },
+            "limits": {
+              "name": "Phases and limits",
+              "description": "What the car can take. The charger does not exceed it in a session.",
+              "data": {
+                "phases": "Phases the car can charge from",
+                "max_power_kw": "Highest charging power (recommended)",
+                "max_current": "Highest charging current (recommended)",
+                "pause_for_phases": "Suspend charging when phases change"
+              },
+              "data_description": {
+                "phases": "The phases of the on-board charger from the data of the car. The charger does not use more of them in a session.",
+                "max_power_kw": "AC charging power of the on-board charger from the data of the car, for example 11 kW. Optional. It lowers the current of the charger, or its phases when the lowest current is still too much, and makes calculations and the total limit more precise.",
+                "max_current": "Per phase, for example 16 A. Optional. When both the power and the current are filled in, the lower one applies.",
+                "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once."
+              }
+            },
+            "control": {
+              "name": "Start and stop",
+              "description": "Used when the charger alone is not enough.",
+              "data": {
+                "start_button": "Start charging",
+                "stop_button": "Stop charging"
+              },
+              "data_description": {
+                "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
+                "stop_button": "{stop_button_value}Used only when the charger cannot be turned off."
+              }
+            },
+            "telemetry_data": {
+              "name": "Freshness of data",
+              "description": "How old the data of the car are and how to ask for new ones.",
+              "data": {
+                "telemetry": "Time of last telemetry",
+                "force_poll": "Refresh telemetry",
+                "response_seconds": "Longest response time"
+              },
+              "data_description": {
+                "telemetry": "{telemetry_value}",
+                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+                "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+              }
+            },
+            "more": {
+              "name": "More",
+              "description": "The source device and the location.",
+              "data": {
+                "source_device": "Device that the entities come from",
+                "tracker": "Location"
+              },
+              "data_description": {
+                "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
+                "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked."
+              }
+            }
           }
         },
         "reconfigure": {
           "title": "Change",
           "description": "Only the name is required. Functions without the needed entity are left out. Power or an energy counter is enough for power and energy stored to the battery. The other one is calculated.",
           "data": {
-            "name": "Name",
-            "soc": "State of charge",
-            "plugged_in": "Cable detection",
-            "charging": "Charging detection",
-            "fault": "Entity with a fault",
-            "battery_power": "Battery power",
-            "energy_total": "Counter of energy charged to the battery",
-            "telemetry": "Time of last telemetry",
-            "force_poll": "Refresh telemetry",
-            "tracker": "Location",
-            "start_button": "Start charging",
-            "stop_button": "Stop charging",
-            "source_device": "Device that the entities come from",
-            "battery_capacity": "Entity with battery capacity",
-            "battery_capacity_kwh": "Usable battery capacity",
-            "phases": "Phases the car can charge from",
-            "max_power_kw": "Highest charging power (recommended)",
-            "max_current": "Highest charging current (recommended)",
-            "pause_for_phases": "Suspend charging when phases change",
-            "response_seconds": "Longest response time"
+            "name": "Name"
           },
-          "data_description": {
-            "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
-            "charging": "{charging_value}Only decides whether charging is in progress.",
-            "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
-            "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
-            "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
-            "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked.",
-            "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
-            "stop_button": "{stop_button_value}Used only when the charger cannot be turned off.",
-            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
-            "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}",
-            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
-            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
-            "phases": "The phases of the on-board charger from the data of the car. The charger does not use more of them in a session.",
-            "max_power_kw": "AC charging power of the on-board charger from the data of the car, for example 11 kW. Optional. It lowers the current of the charger, or its phases when the lowest current is still too much, and makes calculations and the total limit more precise.",
-            "max_current": "Per phase, for example 16 A. Optional. When both the power and the current are filled in, the lower one applies."
+          "sections": {
+            "battery": {
+              "name": "Battery",
+              "description": "State of charge, capacity and energy to the battery.",
+              "data": {
+                "soc": "State of charge",
+                "battery_capacity": "Entity with battery capacity",
+                "battery_capacity_kwh": "Usable battery capacity",
+                "battery_power": "Battery power",
+                "energy_total": "Counter of energy charged to the battery"
+              },
+              "data_description": {
+                "soc": "{soc_value}",
+                "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
+                "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
+                "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+                "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
+              }
+            },
+            "detection": {
+              "name": "Cable and charging",
+              "description": "How the car reports a connected cable, charging and a fault.",
+              "data": {
+                "plugged_in": "Cable detection",
+                "charging": "Charging detection",
+                "fault": "Entity with a fault"
+              },
+              "data_description": {
+                "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
+                "charging": "{charging_value}Only decides whether charging is in progress.",
+                "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
+              }
+            },
+            "limits": {
+              "name": "Phases and limits",
+              "description": "What the car can take. The charger does not exceed it in a session.",
+              "data": {
+                "phases": "Phases the car can charge from",
+                "max_power_kw": "Highest charging power (recommended)",
+                "max_current": "Highest charging current (recommended)",
+                "pause_for_phases": "Suspend charging when phases change"
+              },
+              "data_description": {
+                "phases": "The phases of the on-board charger from the data of the car. The charger does not use more of them in a session.",
+                "max_power_kw": "AC charging power of the on-board charger from the data of the car, for example 11 kW. Optional. It lowers the current of the charger, or its phases when the lowest current is still too much, and makes calculations and the total limit more precise.",
+                "max_current": "Per phase, for example 16 A. Optional. When both the power and the current are filled in, the lower one applies.",
+                "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once."
+              }
+            },
+            "control": {
+              "name": "Start and stop",
+              "description": "Used when the charger alone is not enough.",
+              "data": {
+                "start_button": "Start charging",
+                "stop_button": "Stop charging"
+              },
+              "data_description": {
+                "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
+                "stop_button": "{stop_button_value}Used only when the charger cannot be turned off."
+              }
+            },
+            "telemetry_data": {
+              "name": "Freshness of data",
+              "description": "How old the data of the car are and how to ask for new ones.",
+              "data": {
+                "telemetry": "Time of last telemetry",
+                "force_poll": "Refresh telemetry",
+                "response_seconds": "Longest response time"
+              },
+              "data_description": {
+                "telemetry": "{telemetry_value}",
+                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+                "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+              }
+            },
+            "more": {
+              "name": "More",
+              "description": "The source device and the location.",
+              "data": {
+                "source_device": "Device that the entities come from",
+                "tracker": "Location"
+              },
+              "data_description": {
+                "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
+                "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked."
+              }
+            }
           }
         },
         "states": {
@@ -168,102 +264,198 @@
           "title": "Add charger",
           "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed. One value is enough for power and energy: current power, total kWh or kWh of the session. The others are calculated.",
           "data": {
-            "name": "Name",
-            "switch": "Charger switch",
-            "start_button": "Start button",
-            "stop_button": "Stop button",
-            "connection": "Cable detection",
-            "state": "Charging detection",
-            "fault": "Entity with a fault",
-            "power": "Power",
-            "energy_total": "Energy counter (total or per session)",
-            "current": "Current",
-            "voltage": "Voltage",
-            "current_limit": "Charging current",
-            "current_control": "Allow control of the current",
-            "phases": "Phases",
-            "phases_control": "Allow control of phases",
-            "pause_for_phases": "Suspend charging when phases change",
-            "source_device": "Device that the entities come from",
-            "allow_unknown": "Allow a guest at this charger",
-            "idle_minutes": "End the session after a pause of",
-            "max_minutes": "Longest charging time",
-            "response_seconds": "Longest response time",
-            "zone": "Zone of the charger"
+            "name": "Name"
           },
-          "data_description": {
-            "connection": "{connection_value}Only decides whether the cable is connected.",
-            "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-            "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "idle_minutes": "0 turns it off.",
-            "max_minutes": "0 means no limit.",
-            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
-            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
-            "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step.",
-            "switch": "{switch_value}",
-            "current": "{current_value}",
-            "voltage": "{voltage_value}",
-            "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
-            "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
-            "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
-            "phases_control": "Turn on only when a change of the entity really switches the phases.",
-            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
-            "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
+          "sections": {
+            "control": {
+              "name": "Start and stop",
+              "description": "Without a switch or buttons the integration only watches.",
+              "data": {
+                "switch": "Charger switch",
+                "start_button": "Start button",
+                "stop_button": "Stop button"
+              },
+              "data_description": {
+                "switch": "{switch_value}",
+                "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
+                "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected."
+              }
+            },
+            "detection": {
+              "name": "Cable and charging",
+              "description": "How the charger reports a connected cable, charging and a fault.",
+              "data": {
+                "connection": "Cable detection",
+                "state": "Charging detection",
+                "fault": "Entity with a fault"
+              },
+              "data_description": {
+                "connection": "{connection_value}Only decides whether the cable is connected.",
+                "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
+                "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+              }
+            },
+            "metering": {
+              "name": "Power and energy",
+              "description": "Power or an energy counter is enough, the other one is calculated.",
+              "data": {
+                "power": "Power",
+                "energy_total": "Energy counter (total or per session)",
+                "current": "Current",
+                "voltage": "Voltage"
+              },
+              "data_description": {
+                "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+                "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+                "current": "{current_value}",
+                "voltage": "{voltage_value}"
+              }
+            },
+            "supply": {
+              "name": "Current and phases",
+              "description": "What the charger offers and whether it can be controlled.",
+              "data": {
+                "current_limit": "Charging current",
+                "current_control": "Allow control of the current",
+                "phases": "Phases",
+                "phases_control": "Allow control of phases",
+                "pause_for_phases": "Suspend charging when phases change"
+              },
+              "data_description": {
+                "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
+                "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
+                "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
+                "phases_control": "Turn on only when a change of the entity really switches the phases.",
+                "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once."
+              }
+            },
+            "session": {
+              "name": "Charging session",
+              "description": "When a session ends and who may charge.",
+              "data": {
+                "allow_unknown": "Allow a guest at this charger",
+                "idle_minutes": "End the session after a pause of",
+                "max_minutes": "Longest charging time"
+              },
+              "data_description": {
+                "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
+                "idle_minutes": "0 turns it off.",
+                "max_minutes": "0 means no limit."
+              }
+            },
+            "more": {
+              "name": "More",
+              "description": "The source device, the zone and the response time.",
+              "data": {
+                "source_device": "Device that the entities come from",
+                "zone": "Zone of the charger",
+                "response_seconds": "Longest response time"
+              },
+              "data_description": {
+                "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
+                "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
+                "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+              }
+            }
           }
         },
         "reconfigure": {
           "title": "Change",
           "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed. One value is enough for power and energy: current power, total kWh or kWh of the session. The others are calculated.",
           "data": {
-            "name": "Name",
-            "switch": "Charger switch",
-            "start_button": "Start button",
-            "stop_button": "Stop button",
-            "connection": "Cable detection",
-            "state": "Charging detection",
-            "fault": "Entity with a fault",
-            "power": "Power",
-            "energy_total": "Energy counter (total or per session)",
-            "current": "Current",
-            "voltage": "Voltage",
-            "current_limit": "Charging current",
-            "current_control": "Allow control of the current",
-            "phases": "Phases",
-            "phases_control": "Allow control of phases",
-            "pause_for_phases": "Suspend charging when phases change",
-            "source_device": "Device that the entities come from",
-            "allow_unknown": "Allow a guest at this charger",
-            "idle_minutes": "End the session after a pause of",
-            "max_minutes": "Longest charging time",
-            "response_seconds": "Longest response time",
-            "zone": "Zone of the charger"
+            "name": "Name"
           },
-          "data_description": {
-            "connection": "{connection_value}Only decides whether the cable is connected.",
-            "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-            "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
-            "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "idle_minutes": "0 turns it off.",
-            "max_minutes": "0 means no limit.",
-            "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
-            "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
-            "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
-            "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
-            "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step.",
-            "switch": "{switch_value}",
-            "current": "{current_value}",
-            "voltage": "{voltage_value}",
-            "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
-            "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
-            "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
-            "phases_control": "Turn on only when a change of the entity really switches the phases.",
-            "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once.",
-            "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
+          "sections": {
+            "control": {
+              "name": "Start and stop",
+              "description": "Without a switch or buttons the integration only watches.",
+              "data": {
+                "switch": "Charger switch",
+                "start_button": "Start button",
+                "stop_button": "Stop button"
+              },
+              "data_description": {
+                "switch": "{switch_value}",
+                "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
+                "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected."
+              }
+            },
+            "detection": {
+              "name": "Cable and charging",
+              "description": "How the charger reports a connected cable, charging and a fault.",
+              "data": {
+                "connection": "Cable detection",
+                "state": "Charging detection",
+                "fault": "Entity with a fault"
+              },
+              "data_description": {
+                "connection": "{connection_value}Only decides whether the cable is connected.",
+                "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
+                "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+              }
+            },
+            "metering": {
+              "name": "Power and energy",
+              "description": "Power or an energy counter is enough, the other one is calculated.",
+              "data": {
+                "power": "Power",
+                "energy_total": "Energy counter (total or per session)",
+                "current": "Current",
+                "voltage": "Voltage"
+              },
+              "data_description": {
+                "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
+                "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
+                "current": "{current_value}",
+                "voltage": "{voltage_value}"
+              }
+            },
+            "supply": {
+              "name": "Current and phases",
+              "description": "What the charger offers and whether it can be controlled.",
+              "data": {
+                "current_limit": "Charging current",
+                "current_control": "Allow control of the current",
+                "phases": "Phases",
+                "phases_control": "Allow control of phases",
+                "pause_for_phases": "Suspend charging when phases change"
+              },
+              "data_description": {
+                "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
+                "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
+                "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
+                "phases_control": "Turn on only when a change of the entity really switches the phases.",
+                "pause_for_phases": "On: before the charger changes the number of phases, charging is suspended and then continues in the same session. It is enough when the car or the charger has it on. Turn it off only when the manufacturer allows a change during charging. If neither the charger nor the car can be stopped and started again from Home Assistant, the phases change at once."
+              }
+            },
+            "session": {
+              "name": "Charging session",
+              "description": "When a session ends and who may charge.",
+              "data": {
+                "allow_unknown": "Allow a guest at this charger",
+                "idle_minutes": "End the session after a pause of",
+                "max_minutes": "Longest charging time"
+              },
+              "data_description": {
+                "allow_unknown": "Off: unidentified charging is stopped at this charger. On: the last remaining pair of a car and a charger is not matched automatically, because it could be a guest.",
+                "idle_minutes": "0 turns it off.",
+                "max_minutes": "0 means no limit."
+              }
+            },
+            "more": {
+              "name": "More",
+              "description": "The source device, the zone and the response time.",
+              "data": {
+                "source_device": "Device that the entities come from",
+                "zone": "Zone of the charger",
+                "response_seconds": "Longest response time"
+              },
+              "data_description": {
+                "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
+                "zone": "Used only for cars with a location. A car outside this zone is not matched to the charger automatically.",
+                "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+              }
+            }
           }
         },
         "states": {
@@ -320,8 +512,8 @@
         "charger_signal_required": "Select at least a switch, charging detection, power or current.",
         "own_device": "Select a device of another integration, not of this one.",
         "device_used": "This device is already selected for another car or charger.",
-        "value_required": "Select an entity or enter a value.",
-        "control_requires_entity": "Control needs an entity that Home Assistant can change.",
+        "value_required": "Select an entity or enter a value for both the current and the phases.",
+        "control_requires_entity": "Allowed control needs an entity that Home Assistant can change, for the current or the phases.",
         "phases_required": "To control phases, choose the states for at least two numbers of phases."
       }
     },
@@ -338,28 +530,47 @@
       "init": {
         "title": "Common options",
         "description": "The limiter shares power between chargers. It does not replace a circuit breaker or protection in the charger.",
-        "data": {
-          "limit_mode": "Limit of total charging power",
-          "limit_max_kw": "Highest power for charging",
-          "limit_entity": "Entity with remaining power",
-          "limit_includes_charging": "The remaining power already accounts for charging",
-          "limit_reserve_kw": "Reserve",
-          "poll_minutes": "Refresh car data while charging every",
-          "allow_guest": "Allow a guest",
-          "guest_pause_for_phases": "Suspend charging of a guest when phases change",
-          "session_at": "Where to show the charging session"
-        },
-        "data_description": {
-          "limit_max_kw": "The most power that charging may take. In the entity mode it is an optional upper bound.",
-          "limit_entity": "How many kW or W can still be taken. A negative value means that the limit is exceeded.",
-          "limit_includes_charging": "On: the value drops when charging runs, for example a limit minus the house meter. Off: the value does not react to charging.",
-          "limit_reserve_kw": "This much power stays free.",
-          "poll_minutes": "0 turns it off.",
-          "allow_guest": "A guest is a car that is not configured here. On: an unidentified car charges as a guest and a Guest device with totals and the last session is created. Off: unidentified charging is stopped.",
-          "guest_pause_for_phases": "It is enough when the guest or the charger has it on. For a car that is not recognized, charging is always suspended.",
-          "session_at": "The session has its own device next to its car or charger. \"At both\" creates the same sensors twice and the database stores them twice. At the car, the session shows charging on any charger."
-        },
         "sections": {
+          "limit": {
+            "name": "Total power limit",
+            "data": {
+              "limit_mode": "Limit of total charging power",
+              "limit_entity": "Entity with remaining power",
+              "limit_includes_charging": "The remaining power already accounts for charging",
+              "limit_reserve_kw": "Reserve",
+              "limit_max_kw": "Highest power for charging"
+            },
+            "data_description": {
+              "limit_entity": "How many kW or W can still be taken. A negative value means that the limit is exceeded.",
+              "limit_includes_charging": "On: the value drops when charging runs, for example a limit minus the house meter. Off: the value does not react to charging.",
+              "limit_reserve_kw": "This much power stays free.",
+              "limit_max_kw": "The most power that charging may take. In the entity mode it is an optional upper bound."
+            }
+          },
+          "sessions": {
+            "name": "Charging sessions",
+            "description": "Where they are shown and how often the data of the car are refreshed.",
+            "data": {
+              "session_at": "Where to show the charging session",
+              "poll_minutes": "Refresh car data while charging every"
+            },
+            "data_description": {
+              "session_at": "The session has its own device next to its car or charger. \"At both\" creates the same sensors twice and the database stores them twice. At the car, the session shows charging on any charger.",
+              "poll_minutes": "0 turns it off."
+            }
+          },
+          "guests": {
+            "name": "Guest",
+            "description": "A car that is not set up here.",
+            "data": {
+              "allow_guest": "Allow a guest",
+              "guest_pause_for_phases": "Suspend charging of a guest when phases change"
+            },
+            "data_description": {
+              "allow_guest": "A guest is a car that is not configured here. On: an unidentified car charges as a guest and a Guest device with totals and the last session is created. Off: unidentified charging is stopped.",
+              "guest_pause_for_phases": "It is enough when the guest or the charger has it on. For a car that is not recognized, charging is always suspended."
+            }
+          },
           "notify": {
             "name": "Notifications",
             "description": "A fault of a charger or a fault of a car that prevents charging ends charging and does not allow a new one. A notification disappears once it no longer applies.",

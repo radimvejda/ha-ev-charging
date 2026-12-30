@@ -8,7 +8,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from .conftest import car, charger
+from .conftest import car, charger, fields_of, filled
 
 
 @pytest.fixture
@@ -51,7 +51,10 @@ def _own(hass, world, identifier):
 async def _form(hass, world):
     """Open the form of the car and return its flow with the device it offers."""
     flow = await world.entry.start_subentry_reconfigure_flow(hass, world.id("ONE"))
-    offered = {str(key): (key.description or {}).get("suggested_value") for key in flow["data_schema"].schema}
+    offered = {
+        name: (key.description or {}).get("suggested_value")
+        for name, (key, _) in fields_of(flow["data_schema"]).items()
+    }
     return flow["flow_id"], offered
 
 
@@ -60,7 +63,7 @@ async def _save(hass, world, flow_id, offered, device_id):
     if device_id:
         data["source_device"] = device_id
     configure = hass.config_entries.subentries.async_configure
-    result = await configure(flow_id, data)
+    result = await configure(flow_id, filled("car", **data))
     if result.get("errors"):
         return result["errors"]
     states = {
@@ -95,7 +98,7 @@ async def test_choice(hass, world, source, hass_ws_client):
     assert offered["source_device"] == source["main"]
     assert await _linked(hass, hass_ws_client, one.id) == [] and one.model is None
     own = _own(hass, world, world.id("A")).id
-    assert await _save(hass, world, flow_id, offered, own) == {"source_device": "own_device"}
+    assert await _save(hass, world, flow_id, offered, own) == {"more": "own_device"}
     assert await _save(hass, world, flow_id, offered, source["gps"]) is None
     assert await _linked(hass, hass_ws_client, one.id) == [source["gps"]]
     assert await _linked(hass, hass_ws_client, source["gps"]) == [one.id]
@@ -122,7 +125,7 @@ async def test_used_device(hass, world, source):
     await world.setup(car(), charger(source_device=source["main"]))
     flow_id, offered = await _form(hass, world)
     result = await _save(hass, world, flow_id, offered, source["main"])
-    assert result == {"source_device": "device_used"}
+    assert result == {"more": "device_used"}
 
 
 async def test_link_with_session(hass, world, source):

@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.ev_charging.states import guess_phases
 
-from .conftest import car, charger
+from .conftest import car, charger, filled
 
 STATES = {"phases_1": ["1P"], "phases_2": [], "phases_3": ["3P"]}
 
@@ -186,14 +186,14 @@ async def test_form(hass, world, phases):
     async def submit(**changes):
         flow = await manager.async_init((world.entry.entry_id, "charger"), context={"source": "user"})
         data = {"name": "New", "switch": "switch.new"} | changes
-        return await manager.async_configure(flow["flow_id"], data)
+        return await manager.async_configure(flow["flow_id"], filled("charger", **data))
 
     result = await submit(current_limit={"active_choice": "entity"})
-    assert result["errors"] == {"current_limit": "value_required"}
+    assert result["errors"] == {"supply": "value_required"}
     result = await submit(current_limit=16, current_control=True)
-    assert result["errors"] == {"current_control": "control_requires_entity"}
+    assert result["errors"] == {"supply": "control_requires_entity"}
     result = await submit(phases="sensor.phases", phases_control=True)
-    assert result["errors"] == {"phases_control": "control_requires_entity"}
+    assert result["errors"] == {"supply": "control_requires_entity"}
 
     def stored(name):
         return next(dict(s.data) for s in world.entry.subentries.values() if s.title == name)

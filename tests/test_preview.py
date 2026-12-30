@@ -6,7 +6,7 @@ import pytest
 
 from custom_components.ev_charging.config_flow import CAR_ENTITIES, CHARGER_ENTITIES
 
-from .conftest import car, charger
+from .conftest import car, charger, filled
 
 
 async def _open(hass, world, kind, name=None):
@@ -56,7 +56,7 @@ async def test_values_of_new_device_are_in_next_step(hass, world):
     world.set("sensor.one_soc", 64, unit_of_measurement="%")
     data = {"name": "X", "phases": "3", "response_seconds": 180, "soc": "sensor.one_soc"}
     data["plugged_in"] = "binary_sensor.one_plug"
-    result = await hass.config_entries.subentries.async_configure(result["flow_id"], data)
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], filled("car", **data))
     assert result["step_id"] == "states"
     assert result["description_placeholders"]["values"] == "\n\n- **State of charge:** 64%"
 
@@ -69,7 +69,7 @@ async def test_buttons_are_left_out_of_next_step(hass, world):
     flow = await _open(hass, world, "car", "ONE")
     entities = world.entry.subentries[world.id("ONE")].data["entities"]
     result = await hass.config_entries.subentries.async_configure(
-        flow["flow_id"], {"name": "ONE", "phases": "3", **entities}
+        flow["flow_id"], filled("car", name="ONE", phases="3", **entities)
     )
     values = result["description_placeholders"]["values"]
     assert "**Time of last telemetry:**" in values and "2026-12-29" in values

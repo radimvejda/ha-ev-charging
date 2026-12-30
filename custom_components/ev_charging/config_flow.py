@@ -70,6 +70,15 @@ from .const import (
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
 )
+from .form_sections import (
+    CAR_SECTIONS,
+    CHARGER_SECTIONS,
+    OPTION_SECTIONS,
+    arrange,
+    flatten,
+    section_errors,
+    section_of,
+)
 from .links import is_own, main_device
 from .models import guests_allowed
 from .preview import async_texts, async_values
@@ -256,6 +265,7 @@ class EVChargingOptionsFlow(OptionsFlow):
         """Edit options."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = flatten(OPTION_SECTIONS, user_input)
             mode = user_input[CONF_LIMIT_MODE]
             if mode == LIMIT_FIXED and not user_input.get(CONF_LIMIT_MAX_KW):
                 errors[CONF_LIMIT_MAX_KW] = "limit_required"
@@ -263,7 +273,7 @@ class EVChargingOptionsFlow(OptionsFlow):
                 errors[CONF_LIMIT_ENTITY] = "entity_required"
             elif (notify := user_input[CONF_NOTIFY])[NOTIFY_ENABLED]:
                 if not notify.get(NOTIFY_TARGETS) and not notify.get(NOTIFY_PANEL):
-                    errors["base"] = "recipient_required"
+                    errors[CONF_NOTIFY] = "recipient_required"
             else:
                 # Turning notifications off does not forget how they were set.
                 notify = {**self.config_entry.options.get(CONF_NOTIFY, {}), NOTIFY_ENABLED: False}
@@ -292,6 +302,7 @@ class EVChargingOptionsFlow(OptionsFlow):
                 RequiredField(NOTIFY_SESSION_INFO, default=True, visible=enabled): selector.BooleanSelector(),
             }
         )
+        errors = section_errors(OPTION_SECTIONS, errors)
         schema = vol.Schema(
             {
                 vol.Required(CONF_LIMIT_MODE, default=LIMIT_OFF): _choice(
@@ -321,12 +332,16 @@ class EVChargingOptionsFlow(OptionsFlow):
                 vol.Required(CONF_SESSION_AT, default=SESSION_AT_CAR): _choice(
                     [SESSION_AT_CAR, SESSION_AT_CHARGER, SESSION_AT_BOTH], "session_at"
                 ),
-                vol.Required(CONF_NOTIFY): section(notify_schema, {"collapsed": False}),
+                vol.Required(CONF_NOTIFY): section(notify_schema, {"collapsed": CONF_NOTIFY not in errors}),
             }
         )
+        filled = self.add_suggested_values_to_schema(schema, user_input or self.config_entry.options)
+        fields = arrange(OPTION_SECTIONS, filled.schema, {"limit", *errors})
+        # Notifications have been a section of their own from the beginning and stay the last one.
+        fields |= {key: fields.pop(key) for key in list(fields) if key == CONF_NOTIFY}
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(schema, user_input or self.config_entry.options),
+            data_schema=vol.Schema(fields),
             errors=errors,
         )
 
@@ -337,6 +352,8 @@ class DeviceFlow(ConfigSubentryFlow):
     entity_domains: Mapping[str, list[str]]
     settings: Mapping[Any, Any]
     state_keys: Mapping[str, list[str]]
+    sections: Mapping[str, list[str]]
+    expanded: tuple[str, ...]
     # Entities that are of no use once another one is selected.
     replaced_by: Mapping[str, str] = {}
     # Fields with an entity or a value, and the setting in which the value is stored.
@@ -410,6 +427,7 @@ class DeviceFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = flatten(self.sections, user_input)
             name = user_input[CONF_NAME].strip()
             own_id = self._reconfigure_subentry_id if self.source == SOURCE_RECONFIGURE else None
             if not name:
@@ -467,14 +485,18 @@ class DeviceFlow(ConfigSubentryFlow):
             },
         }
         values = await async_values(self.hass, self.entity_domains, self._selected(filled))
+        expanded = {*self.expanded, *section_errors(self.sections, errors)}
+        if "base" in errors:
+            expanded.update(self.sections)
+        fields = self.add_suggested_values_to_schema(vol.Schema(schema), filled).schema
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), filled),
+            data_schema=vol.Schema(arrange(self.sections, fields, expanded)),
             # Each stands before the help of its field, as a paragraph of its own.
             description_placeholders={
                 f"{key}_value": f"{text}\n\n" if text else "" for key, text in values.items()
             },
-            errors=errors,
+            errors=section_errors(self.sections, errors),
         )
 
     def _selected(self, values: Mapping[str, Any]) -> dict[str, str]:
@@ -520,8 +542,9 @@ class DeviceFlow(ConfigSubentryFlow):
         ]
         values = await async_values(self.hass, others, self._entities, bare=True)
         labels = await async_texts(self.hass, "config_subentries")
+        step = f"{self._subentry_type}.step.user.sections"
         lines = [
-            f"- **{labels[f'{self._subentry_type}.step.user.data.{key}']}:** {text}"
+            f"- **{labels[f'{step}.{section_of(self.sections, key)}.data.{key}']}:** {text}"
             for key, text in values.items()
             if text
         ]
@@ -736,6 +759,8 @@ class CarFlow(DeviceFlow):
 
     entity_domains = CAR_ENTITIES
     settings = CAR_SETTINGS
+    sections = CAR_SECTIONS
+    expanded = ("battery", "detection")
     state_keys = {
         "plugged_in": [CONNECTED, DISCONNECTED, FAULT],
         "charging": [CHARGING, FAULT],
@@ -759,6 +784,8 @@ class ChargerFlow(DeviceFlow):
 
     entity_domains = CHARGER_ENTITIES
     settings = CHARGER_SETTINGS
+    sections = CHARGER_SECTIONS
+    expanded = ("control", "detection")
     replaced_by = {"start_button": "switch", "stop_button": "switch"}
     state_keys = {
         "connection": [CONNECTED, DISCONNECTED, FAULT],

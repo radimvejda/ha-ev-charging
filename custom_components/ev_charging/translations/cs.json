@@ -22,94 +22,190 @@
           "title": "Přidat vozidlo",
           "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají. Na výkon a energii do baterie stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
           "data": {
-            "name": "Název",
-            "soc": "Stav baterie (SOC)",
-            "plugged_in": "Detekce kabelu",
-            "charging": "Detekce nabíjení",
-            "fault": "Entita s chybou",
-            "battery_power": "Výkon do baterie",
-            "energy_total": "Čítač energie nabité do baterie",
-            "telemetry": "Čas poslední telemetrie",
-            "force_poll": "Vynutit aktualizaci dat",
-            "tracker": "Poloha",
-            "start_button": "Spustit nabíjení",
-            "stop_button": "Zastavit nabíjení",
-            "source_device": "Zařízení, ze kterého entity pocházejí",
-            "battery_capacity": "Entita s kapacitou baterie",
-            "battery_capacity_kwh": "Využitelná kapacita baterie",
-            "phases": "Kolik fází vozidlo při nabíjení využije",
-            "max_power_kw": "Nejvyšší nabíjecí výkon (doporučeno)",
-            "max_current": "Nejvyšší nabíjecí proud (doporučeno)",
-            "pause_for_phases": "Pozastavit nabíjení při změně fází",
-            "response_seconds": "Nejdelší odezva"
+            "name": "Název"
           },
-          "data_description": {
-            "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
-            "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
-            "battery_capacity": "{battery_capacity_value}Nepovinné. Současná využitelná kapacita plně nabité baterie, která s věkem klesá, v kWh nebo Wh. Lze vybrat i zdraví baterie (SOH) v %, to se vynásobí kapacitou zadanou níže. Nevybírej energii, která v baterii právě zbývá.",
-            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač. Když je vybraná i entita s kapacitou, platí číslo jen do její první známé hodnoty. U entity v % zadej kapacitu nové baterie.",
-            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
-            "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
-            "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
-            "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
-            "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}",
-            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
-            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
-            "phases": "Fáze palubní nabíječky podle technických údajů vozidla. Nabíječka jich v relaci nepoužije víc.",
-            "max_power_kw": "Výkon palubní nabíječky pro střídavé nabíjení podle technických údajů vozidla, například 11 kW. Nepovinné. Sníží proud nabíječky, a když nestačí ani nejnižší proud, i počet fází. Zpřesní také výpočty a limit celkového příkonu.",
-            "max_current": "Na jednu fázi, například 16 A. Nepovinné. Když vyplníš výkon i proud, platí nižší z nich."
+          "sections": {
+            "battery": {
+              "name": "Baterie",
+              "description": "Stav, kapacita a energie do baterie.",
+              "data": {
+                "soc": "Stav baterie (SOC)",
+                "battery_capacity": "Entita s kapacitou baterie",
+                "battery_capacity_kwh": "Využitelná kapacita baterie",
+                "battery_power": "Výkon do baterie",
+                "energy_total": "Čítač energie nabité do baterie"
+              },
+              "data_description": {
+                "soc": "{soc_value}",
+                "battery_capacity": "{battery_capacity_value}Nepovinné. Současná využitelná kapacita plně nabité baterie, která s věkem klesá, v kWh nebo Wh. Lze vybrat i zdraví baterie (SOH) v %, to se vynásobí kapacitou zadanou níže. Nevybírej energii, která v baterii právě zbývá.",
+                "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač. Když je vybraná i entita s kapacitou, platí číslo jen do její první známé hodnoty. U entity v % zadej kapacitu nové baterie.",
+                "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+                "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná."
+              }
+            },
+            "detection": {
+              "name": "Kabel a nabíjení",
+              "description": "Jak vozidlo hlásí připojený kabel, nabíjení a chybu.",
+              "data": {
+                "plugged_in": "Detekce kabelu",
+                "charging": "Detekce nabíjení",
+                "fault": "Entita s chybou"
+              },
+              "data_description": {
+                "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
+                "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
+                "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří."
+              }
+            },
+            "limits": {
+              "name": "Fáze a limity",
+              "description": "Co vozidlo zvládne. Nabíječka to v relaci nepřekročí.",
+              "data": {
+                "phases": "Kolik fází vozidlo při nabíjení využije",
+                "max_power_kw": "Nejvyšší nabíjecí výkon (doporučeno)",
+                "max_current": "Nejvyšší nabíjecí proud (doporučeno)",
+                "pause_for_phases": "Pozastavit nabíjení při změně fází"
+              },
+              "data_description": {
+                "phases": "Fáze palubní nabíječky podle technických údajů vozidla. Nabíječka jich v relaci nepoužije víc.",
+                "max_power_kw": "Výkon palubní nabíječky pro střídavé nabíjení podle technických údajů vozidla, například 11 kW. Nepovinné. Sníží proud nabíječky, a když nestačí ani nejnižší proud, i počet fází. Zpřesní také výpočty a limit celkového příkonu.",
+                "max_current": "Na jednu fázi, například 16 A. Nepovinné. Když vyplníš výkon i proud, platí nižší z nich.",
+                "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou."
+              }
+            },
+            "control": {
+              "name": "Spuštění a zastavení",
+              "description": "Použije se, když samotná nabíječka nestačí.",
+              "data": {
+                "start_button": "Spustit nabíjení",
+                "stop_button": "Zastavit nabíjení"
+              },
+              "data_description": {
+                "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
+                "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka."
+              }
+            },
+            "telemetry_data": {
+              "name": "Aktuálnost dat",
+              "description": "Jak stará data vozidla jsou a jak si říct o nová.",
+              "data": {
+                "telemetry": "Čas poslední telemetrie",
+                "force_poll": "Vynutit aktualizaci dat",
+                "response_seconds": "Nejdelší odezva"
+              },
+              "data_description": {
+                "telemetry": "{telemetry_value}",
+                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+                "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
+              }
+            },
+            "more": {
+              "name": "Další nastavení",
+              "description": "Zdrojové zařízení a poloha.",
+              "data": {
+                "source_device": "Zařízení, ze kterého entity pocházejí",
+                "tracker": "Poloha"
+              },
+              "data_description": {
+                "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
+                "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje."
+              }
+            }
           }
         },
         "reconfigure": {
           "title": "Upravit",
           "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají. Na výkon a energii do baterie stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
           "data": {
-            "name": "Název",
-            "soc": "Stav baterie (SOC)",
-            "plugged_in": "Detekce kabelu",
-            "charging": "Detekce nabíjení",
-            "fault": "Entita s chybou",
-            "battery_power": "Výkon do baterie",
-            "energy_total": "Čítač energie nabité do baterie",
-            "telemetry": "Čas poslední telemetrie",
-            "force_poll": "Vynutit aktualizaci dat",
-            "tracker": "Poloha",
-            "start_button": "Spustit nabíjení",
-            "stop_button": "Zastavit nabíjení",
-            "source_device": "Zařízení, ze kterého entity pocházejí",
-            "battery_capacity": "Entita s kapacitou baterie",
-            "battery_capacity_kwh": "Využitelná kapacita baterie",
-            "phases": "Kolik fází vozidlo při nabíjení využije",
-            "max_power_kw": "Nejvyšší nabíjecí výkon (doporučeno)",
-            "max_current": "Nejvyšší nabíjecí proud (doporučeno)",
-            "pause_for_phases": "Pozastavit nabíjení při změně fází",
-            "response_seconds": "Nejdelší odezva"
+            "name": "Název"
           },
-          "data_description": {
-            "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
-            "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
-            "battery_capacity": "{battery_capacity_value}Nepovinné. Současná využitelná kapacita plně nabité baterie, která s věkem klesá, v kWh nebo Wh. Lze vybrat i zdraví baterie (SOH) v %, to se vynásobí kapacitou zadanou níže. Nevybírej energii, která v baterii právě zbývá.",
-            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač. Když je vybraná i entita s kapacitou, platí číslo jen do její první známé hodnoty. U entity v % zadej kapacitu nové baterie.",
-            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
-            "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
-            "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
-            "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
-            "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}",
-            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
-            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
-            "phases": "Fáze palubní nabíječky podle technických údajů vozidla. Nabíječka jich v relaci nepoužije víc.",
-            "max_power_kw": "Výkon palubní nabíječky pro střídavé nabíjení podle technických údajů vozidla, například 11 kW. Nepovinné. Sníží proud nabíječky, a když nestačí ani nejnižší proud, i počet fází. Zpřesní také výpočty a limit celkového příkonu.",
-            "max_current": "Na jednu fázi, například 16 A. Nepovinné. Když vyplníš výkon i proud, platí nižší z nich."
+          "sections": {
+            "battery": {
+              "name": "Baterie",
+              "description": "Stav, kapacita a energie do baterie.",
+              "data": {
+                "soc": "Stav baterie (SOC)",
+                "battery_capacity": "Entita s kapacitou baterie",
+                "battery_capacity_kwh": "Využitelná kapacita baterie",
+                "battery_power": "Výkon do baterie",
+                "energy_total": "Čítač energie nabité do baterie"
+              },
+              "data_description": {
+                "soc": "{soc_value}",
+                "battery_capacity": "{battery_capacity_value}Nepovinné. Současná využitelná kapacita plně nabité baterie, která s věkem klesá, v kWh nebo Wh. Lze vybrat i zdraví baterie (SOH) v %, to se vynásobí kapacitou zadanou níže. Nevybírej energii, která v baterii právě zbývá.",
+                "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač. Když je vybraná i entita s kapacitou, platí číslo jen do její první známé hodnoty. U entity v % zadej kapacitu nové baterie.",
+                "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+                "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná."
+              }
+            },
+            "detection": {
+              "name": "Kabel a nabíjení",
+              "description": "Jak vozidlo hlásí připojený kabel, nabíjení a chybu.",
+              "data": {
+                "plugged_in": "Detekce kabelu",
+                "charging": "Detekce nabíjení",
+                "fault": "Entita s chybou"
+              },
+              "data_description": {
+                "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
+                "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
+                "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří."
+              }
+            },
+            "limits": {
+              "name": "Fáze a limity",
+              "description": "Co vozidlo zvládne. Nabíječka to v relaci nepřekročí.",
+              "data": {
+                "phases": "Kolik fází vozidlo při nabíjení využije",
+                "max_power_kw": "Nejvyšší nabíjecí výkon (doporučeno)",
+                "max_current": "Nejvyšší nabíjecí proud (doporučeno)",
+                "pause_for_phases": "Pozastavit nabíjení při změně fází"
+              },
+              "data_description": {
+                "phases": "Fáze palubní nabíječky podle technických údajů vozidla. Nabíječka jich v relaci nepoužije víc.",
+                "max_power_kw": "Výkon palubní nabíječky pro střídavé nabíjení podle technických údajů vozidla, například 11 kW. Nepovinné. Sníží proud nabíječky, a když nestačí ani nejnižší proud, i počet fází. Zpřesní také výpočty a limit celkového příkonu.",
+                "max_current": "Na jednu fázi, například 16 A. Nepovinné. Když vyplníš výkon i proud, platí nižší z nich.",
+                "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou."
+              }
+            },
+            "control": {
+              "name": "Spuštění a zastavení",
+              "description": "Použije se, když samotná nabíječka nestačí.",
+              "data": {
+                "start_button": "Spustit nabíjení",
+                "stop_button": "Zastavit nabíjení"
+              },
+              "data_description": {
+                "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
+                "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka."
+              }
+            },
+            "telemetry_data": {
+              "name": "Aktuálnost dat",
+              "description": "Jak stará data vozidla jsou a jak si říct o nová.",
+              "data": {
+                "telemetry": "Čas poslední telemetrie",
+                "force_poll": "Vynutit aktualizaci dat",
+                "response_seconds": "Nejdelší odezva"
+              },
+              "data_description": {
+                "telemetry": "{telemetry_value}",
+                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+                "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
+              }
+            },
+            "more": {
+              "name": "Další nastavení",
+              "description": "Zdrojové zařízení a poloha.",
+              "data": {
+                "source_device": "Zařízení, ze kterého entity pocházejí",
+                "tracker": "Poloha"
+              },
+              "data_description": {
+                "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
+                "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje."
+              }
+            }
           }
         },
         "states": {
@@ -168,102 +264,198 @@
           "title": "Přidat nabíječku",
           "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud. Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá.",
           "data": {
-            "name": "Název",
-            "switch": "Spínač nabíječky",
-            "start_button": "Tlačítko start",
-            "stop_button": "Tlačítko stop",
-            "connection": "Detekce kabelu",
-            "state": "Detekce nabíjení",
-            "fault": "Entita s chybou",
-            "power": "Výkon",
-            "energy_total": "Čítač energie (celkový nebo za relaci)",
-            "current": "Proud",
-            "voltage": "Napětí",
-            "current_limit": "Nabíjecí proud",
-            "current_control": "Povolit ovládání proudu",
-            "phases": "Fáze",
-            "phases_control": "Povolit ovládání fází",
-            "pause_for_phases": "Pozastavit nabíjení při změně fází",
-            "source_device": "Zařízení, ze kterého entity pocházejí",
-            "allow_unknown": "Povolit hosta na této nabíječce",
-            "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
-            "max_minutes": "Nejdelší doba nabíjení",
-            "response_seconds": "Nejdelší odezva",
-            "zone": "Zóna nabíječky"
+            "name": "Název"
           },
-          "data_description": {
-            "connection": "{connection_value}Určuje jen to, zda je kabel připojený.",
-            "state": "{state_value}Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
-            "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "idle_minutes": "0 funkci vypne.",
-            "max_minutes": "0 znamená bez omezení.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
-            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
-            "zone": "Použije se jen u vozidel s vyplněnou polohou. Vozidlo mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
-            "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
-            "switch": "{switch_value}",
-            "current": "{current_value}",
-            "voltage": "{voltage_value}",
-            "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
-            "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
-            "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
-            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze.",
-            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
-            "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
+          "sections": {
+            "control": {
+              "name": "Spuštění a zastavení",
+              "description": "Bez spínače nebo tlačítek integrace jen sleduje.",
+              "data": {
+                "switch": "Spínač nabíječky",
+                "start_button": "Tlačítko start",
+                "stop_button": "Tlačítko stop"
+              },
+              "data_description": {
+                "switch": "{switch_value}",
+                "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+                "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje."
+              }
+            },
+            "detection": {
+              "name": "Kabel a nabíjení",
+              "description": "Jak nabíječka hlásí připojený kabel, nabíjení a chybu.",
+              "data": {
+                "connection": "Detekce kabelu",
+                "state": "Detekce nabíjení",
+                "fault": "Entita s chybou"
+              },
+              "data_description": {
+                "connection": "{connection_value}Určuje jen to, zda je kabel připojený.",
+                "state": "{state_value}Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
+                "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
+              }
+            },
+            "metering": {
+              "name": "Výkon a energie",
+              "description": "Stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
+              "data": {
+                "power": "Výkon",
+                "energy_total": "Čítač energie (celkový nebo za relaci)",
+                "current": "Proud",
+                "voltage": "Napětí"
+              },
+              "data_description": {
+                "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+                "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+                "current": "{current_value}",
+                "voltage": "{voltage_value}"
+              }
+            },
+            "supply": {
+              "name": "Proud a fáze",
+              "description": "Co nabíječka nabízí a zda to jde ovládat.",
+              "data": {
+                "current_limit": "Nabíjecí proud",
+                "current_control": "Povolit ovládání proudu",
+                "phases": "Fáze",
+                "phases_control": "Povolit ovládání fází",
+                "pause_for_phases": "Pozastavit nabíjení při změně fází"
+              },
+              "data_description": {
+                "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
+                "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
+                "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
+                "phases_control": "Zapni, jen když změna entity opravdu přepne fáze.",
+                "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou."
+              }
+            },
+            "session": {
+              "name": "Nabíjecí relace",
+              "description": "Kdy relace skončí a kdo smí nabíjet.",
+              "data": {
+                "allow_unknown": "Povolit hosta na této nabíječce",
+                "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
+                "max_minutes": "Nejdelší doba nabíjení"
+              },
+              "data_description": {
+                "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
+                "idle_minutes": "0 funkci vypne.",
+                "max_minutes": "0 znamená bez omezení."
+              }
+            },
+            "more": {
+              "name": "Další nastavení",
+              "description": "Zdrojové zařízení, zóna a odezva.",
+              "data": {
+                "source_device": "Zařízení, ze kterého entity pocházejí",
+                "zone": "Zóna nabíječky",
+                "response_seconds": "Nejdelší odezva"
+              },
+              "data_description": {
+                "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
+                "zone": "Použije se jen u vozidel s vyplněnou polohou. Vozidlo mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
+                "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
+              }
+            }
           }
         },
         "reconfigure": {
           "title": "Upravit",
           "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud. Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá.",
           "data": {
-            "name": "Název",
-            "switch": "Spínač nabíječky",
-            "start_button": "Tlačítko start",
-            "stop_button": "Tlačítko stop",
-            "connection": "Detekce kabelu",
-            "state": "Detekce nabíjení",
-            "fault": "Entita s chybou",
-            "power": "Výkon",
-            "energy_total": "Čítač energie (celkový nebo za relaci)",
-            "current": "Proud",
-            "voltage": "Napětí",
-            "current_limit": "Nabíjecí proud",
-            "current_control": "Povolit ovládání proudu",
-            "phases": "Fáze",
-            "phases_control": "Povolit ovládání fází",
-            "pause_for_phases": "Pozastavit nabíjení při změně fází",
-            "source_device": "Zařízení, ze kterého entity pocházejí",
-            "allow_unknown": "Povolit hosta na této nabíječce",
-            "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
-            "max_minutes": "Nejdelší doba nabíjení",
-            "response_seconds": "Nejdelší odezva",
-            "zone": "Zóna nabíječky"
+            "name": "Název"
           },
-          "data_description": {
-            "connection": "{connection_value}Určuje jen to, zda je kabel připojený.",
-            "state": "{state_value}Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
-            "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
-            "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "idle_minutes": "0 funkci vypne.",
-            "max_minutes": "0 znamená bez omezení.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
-            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
-            "zone": "Použije se jen u vozidel s vyplněnou polohou. Vozidlo mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
-            "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
-            "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
-            "switch": "{switch_value}",
-            "current": "{current_value}",
-            "voltage": "{voltage_value}",
-            "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
-            "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
-            "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
-            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze.",
-            "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou.",
-            "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
+          "sections": {
+            "control": {
+              "name": "Spuštění a zastavení",
+              "description": "Bez spínače nebo tlačítek integrace jen sleduje.",
+              "data": {
+                "switch": "Spínač nabíječky",
+                "start_button": "Tlačítko start",
+                "stop_button": "Tlačítko stop"
+              },
+              "data_description": {
+                "switch": "{switch_value}",
+                "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
+                "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje."
+              }
+            },
+            "detection": {
+              "name": "Kabel a nabíjení",
+              "description": "Jak nabíječka hlásí připojený kabel, nabíjení a chybu.",
+              "data": {
+                "connection": "Detekce kabelu",
+                "state": "Detekce nabíjení",
+                "fault": "Entita s chybou"
+              },
+              "data_description": {
+                "connection": "{connection_value}Určuje jen to, zda je kabel připojený.",
+                "state": "{state_value}Určuje jen to, zda probíhá nabíjení. Pokud nabíječka hlásí obojí jednou entitou, vyber ji v obou polích.",
+                "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku."
+              }
+            },
+            "metering": {
+              "name": "Výkon a energie",
+              "description": "Stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
+              "data": {
+                "power": "Výkon",
+                "energy_total": "Čítač energie (celkový nebo za relaci)",
+                "current": "Proud",
+                "voltage": "Napětí"
+              },
+              "data_description": {
+                "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
+                "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
+                "current": "{current_value}",
+                "voltage": "{voltage_value}"
+              }
+            },
+            "supply": {
+              "name": "Proud a fáze",
+              "description": "Co nabíječka nabízí a zda to jde ovládat.",
+              "data": {
+                "current_limit": "Nabíjecí proud",
+                "current_control": "Povolit ovládání proudu",
+                "phases": "Fáze",
+                "phases_control": "Povolit ovládání fází",
+                "pause_for_phases": "Pozastavit nabíjení při změně fází"
+              },
+              "data_description": {
+                "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
+                "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
+                "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
+                "phases_control": "Zapni, jen když změna entity opravdu přepne fáze.",
+                "pause_for_phases": "Zapnuto: než nabíječka změní počet fází, nabíjení se pozastaví a pak pokračuje ve stejné relaci. Stačí, když to má zapnuté vozidlo, nebo nabíječka. Vypni, jen když výrobce změnu během nabíjení dovoluje. Když z Home Assistantu nejde zastavit a znovu spustit nabíječku ani vozidlo, fáze se přepnou rovnou."
+              }
+            },
+            "session": {
+              "name": "Nabíjecí relace",
+              "description": "Kdy relace skončí a kdo smí nabíjet.",
+              "data": {
+                "allow_unknown": "Povolit hosta na této nabíječce",
+                "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
+                "max_minutes": "Nejdelší doba nabíjení"
+              },
+              "data_description": {
+                "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
+                "idle_minutes": "0 funkci vypne.",
+                "max_minutes": "0 znamená bez omezení."
+              }
+            },
+            "more": {
+              "name": "Další nastavení",
+              "description": "Zdrojové zařízení, zóna a odezva.",
+              "data": {
+                "source_device": "Zařízení, ze kterého entity pocházejí",
+                "zone": "Zóna nabíječky",
+                "response_seconds": "Nejdelší odezva"
+              },
+              "data_description": {
+                "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
+                "zone": "Použije se jen u vozidel s vyplněnou polohou. Vozidlo mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
+                "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
+              }
+            }
           }
         },
         "states": {
@@ -320,8 +512,8 @@
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud.",
         "own_device": "Vyber zařízení z jiné integrace, ne z této.",
         "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky.",
-        "value_required": "Vyber entitu, nebo zadej hodnotu.",
-        "control_requires_entity": "K ovládání je potřeba entita, kterou Home Assistant umí měnit.",
+        "value_required": "U proudu i fází vyber entitu, nebo zadej hodnotu.",
+        "control_requires_entity": "Povolené ovládání proudu nebo fází potřebuje entitu, kterou Home Assistant umí měnit.",
         "phases_required": "K ovládání fází vyber stavy alespoň pro dva počty fází."
       }
     },
@@ -338,28 +530,47 @@
       "init": {
         "title": "Společné nastavení",
         "description": "Omezovač rozděluje výkon mezi nabíječky. Nenahrazuje jistič ani ochranu v nabíječce.",
-        "data": {
-          "limit_mode": "Omezení celkového příkonu nabíjení",
-          "limit_max_kw": "Nejvyšší příkon pro nabíjení",
-          "limit_entity": "Entita se zbývajícím výkonem",
-          "limit_includes_charging": "Zbývající výkon už započítává nabíjení",
-          "limit_reserve_kw": "Rezerva",
-          "poll_minutes": "Při nabíjení aktualizovat data vozidla každých",
-          "allow_guest": "Povolit hosta",
-          "guest_pause_for_phases": "Pozastavit nabíjení hosta při změně fází",
-          "session_at": "Kde ukázat nabíjecí relaci"
-        },
-        "data_description": {
-          "limit_max_kw": "Nejvyšší příkon, který si nabíjení smí vzít. U režimu podle entity je to nepovinný strop.",
-          "limit_entity": "Kolik kW nebo W lze ještě odebrat. Záporná hodnota znamená překročení.",
-          "limit_includes_charging": "Zapnuto: hodnota při nabíjení klesá, například limit minus měření na přívodu domu. Vypnuto: hodnota na nabíjení nereaguje.",
-          "limit_reserve_kw": "Tolik výkonu zůstane volných.",
-          "poll_minutes": "0 funkci vypne.",
-          "allow_guest": "Host je vozidlo, které tu není nastavené. Zapnuto: nerozpoznané vozidlo se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví.",
-          "guest_pause_for_phases": "Stačí, když to má zapnuté host, nebo nabíječka. U nerozpoznaného vozidla se nabíjení pozastaví vždy.",
-          "session_at": "Relace má vlastní zařízení hned vedle svého vozidla nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozidla relace ukazuje nabíjení na kterékoli nabíječce."
-        },
         "sections": {
+          "limit": {
+            "name": "Omezení celkového příkonu",
+            "data": {
+              "limit_mode": "Omezení celkového příkonu nabíjení",
+              "limit_entity": "Entita se zbývajícím výkonem",
+              "limit_includes_charging": "Zbývající výkon už započítává nabíjení",
+              "limit_reserve_kw": "Rezerva",
+              "limit_max_kw": "Nejvyšší příkon pro nabíjení"
+            },
+            "data_description": {
+              "limit_entity": "Kolik kW nebo W lze ještě odebrat. Záporná hodnota znamená překročení.",
+              "limit_includes_charging": "Zapnuto: hodnota při nabíjení klesá, například limit minus měření na přívodu domu. Vypnuto: hodnota na nabíjení nereaguje.",
+              "limit_reserve_kw": "Tolik výkonu zůstane volných.",
+              "limit_max_kw": "Nejvyšší příkon, který si nabíjení smí vzít. U režimu podle entity je to nepovinný strop."
+            }
+          },
+          "sessions": {
+            "name": "Nabíjecí relace",
+            "description": "Kde se ukazují a jak často se obnovují data vozidla.",
+            "data": {
+              "session_at": "Kde ukázat nabíjecí relaci",
+              "poll_minutes": "Při nabíjení aktualizovat data vozidla každých"
+            },
+            "data_description": {
+              "session_at": "Relace má vlastní zařízení hned vedle svého vozidla nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozidla relace ukazuje nabíjení na kterékoli nabíječce.",
+              "poll_minutes": "0 funkci vypne."
+            }
+          },
+          "guests": {
+            "name": "Host",
+            "description": "Vozidlo, které tu není nastavené.",
+            "data": {
+              "allow_guest": "Povolit hosta",
+              "guest_pause_for_phases": "Pozastavit nabíjení hosta při změně fází"
+            },
+            "data_description": {
+              "allow_guest": "Host je vozidlo, které tu není nastavené. Zapnuto: nerozpoznané vozidlo se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví.",
+              "guest_pause_for_phases": "Stačí, když to má zapnuté host, nebo nabíječka. U nerozpoznaného vozidla se nabíjení pozastaví vždy."
+            }
+          },
           "notify": {
             "name": "Notifikace",
             "description": "Chyba nabíječky nebo chyba vozidla bránící nabíjení ukončí nabíjení a nedovolí nové. Notifikace zmizí, když přestane platit.",

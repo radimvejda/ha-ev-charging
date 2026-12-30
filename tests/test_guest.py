@@ -6,7 +6,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 import pytest
 
-from .conftest import car, charger
+from .conftest import car, charger, fields_of, filled
 
 
 def _guest(hass, key, domain="sensor"):
@@ -148,9 +148,9 @@ async def test_choice_of_charger_is_kept_while_hidden(hass, world):
         (world.entry.entry_id, "charger"),
         context={"source": "reconfigure", "subentry_id": sub.subentry_id},
     )
-    assert "allow_unknown" not in [str(key) for key in result["data_schema"].schema]
+    assert "allow_unknown" not in fields_of(result["data_schema"])
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "A", "phases": "3", "switch": "switch.a"}
+        result["flow_id"], filled("charger", name="A", phases="3", switch="switch.a")
     )
     assert result["reason"] == "reconfigure_successful"
     await world.settle()

@@ -20,6 +20,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Changed
 
+- The forms of a car and a charger and the main settings are divided into collapsible sections. The basic ones are open, the others are collapsed; a section with an error opens on saving. Saved settings are not changed.
 - A charger does not use more phases in a session than its car. Where control of phases is allowed, they are lowered before the start.
 - The current and the phases of a charger each have one field for an entity or an entered value, and a switch that allows control below it. Without it the value is only used in calculations and no controls are created. Chargers with an entity for the current keep control turned on; for new ones it has to be turned on.
 - An entity that only reports the set current, such as a sensor, can be selected too.

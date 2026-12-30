@@ -41,6 +41,8 @@ Settings and history from 0.1 and 0.2 are converted. Then open **Change** at eve
 
 For a car, only the name is required. A charger needs at least one of these: a switch, charging detection, power or current.
 
+The forms are divided into collapsible sections. The basic ones are open; when something is wrong on saving, its section opens with a message.
+
 Below each selected entity the form shows its current value, so you can see that it is the right one. The form cannot refresh a value when you select another entity; the new one is shown in the next step, or when you open **Change** again. For a button it shows when it was last pressed; the next step leaves buttons out.
 
 ### Car

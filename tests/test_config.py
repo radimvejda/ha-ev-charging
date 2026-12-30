@@ -9,6 +9,7 @@ import re
 
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import Template
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
@@ -19,7 +20,7 @@ from custom_components.ev_charging import readings
 from custom_components.ev_charging.models import Energy
 from custom_components.ev_charging.states import guess
 
-from .conftest import car, charger
+from .conftest import SECTIONS, car, charger, fields_of, filled
 
 
 @pytest.mark.parametrize(
@@ -91,7 +92,8 @@ async def test_add_devices_over_http(hass, hass_client, world):
     flow = await post("subentries/flow", {"handler": [entry_id, "car"]})
     url = f"subentries/flow/{flow['flow_id']}"
     flow = await post(
-        url, {"name": "ONE", "phases": "3", "soc": "sensor.one_soc", "plugged_in": "binary_sensor.one_plug"}
+        url,
+        filled("car", name="ONE", phases="3", soc="sensor.one_soc", plugged_in="binary_sensor.one_plug"),
     )
     assert flow["step_id"] == "states"
     suggested = _suggested(flow)
@@ -116,17 +118,18 @@ async def test_add_devices_over_http(hass, hass_client, world):
     }
     flow = await post("subentries/flow", {"handler": [entry_id, "charger"]})
     url = f"subentries/flow/{flow['flow_id']}"
-    assert (await post(url, base))["errors"] == {"base": "charger_signal_required"}
+    assert (await post(url, filled("charger", **base)))["errors"] == {"base": "charger_signal_required"}
     flow = await post(
         url,
-        base
-        | {
-            "switch": "switch.a",
-            "connection": "sensor.wb",
-            "state": "sensor.wb",
-            "current_limit": "number.a_limit",
-            "current_control": True,
-        },
+        filled(
+            "charger",
+            **base,
+            switch="switch.a",
+            connection="sensor.wb",
+            state="sensor.wb",
+            current_limit="number.a_limit",
+            current_control=True,
+        ),
     )
     suggested = _suggested(flow)
     assert suggested == {
@@ -167,7 +170,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
         before = dict(sub.data["states"])
         flow = await post("subentries/flow", {"handler": [entry_id, "car"], "subentry_id": sub.subentry_id})
         url = f"subentries/flow/{flow['flow_id']}"
-        await post(url, {"name": "ONE", "phases": "3", "plugged_in": "binary_sensor.one_plug"})
+        await post(url, filled("car", name="ONE", phases="3", plugged_in="binary_sensor.one_plug"))
         both = {**before, f"plugged_in_{new}": ["off", "on"]}
         assert (await post(url, {"plugged_in": both}))["reason"] == "reconfigure_successful"
         sub = hass.config_entries.async_get_entry(entry_id).subentries[sub.subentry_id]
@@ -188,20 +191,25 @@ async def test_add_devices_over_http(hass, hass_client, world):
     result = await hass.config_entries.subentries.async_init(
         (entry_id, "charger"), context={"source": "reconfigure", "subentry_id": sub.subentry_id}
     )
-    values = {str(k): (k.description or {}).get("suggested_value") for k in result["data_schema"].schema}
+    fields = fields_of(result["data_schema"])
+    values = {name: (key.description or {}).get("suggested_value") for name, (key, _) in fields.items()}
     assert values["name"] == "Charger one" and values["switch"] == "switch.a"
     assert values["phases"] == "3"
     assert values["current_limit"] == "number.a_limit" and values["current_control"] is True
     # The form puts the present value in the first choice.
     first = {
-        str(key): next(iter(field.config["choices"]))
-        for key, field in result["data_schema"].schema.items()
+        name: next(iter(field.config["choices"]))
+        for name, (_, field) in fields.items()
         if field.selector_type == "choose"
     }
     assert first == {"current_limit": "entity", "phases": "fixed"}
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
-        base | {"name": "Wallbox", "phases": "1", "switch": "switch.a", "start_button": "button.unused"},
+        filled(
+            "charger",
+            **base
+            | {"name": "Wallbox", "phases": "1", "switch": "switch.a", "start_button": "button.unused"},
+        ),
     )
     assert result["reason"] == "reconfigure_successful"
     await world.settle()
@@ -221,14 +229,18 @@ async def test_add_devices_over_http(hass, hass_client, world):
         "session_at": "car",
         "notify": {"notify_enabled": False},
     }
-    assert (await post(url, data))["errors"] == {"limit_entity": "entity_required"}
-    assert (await post(url, data | {"limit_entity": "sensor.a_power"}))["type"] == "create_entry"
+    assert (await post(url, filled("options", **data)))["errors"] == {"limit": "entity_required"}
+    assert (await post(url, filled("options", **data, limit_entity="sensor.a_power")))[
+        "type"
+    ] == "create_entry"
     await world.settle()
     # Values of the other modes are neither required nor stored.
     for mode, kept in (("fixed", {"limit_max_kw": 11}), ("off", {})):
         flow = await post("options/flow", {"handler": entry_id})
         sent = data | {"limit_mode": mode, "limit_max_kw": 11, "limit_entity": "sensor.a_power"}
-        assert (await post(f"options/flow/{flow['flow_id']}", sent))["type"] == "create_entry"
+        assert (await post(f"options/flow/{flow['flow_id']}", filled("options", **sent)))[
+            "type"
+        ] == "create_entry"
         assert (
             dict(entry.options)
             == {
@@ -251,12 +263,14 @@ async def test_add_devices_over_http(hass, hass_client, world):
     flow = await post("options/flow", {"handler": entry_id})
     url = f"options/flow/{flow['flow_id']}"
     off = {"limit_mode": "off", "poll_minutes": 5, "allow_guest": True, "session_at": "car"}
-    assert (await post(url, off | {"notify": group}))["errors"] == {"base": "recipient_required"}
+    assert (await post(url, filled("options", **off, notify=group)))["errors"] == {
+        "notify": "recipient_required"
+    }
     group["notify_targets"] = ["notify.phone"]
-    assert (await post(url, off | {"notify": group}))["type"] == "create_entry"
+    assert (await post(url, filled("options", **off, notify=group)))["type"] == "create_entry"
     assert entry.options["notify"] == group
     flow = await post("options/flow", {"handler": entry_id})
-    await post(f"options/flow/{flow['flow_id']}", off | {"notify": {"notify_enabled": False}})
+    await post(f"options/flow/{flow['flow_id']}", filled("options", **off, notify={"notify_enabled": False}))
     assert entry.options["notify"] == group | {"notify_enabled": False}
     await world.settle()
     assert await hass.config_entries.async_unload(entry_id)
@@ -416,7 +430,7 @@ async def test_fault_of_shared_entity(hass, world):
             (entry_id, "charger"), context={"source": "reconfigure", "subentry_id": sub_id}
         )
         flow = await flows.async_configure(
-            flow["flow_id"], {"name": "A", "phases": "3", **sub.data["entities"], "zone": "zone.home"}
+            flow["flow_id"], filled("charger", name="A", phases="3", **sub.data["entities"], zone="zone.home")
         )
         shown = {
             part.schema: {
@@ -451,14 +465,14 @@ async def test_battery_capacity_entity_is_checked(hass, world):
     flow = await flows.async_init((world.entry.entry_id, "car"), context={"source": "user"})
     data = {"name": "New", "phases": "3", "battery_capacity": "sensor.capacity"}
     world.set("sensor.capacity", 130, unit_of_measurement="Ah")
-    assert (await flows.async_configure(flow["flow_id"], data))["errors"] == {
-        "battery_capacity": "capacity_unit"
+    assert (await flows.async_configure(flow["flow_id"], filled("car", **data)))["errors"] == {
+        "battery": "capacity_unit"
     }
     world.set("sensor.capacity", 95, unit_of_measurement="%")
-    assert (await flows.async_configure(flow["flow_id"], data))["errors"] == {
-        "battery_capacity_kwh": "capacity_required"
+    assert (await flows.async_configure(flow["flow_id"], filled("car", **data)))["errors"] == {
+        "battery": "capacity_required"
     }
-    result = await flows.async_configure(flow["flow_id"], data | {"battery_capacity_kwh": 60})
+    result = await flows.async_configure(flow["flow_id"], filled("car", **data, battery_capacity_kwh=60))
     assert result["type"] == "create_entry"
     assert result["data"]["entities"] == {"battery_capacity": "sensor.capacity"}
 
@@ -472,7 +486,7 @@ async def _states_form(hass, world, name, kind):
     )
     flow = await flows.async_configure(
         flow["flow_id"],
-        {"name": name, "phases": "3", **world.entry.subentries[sub_id].data["entities"]},
+        filled(kind, name=name, phases="3", **world.entry.subentries[sub_id].data["entities"]),
     )
     shown = {
         str(part): {
@@ -573,3 +587,32 @@ async def test_stored_crossing_is_corrected(hass, world):
         "state_complete": ["done"],
     }
     assert states["B"] == other["data"]["states"]
+
+
+async def test_sections(hass, hass_client, world):
+    """Every field has its place, and a section with an error opens."""
+    await world.setup(car(), charger())
+    post = await _http(hass, hass_client)
+    entry_id = world.entry.entry_id
+    for kind in ("car", "charger"):
+        flow = await post("subentries/flow", {"handler": [entry_id, kind]})
+        parts = {part["name"]: part for part in flow["data_schema"]}
+        assert list(parts)[0] == "name" and set(parts) == {"name", *SECTIONS[kind]}
+        assert sum(len(part.get("schema", [])) for part in parts.values()) == sum(
+            len(fields) for fields in SECTIONS[kind].values()
+        )
+        assert [name for name, part in parts.items() if part.get("expanded")] == list(parts)[1:3]
+    flow = await post("subentries/flow", {"handler": [entry_id, "charger"]})
+    data = filled("charger", name="X", switch="switch.x", phases_control=True)
+    flow = await post(f"subentries/flow/{flow['flow_id']}", data)
+    parts = {part["name"]: part for part in flow["data_schema"]}
+    assert flow["errors"] == {"supply": "control_requires_entity"} and parts["supply"]["expanded"]
+    assert not parts["more"]["expanded"]
+    for language in ("en", "cs"):
+        texts = await async_get_translations(hass, language, "config_subentries", ["ev_charging"])
+        for kind in ("car", "charger"):
+            for step in ("user", "reconfigure"):
+                prefix = f"component.ev_charging.config_subentries.{kind}.step.{step}.sections"
+                for name, fields in SECTIONS[kind].items():
+                    assert texts[f"{prefix}.{name}.name"]
+                    assert all(texts[f"{prefix}.{name}.data.{field}"] for field in fields)

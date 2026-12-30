@@ -8,9 +8,17 @@ from pathlib import Path
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import section
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+from custom_components.ev_charging.form_sections import (
+    CAR_SECTIONS,
+    CHARGER_SECTIONS,
+    OPTION_SECTIONS,
+    nest,
+)
 
 STATES = {
     "connection_disconnected": ["free"],
@@ -231,3 +239,22 @@ async def world(hass, freezer):
     yield result
     if hasattr(result, "entry") and result.entry.state.value == "loaded":
         await hass.config_entries.async_unload(result.entry.entry_id)
+
+
+SECTIONS = {"car": CAR_SECTIONS, "charger": CHARGER_SECTIONS, "options": OPTION_SECTIONS}
+
+
+def filled(kind, **values):
+    """Return values of the first step of a form in its sections."""
+    return nest(SECTIONS[kind], values)
+
+
+def fields_of(schema):
+    """Return fields of a form by name, without its sections."""
+    result = {}
+    for key, value in schema.schema.items():
+        if isinstance(value, section):
+            result |= fields_of(value.schema)
+        else:
+            result[str(key)] = (key, value)
+    return result
