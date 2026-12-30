@@ -165,10 +165,11 @@
             "energy_total": "Čítač energie (celkový nebo za relaci)",
             "current": "Proud",
             "voltage": "Napětí",
-            "current_limit": "Řízení nabíjecího proudu",
+            "current_limit": "Nabíjecí proud",
+            "current_control": "Povolit ovládání proudu",
+            "phases": "Fáze",
+            "phases_control": "Povolit ovládání fází",
             "source_device": "Zařízení, ze kterého entity pocházejí",
-            "phases": "Zapojené fáze",
-            "max_current": "Proud, pokud ho nelze řídit",
             "allow_unknown": "Povolit hosta na této nabíječce",
             "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
             "max_minutes": "Nejdelší doba nabíjení",
@@ -181,9 +182,6 @@
             "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
             "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
             "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "current_limit": "{current_limit_value}Rozsah proudu se načte z této entity.",
-            "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
-            "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
@@ -194,6 +192,10 @@
             "switch": "{switch_value}",
             "current": "{current_value}",
             "voltage": "{voltage_value}",
+            "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
+            "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
+            "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
+            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze. Během nabíjení integrace nabíjení nejdřív pozastaví, přepne fáze a pak pokračuje.",
             "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
@@ -212,10 +214,11 @@
             "energy_total": "Čítač energie (celkový nebo za relaci)",
             "current": "Proud",
             "voltage": "Napětí",
-            "current_limit": "Řízení nabíjecího proudu",
+            "current_limit": "Nabíjecí proud",
+            "current_control": "Povolit ovládání proudu",
+            "phases": "Fáze",
+            "phases_control": "Povolit ovládání fází",
             "source_device": "Zařízení, ze kterého entity pocházejí",
-            "phases": "Zapojené fáze",
-            "max_current": "Proud, pokud ho nelze řídit",
             "allow_unknown": "Povolit hosta na této nabíječce",
             "idle_minutes": "Ukončit nabíjecí relaci po přestávce",
             "max_minutes": "Nejdelší doba nabíjení",
@@ -228,9 +231,6 @@
             "start_button": "{start_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
             "stop_button": "{stop_button_value}Jen pro nabíječky bez spínače. Když vybereš spínač, pole se skryje.",
             "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "current_limit": "{current_limit_value}Rozsah proudu se načte z této entity.",
-            "phases": "Jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon.",
-            "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
             "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
@@ -241,6 +241,10 @@
             "switch": "{switch_value}",
             "current": "{current_value}",
             "voltage": "{voltage_value}",
+            "current_limit": "{current_limit_value}Vyber entitu s nastaveným proudem, nebo vepiš pevnou hodnotu. Měřený proud sem nepatří. Rozsah proudu se načte z entity.",
+            "current_control": "Zapni, jen když změna entity opravdu změní proud nabíječky. Při vypnutém ovládání se hodnota použije jen ve výpočtech.",
+            "phases": "{phases_value}Vyber entitu s počtem fází, nebo zadej, jak je nabíječka zapojená. Slouží k přepočtu proudu na výkon. Při výpadku entity platí její poslední hodnota.",
+            "phases_control": "Zapni, jen když změna entity opravdu přepne fáze. Během nabíjení integrace nabíjení nejdřív pozastaví, přepne fáze a pak pokračuje.",
             "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
@@ -278,6 +282,15 @@
               "data": {
                 "fault_fault": "Chybové stavy"
               }
+            },
+            "phases": {
+              "name": "Fáze: {phases_name}",
+              "description": "Aktuální stav: {phases_state}. Vyber, co který stav znamená. Stavy, ze kterých počet fází nepoznáš, například automatický režim, vynech.",
+              "data": {
+                "phases_1": "1 fáze",
+                "phases_2": "2 fáze (nepovinné)",
+                "phases_3": "3 fáze"
+              }
             }
           }
         }
@@ -288,7 +301,10 @@
         "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud.",
         "own_device": "Vyber zařízení z jiné integrace, ne z této.",
-        "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky."
+        "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky.",
+        "value_required": "Vyber entitu, nebo zadej hodnotu.",
+        "control_requires_entity": "K ovládání je potřeba entita, kterou Home Assistant umí měnit.",
+        "phases_required": "K ovládání fází vyber stavy alespoň pro dva počty fází."
       }
     },
     "guest": {
@@ -386,6 +402,12 @@
         "charger": "U nabíječky",
         "both": "U obou (zdvojené senzory)"
       }
+    },
+    "entity_or_value": {
+      "choices": {
+        "entity": "Entita",
+        "fixed": "Hodnota"
+      }
     }
   },
   "entity": {
@@ -412,6 +434,9 @@
       },
       "session_target_soc": {
         "name": "Cílové SOC"
+      },
+      "session_current": {
+        "name": "Požadovaný proud"
       }
     },
     "select": {
@@ -426,6 +451,22 @@
         "name": "Výběr nabíječky",
         "state": {
           "auto": "Automaticky"
+        }
+      },
+      "phases": {
+        "name": "Fáze",
+        "state": {
+          "1": "1 fáze",
+          "2": "2 fáze",
+          "3": "3 fáze"
+        }
+      },
+      "session_phases": {
+        "name": "Fáze",
+        "state": {
+          "1": "1 fáze",
+          "2": "2 fáze",
+          "3": "3 fáze"
         }
       }
     },
@@ -593,6 +634,9 @@
     },
     "car_known": {
       "message": "Na nabíječce {charger} běží nabíjecí relace, ve které už je {car}. Vozidlo lze během nabíjení vybrat, jen když je neznámé."
+    },
+    "phases_while_charging": {
+      "message": "Nabíječka {charger} nabíjí a z Home Assistantu ji nelze pozastavit. Fáze půjdou změnit až po skončení nabíjení."
     }
   },
   "issues": {

@@ -18,6 +18,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
     CONF_LEGACY_ID,
     CONF_SETTINGS,
@@ -55,7 +56,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EVChargingConfigEntry) -
     manager = ChargingManager(hass, entry)
     await manager.async_start()
     entry.runtime_data = manager
-    _remove_guest(hass, manager)
+    _remove_unused(hass, manager)
     manager.guest_subentry_id = await _async_group_guest(hass, manager)
     _place_sessions(hass, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -66,10 +67,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: EVChargingConfigEntry) -
     return True
 
 
-def _remove_guest(hass: HomeAssistant, manager: ChargingManager) -> None:
-    """Remove what belongs to guests where they are not allowed. Their totals stay stored."""
+def _remove_unused(hass: HomeAssistant, manager: ChargingManager) -> None:
+    """Remove controls that are not allowed and what belongs to guests elsewhere. Totals stay stored."""
     entities = er.async_get(hass)
     for charger in manager.chargers.values():
+        for allowed, platform, key in (
+            (charger.controls_current, "number", "requested_current"),
+            (charger.controls_phases, "select", "phases"),
+        ):
+            if not allowed and (
+                entity_id := entities.async_get_entity_id(platform, DOMAIN, f"{charger.id}_{key}")
+            ):
+                entities.async_remove(entity_id)
         if not charger.guest_allowed and (
             entity_id := entities.async_get_entity_id("button", DOMAIN, f"{charger.id}_start_guest")
         ):
@@ -213,6 +222,15 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     entry, subentry, data={**subentry.data, CONF_STATES: states}
                 )
         hass.config_entries.async_update_entry(entry, minor_version=3)
+    if entry.minor_version < 4:
+        # Until 0.13.1 a selected entity with the current was always used to control it.
+        for subentry in list(entry.subentries.values()):
+            if subentry.data.get(CONF_ENTITIES, {}).get("current_limit"):
+                settings = {**subentry.data.get(CONF_SETTINGS, {}), CONF_CURRENT_CONTROL: True}
+                hass.config_entries.async_update_subentry(
+                    entry, subentry, data={**subentry.data, CONF_SETTINGS: settings}
+                )
+        hass.config_entries.async_update_entry(entry, minor_version=4)
     return True
 
 

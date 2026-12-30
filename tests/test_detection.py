@@ -147,7 +147,7 @@ async def test_migration_from_0_3(hass, world, entities, states, cable, charging
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await world.settle()
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     device = next(iter(entry.runtime_data.chargers.values()))
     found = device.entities, device.states
     assert (

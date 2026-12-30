@@ -44,7 +44,8 @@ SESSION_ENTITIES: Final[dict[str, dict[str, tuple[str, ...]]]] = {
         "remaining_time": (),
         "expected_end": (),
     },
-    "number": {"session_target_soc": ("soc",)},
+    "number": {"session_target_soc": ("soc",), "session_current": ("current",)},
+    "select": {"session_phases": ("phases",)},
     "button": {"end_session": ()},
 }
 
@@ -62,6 +63,9 @@ class Holder:
     provided: bool = False
     useful: bool = False
     useful_power: bool = False
+    # What can be changed
+    current: bool = False
+    phases: bool = False
 
     @property
     def identifier(self) -> tuple[str, str]:
@@ -87,6 +91,8 @@ def session_holders(manager: ChargingManager) -> dict[str, Holder]:
         return {}
     if choice in (SESSION_AT_CAR, SESSION_AT_BOTH):
         provided = any(charger.measures_energy for charger in chargers)
+        current = any(charger.controls_current for charger in chargers)
+        phases = any(charger.controls_phases for charger in chargers)
         holders.extend(
             Holder(
                 id=car.id,
@@ -96,11 +102,13 @@ def session_holders(manager: ChargingManager) -> dict[str, Holder]:
                 useful=car.measures_energy,
                 # Power reported by the car would only be copied.
                 useful_power=car.has("energy_total") and not car.has("battery_power"),
+                current=current,
+                phases=phases,
             )
             for car in cars
         )
         if manager.guests:
-            holders.append(Holder(id=GUEST_ID, name=None, provided=provided))
+            holders.append(Holder(id=GUEST_ID, name=None, provided=provided, current=current, phases=phases))
     if choice in (SESSION_AT_CHARGER, SESSION_AT_BOTH):
         holders.extend(
             Holder(
@@ -111,6 +119,8 @@ def session_holders(manager: ChargingManager) -> dict[str, Holder]:
                 provided=charger.measures_energy,
                 useful=any(car.measures_energy for car in cars),
                 useful_power=any(car.has("battery_power", "energy_total") for car in cars),
+                current=charger.controls_current,
+                phases=charger.controls_phases,
             )
             for charger in chargers
         )

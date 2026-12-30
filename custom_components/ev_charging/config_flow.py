@@ -30,6 +30,7 @@ import voluptuous as vol
 
 from .const import (
     CONF_ALLOW_GUEST,
+    CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
     CONF_LEGACY_ID,
     CONF_LIMIT_ENTITY,
@@ -38,6 +39,7 @@ from .const import (
     CONF_LIMIT_MODE,
     CONF_LIMIT_RESERVE_KW,
     CONF_NOTIFY,
+    CONF_PHASES_CONTROL,
     CONF_POLL_MINUTES,
     CONF_SESSION_AT,
     CONF_SETTINGS,
@@ -76,6 +78,7 @@ from .states import (
     DISCONNECTED,
     FAULT,
     guess,
+    guess_phases,
     is_fault,
     single_meanings,
     vocabulary,
@@ -112,7 +115,8 @@ CHARGER_ENTITIES = {
     "energy_total": NUMBERS,
     "current": NUMBERS,
     "voltage": NUMBERS,
-    "current_limit": ["number", "input_number"],
+    "current_limit": NUMBERS,
+    "phases": [*NUMBERS, "select", "input_select", "switch", "input_boolean", "binary_sensor"],
 }
 
 
@@ -132,6 +136,41 @@ def _choice(options: list[str], key: str) -> selector.SelectSelector:
     )
 
 
+class _EntityOrValue(selector.ChooseSelector):
+    """An entity, or an entered value, in one field."""
+
+    def starting_with(self, choice: str) -> _EntityOrValue:
+        """Return the same field with another choice in the first place.
+
+        The form fills the present value always in the first choice, whatever the value is.
+        """
+        choices = self.config["choices"]
+        return _EntityOrValue({**self.config, "choices": {choice: choices[choice], **choices}})
+
+    def __call__(self, data: Any) -> Any:
+        """Return the selected one; None when it was left empty."""
+        if isinstance(data, dict) and data.get(data.get("active_choice", "")) in (None, ""):
+            return None
+        return super().__call__(data)
+
+
+def _entity_or(domains: list[str], value: selector.Selector) -> _EntityOrValue:
+    return _EntityOrValue(
+        selector.ChooseSelectorConfig(
+            # Written as plain configuration, instances are not accepted when a value is checked.
+            choices={
+                "fixed": {"selector": value.serialize()["selector"]},
+                "entity": {"selector": {"entity": {"domain": domains}}},
+            },
+            translation_key="entity_or_value",
+        )
+    )
+
+
+def _is_entity(value: Any) -> bool:
+    return isinstance(value, str) and "." in value
+
+
 def _is(field: str, *values: str) -> FieldCondition:
     return {"field": field, "operator": "in", "value": list(values)}
 
@@ -140,8 +179,18 @@ def _unset(field: str) -> FieldCondition:
     return {"field": field, "operator": "not_exists"}
 
 
+DEFAULT_CURRENT = 16
+PHASE_COUNTS = ["1", "2", "3"]
+# Domains that Home Assistant can change
+CONTROLS = {
+    CONF_CURRENT_CONTROL: ("current_limit", ["number", "input_number"]),
+    CONF_PHASES_CONTROL: (
+        "phases",
+        ["number", "input_number", "select", "input_select", "switch", "input_boolean"],
+    ),
+}
 SOURCE_DEVICE = {OptionalField(CONF_SOURCE_DEVICE): selector.DeviceSelector()}
-PHASES = _choice(["1", "2", "3"], "phases")
+PHASES = _choice(PHASE_COUNTS, "phases")
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
 CAR_SETTINGS: dict[Any, Any] = {
     vol.Optional("battery_capacity_kwh"): _number(0, 250, 0.1, "kWh"),
@@ -150,9 +199,13 @@ CAR_SETTINGS: dict[Any, Any] = {
     RESPONSE: _number(10, 1800, 1, "s"),
 }
 CHARGER_SETTINGS: dict[Any, Any] = {
+    vol.Required("current_limit", default=DEFAULT_CURRENT): _entity_or(
+        CHARGER_ENTITIES["current_limit"], _number(6, 80, 1, "A")
+    ),
+    vol.Required(CONF_CURRENT_CONTROL, default=False): selector.BooleanSelector(),
+    vol.Required("phases", default="3"): _entity_or(CHARGER_ENTITIES["phases"], PHASES),
+    vol.Required(CONF_PHASES_CONTROL, default=False): selector.BooleanSelector(),
     **SOURCE_DEVICE,
-    vol.Required("phases", default="3"): PHASES,
-    RequiredField("max_current", default=16, visible=_unset("current_limit")): _number(6, 80, 1, "A"),
     vol.Required(GUEST_SETTING, default=True): selector.BooleanSelector(),
     vol.Required("zone", default=HOME_ZONE): selector.EntitySelector(
         selector.EntitySelectorConfig(domain="zone")
@@ -167,7 +220,7 @@ class EVChargingConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single entry."""
 
     VERSION = 2
-    MINOR_VERSION = 3
+    MINOR_VERSION = 4
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Confirm the setup."""
@@ -275,6 +328,8 @@ class DeviceFlow(ConfigSubentryFlow):
     state_keys: Mapping[str, list[str]]
     # Entities that are of no use once another one is selected.
     replaced_by: Mapping[str, str] = {}
+    # Fields with an entity or a value, and the setting in which the value is stored.
+    entity_or_value: Mapping[str, str] = {}
 
     def __init__(self) -> None:
         """Prepare values carried between steps."""
@@ -295,7 +350,14 @@ class DeviceFlow(ConfigSubentryFlow):
             **subentry.data.get(CONF_ENTITIES, {}),
             **subentry.data.get(CONF_SETTINGS, {}),
         }
-        current["phases"] = str(current.get("phases", 3))
+        for key, setting in self.entity_or_value.items():
+            if not _is_entity(current.get(key)) and setting in current:
+                current[key] = current[setting]
+        if "current_limit" in self.entity_or_value:
+            # Older settings may have neither; this value is used then.
+            current.setdefault("current_limit", DEFAULT_CURRENT)
+        if not _is_entity(current.get("phases")):
+            current["phases"] = str(current.get("phases", 3))
         chosen = current.get(CONF_SOURCE_DEVICE)
         # An empty value means that the user does not want any.
         if chosen is None or (chosen and main_device(self.hass, chosen) is None):
@@ -348,18 +410,22 @@ class DeviceFlow(ConfigSubentryFlow):
                 for sub in self._get_entry().subentries.values()
             ):
                 errors[CONF_NAME] = "name_exists"
+            elif empty := [key for key in self.entity_or_value if user_input[key] is None]:
+                errors = dict.fromkeys(empty, "value_required")
             else:
                 errors = self._check(user_input) or self._check_source(user_input.get(CONF_SOURCE_DEVICE))
             if not errors:
                 self._name = name
-                self._entities = {k: user_input[k] for k in self.entity_domains if user_input.get(k)}
+                self._entities = self._selected(user_input)
                 if self._entities.get("fault") in [
                     self._entities.get(k) for k in self.state_keys if k != "fault"
                 ]:
                     # Faults of this entity are chosen together with its other states.
                     self._entities.pop("fault", None)
                 self._settings = {
-                    str(key): user_input[str(key)] for key in self.settings if str(key) in user_input
+                    self.entity_or_value.get(str(key), str(key)): user_input[str(key)]
+                    for key in self.settings
+                    if str(key) in user_input and str(key) not in self._entities
                 }
                 if self.source == SOURCE_RECONFIGURE:
                     self._settings.setdefault(CONF_SOURCE_DEVICE, "")
@@ -367,10 +433,13 @@ class DeviceFlow(ConfigSubentryFlow):
                     # The field is hidden, but the choice comes back together with guests.
                     old = self._get_reconfigure_subentry().data.get(CONF_SETTINGS, {})
                     self._settings |= {k: v for k, v in old.items() if k == GUEST_SETTING}
-                self._settings["phases"] = int(self._settings["phases"])
-                if any(key in self._entities for key in self.state_keys):
+                if "phases" in self._settings:
+                    self._settings["phases"] = int(self._settings["phases"])
+                if self._with_states():
                     return await self.async_step_states()
                 return self._save({})
+        filled = user_input or current
+        in_entity = [key for key in self.entity_or_value if _is_entity(filled.get(key))]
         schema = {
             vol.Required(CONF_NAME): selector.TextSelector(),
             **{
@@ -378,15 +447,15 @@ class DeviceFlow(ConfigSubentryFlow):
                     key, visible=_unset(self.replaced_by[key]) if key in self.replaced_by else None
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))
                 for key, domains in self.entity_domains.items()
+                if key not in self.entity_or_value
             },
             **{
-                key: value
+                key: value.starting_with("entity") if str(key) in in_entity else value
                 for key, value in self.settings.items()
                 if str(key) != GUEST_SETTING or guests_allowed(self._get_entry())
             },
         }
-        filled = user_input or current
-        values = await async_values(self.hass, self.entity_domains, filled)
+        values = await async_values(self.hass, self.entity_domains, self._selected(filled))
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), filled),
@@ -397,13 +466,46 @@ class DeviceFlow(ConfigSubentryFlow):
             errors=errors,
         )
 
+    def _selected(self, values: Mapping[str, Any]) -> dict[str, str]:
+        """Return entities from values of the form."""
+        return {
+            key: value
+            for key in self.entity_domains
+            if (value := values.get(key)) and (key not in self.entity_or_value or _is_entity(value))
+        }
+
+    def _with_states(self) -> dict[str, list[str]]:
+        """Return selected entities whose states need a meaning, with what they can mean."""
+        return {
+            key: meanings
+            for key, meanings in self.state_keys.items()
+            if key in self._entities and not (key == "phases" and self._numeric(self._entities[key]))
+        }
+
+    def _numeric(self, entity_id: str) -> bool:
+        """Return whether an entity reports a number, which needs no explanation."""
+        if entity_id.split(".", 1)[0] in ("number", "input_number"):
+            return True
+        state = self.hass.states.get(entity_id)
+        if state is None or not entity_id.startswith("sensor.") or state.attributes.get("options"):
+            return False
+        try:
+            float(state.state)
+        except ValueError:
+            return False
+        return True
+
+    def _check_states(self, states: Mapping[str, list[str]]) -> str | None:
+        """Return an error in chosen meanings."""
+        return None
+
     async def _other_values(self) -> str:
         """Return present values of the entities that have no section in the second step."""
         # When a button was last pressed tells nothing about the car or the charger.
         others = [
             key
             for key in self._entities
-            if key not in self.state_keys and self.entity_domains[key] != BUTTONS
+            if key not in self._with_states() and self.entity_domains[key] != BUTTONS
         ]
         values = await async_values(self.hass, others, self._entities, bare=True)
         labels = await async_texts(self.hass, "config_subentries")
@@ -424,18 +526,20 @@ class DeviceFlow(ConfigSubentryFlow):
                 field: list(user_input.get(key, {}).get(field, [])) for field, (key, _) in fields.items()
             }
             self._unite_faults(chosen, fields)
-            if self._separate(chosen, fields):
+            if not self._separate(chosen, fields):
+                errors["base"] = "state_overlap"
+            elif error := self._check_states(chosen):
+                errors["base"] = error
+            else:
                 return self._save(chosen)
-            errors["base"] = "state_overlap"
         else:
             chosen = self._suggested_states(fields)
         self._shown = chosen
 
         schema: dict[Any, Any] = {}
         placeholders = {"values": await self._other_values()}
-        for key in self.state_keys:
-            if (entity_id := self._entities.get(key)) is None:
-                continue
+        for key in self._with_states():
+            entity_id = self._entities[key]
             state = self.hass.states.get(entity_id)
             placeholders |= {
                 f"{key}_name": state.name if state else entity_id,
@@ -472,9 +576,8 @@ class DeviceFlow(ConfigSubentryFlow):
         """Return fields of the form with the section they are in and what they mean."""
         return {
             f"{key}_{meaning}": (key, meaning)
-            for key in self.state_keys
-            if key in self._entities
-            for meaning in self.state_keys[key]
+            for key, meanings in self._with_states().items()
+            for meaning in meanings
         }
 
     def _same_faults(self, fields: dict[str, tuple[str, str]]) -> list[list[str]]:
@@ -562,6 +665,8 @@ class DeviceFlow(ConfigSubentryFlow):
 
     def _state_options(self, entity_id: str, meanings: list[str]) -> tuple[list[str], dict[str, list[str]]]:
         """Return known states of an entity and a guess what they mean."""
+        if meanings == PHASE_COUNTS:
+            return self._phase_options(entity_id)
         if entity_id.split(".", 1)[0] in ("binary_sensor", "input_boolean"):
             active = meanings[0]
             defaults = {meaning: [] for meaning in meanings}
@@ -580,6 +685,18 @@ class DeviceFlow(ConfigSubentryFlow):
                 if (is_fault(value) if meaning == FAULT else self._fits(guess(value), meaning, meanings))
             ]
             for meaning in meanings
+        }
+
+    def _phase_options(self, entity_id: str) -> tuple[list[str], dict[str, list[str]]]:
+        """Return states of an entity with phases and a guess what they mean."""
+        if entity_id.split(".", 1)[0] in ("switch", "input_boolean", "binary_sensor"):
+            return ["off", "on"], {"1": ["off"], "2": [], "3": ["on"]}
+        state = self.hass.states.get(entity_id)
+        raw = state.attributes.get("options") if state else None
+        known = [str(value) for value in raw] if isinstance(raw, (list, tuple)) else []
+        options = vocabulary(state.state if state else None, known)
+        return options, {
+            count: [value for value in options if guess_phases(value) == int(count)] for count in PHASE_COUNTS
         }
 
     @staticmethod
@@ -636,10 +753,23 @@ class ChargerFlow(DeviceFlow):
         "connection": [CONNECTED, DISCONNECTED, FAULT],
         "state": [CHARGING, COMPLETE, FAULT],
         "fault": [FAULT],
+        "phases": PHASE_COUNTS,
     }
+    entity_or_value = {"current_limit": "max_current", "phases": "phases"}
 
     def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
         # Without any of these the integration could neither start nor notice charging.
         if not any(user_input.get(key) for key in ("switch", "state", "power", "current")):
             return {"base": "charger_signal_required"}
-        return {}
+        return {
+            control: "control_requires_entity"
+            for control, (key, domains) in CONTROLS.items()
+            if user_input.get(control)
+            and not (_is_entity(user_input[key]) and user_input[key].split(".", 1)[0] in domains)
+        }
+
+    def _check_states(self, states: Mapping[str, list[str]]) -> str | None:
+        if self._settings.get(CONF_PHASES_CONTROL) and "phases" in self._with_states():
+            if sum(bool(states[f"phases_{count}"]) for count in PHASE_COUNTS) < 2:
+                return "phases_required"
+        return None

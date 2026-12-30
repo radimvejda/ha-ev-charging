@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import EVChargingConfigEntry
 from .const import AssignMode
-from .entity import EVEntity
+from .entity import EVEntity, SessionEntity
 from .manager import ChargingManager
 from .models import Car, Charger, Device
 
@@ -25,6 +25,14 @@ async def async_setup_entry(
     manager = entry.runtime_data
     for charger in manager.chargers.values():
         async_add_entities([CarSelect(manager, charger)], config_subentry_id=charger.id)
+        if charger.controls_phases:
+            async_add_entities([PhaseSelect(manager, charger, "phases")], config_subentry_id=charger.id)
+    for holder in manager.holders.values():
+        if holder.shows("select", "session_phases"):
+            async_add_entities(
+                [SessionPhases(manager, holder, "session_phases")],
+                config_subentry_id=manager.holder_subentry(holder),
+            )
     if manager.chargers:
         for car in manager.cars.values():
             async_add_entities([ChargerSelect(manager, car)], config_subentry_id=car.id)
@@ -92,3 +100,52 @@ class ChargerSelect(EVEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Assign the charger."""
         self.manager.async_assign_charger(self.device_id_key, self._chargers.get(option))
+
+
+class PhaseSelect(EVEntity, SelectEntity):
+    """Number of phases the charger uses."""
+
+    @property
+    def options(self) -> list[str]:
+        """Return numbers of phases that can be set."""
+        return [str(count) for count in self.manager.phase_choices(self.device_id_key)]
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the number of phases."""
+        chosen = str(self.manager.chosen_phases(self.device_id_key))
+        return chosen if chosen in self.options else None
+
+    async def async_select_option(self, option: str) -> None:
+        """Change the number of phases."""
+        self.manager.async_set_phases(self.device_id_key, int(option))
+
+
+class SessionPhases(SessionEntity, SelectEntity):
+    """Phases of the charger with the running session; the same value as at the charger."""
+
+    @property
+    def available(self) -> bool:
+        """Return whether a session is running at a charger whose phases can be changed."""
+        return (session := self.session) is not None and self.manager.chargers[
+            session.charger_id
+        ].controls_phases
+
+    @property
+    def options(self) -> list[str]:
+        """Return numbers of phases that can be set."""
+        chargers = [self.session.charger_id] if self.available else self.manager.chargers
+        return sorted({str(count) for key in chargers for count in self.manager.phase_choices(key)})
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the number of phases."""
+        if not self.available:
+            return None
+        chosen = str(self.manager.chosen_phases(self.session.charger_id))
+        return chosen if chosen in self.options else None
+
+    async def async_select_option(self, option: str) -> None:
+        """Change the number of phases."""
+        if self.available:
+            self.manager.async_set_phases(self.session.charger_id, int(option))

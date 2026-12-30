@@ -74,9 +74,11 @@ Below each selected entity the form shows its current value, so you can see that
 | Power | power from the charger; can be left out when you have an energy counter | `sensor.wallbox_power` |
 | Energy counter | total kWh or kWh per session; can be left out when you have power | `sensor.wallbox_energy` |
 | Current, Voltage | display only | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
-| Charging current control | limiter; the range of current is read from the entity | `number.wallbox_current_limit` |
+| Charging current | an entity with the current that is set, or a fixed value; the range is read from the entity | `number.wallbox_current_limit` |
+| Allow control of the current | the limiter and the **Requested current** change the entity | on when a change really works |
 | Device that the entities come from | optional; links the pages of both devices | the device of the charger in its own integration |
-| Connected phases | converting current to power | 3 |
+| Phases | an entity with the number of phases, or how the charger is wired; converting current to power | 3 |
+| Allow control of phases | the **Phases** selection changes the entity | off when phases cannot be switched |
 
 Power can be in W or kW, energy in Wh, kWh or other units known to Home Assistant. An entity without a unit is read as kW or kWh. Whatever the units of the source are, the integration shows power in whole watts, energy in kWh with one decimal, and state of charge and efficiency in whole percent. Only what is shown is rounded; calculations, totals and the stored history stay precise.
 
@@ -135,7 +137,8 @@ The **Disconnected** field can be left empty. Then every state other than connec
 | power of the charger | power is calculated from the energy counter |
 | both counter and power of the charger | no energy from the charger |
 | both switch and buttons of the charger | the integration only watches, unless the car has its own start and stop buttons; when a target is reached and charging cannot be stopped, it fires the event `ev_charging_stop_required` |
-| current control | the limiter can only turn on and off |
+| allowed control of the current | the limiter can only turn on and off; it counts with the current from the entity or with the entered one |
+| value of the entity with phases or a read-only current | the last known one applies; until the first one, phases are counted so that the limit is not exceeded |
 
 Entities that would have nothing to show are not created.
 
@@ -338,8 +341,11 @@ For a separate module for solar power and spot prices. The integration does not 
 
 - the **Charging allowed** switch: turning it off suspends charging, but the session goes on; it continues after turning it on,
 - the **Requested current** number: the current set in the charger, within the range of the control entity. It is written at once, and a change made directly in the charger is taken over. If the charger does not accept the value within a minute, the actual one returns. While charging with the limiter it is an upper bound, also when the current is changed directly in the charger, and the actual current is in the `charger_current` attribute.
+- the **Phases** selection: the number of phases of the charger, when their control is allowed.
 
-The power limiter always takes precedence over the requested current.
+The power limiter always takes precedence over the requested current. It does not switch phases by itself.
+
+**Current and phases during a session.** Both controls are also on the device with the running session, as long as the charger allows them. They change the setting of the charger, so it stays after the session. Phases are never switched under load: charging is suspended, after it stops there is a pause of 10 seconds, the phases are switched and charging continues 10 seconds after the charger confirms them. If it does not confirm them within a minute, charging continues with the phases the charger reports. Whether the car can handle a change of phases during one connection is stated by its manufacturer.
 
 ## Languages
 

@@ -109,7 +109,6 @@ async def test_add_devices_over_http(hass, hass_client, world):
     base = {
         "name": "Charger one",
         "phases": "3",
-        "max_current": 16,
         "allow_unknown": True,
         "response_seconds": 60,
         "idle_minutes": 30,
@@ -126,6 +125,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
             "connection": "sensor.wb",
             "state": "sensor.wb",
             "current_limit": "number.a_limit",
+            "current_control": True,
         },
     )
     suggested = _suggested(flow)
@@ -189,14 +189,23 @@ async def test_add_devices_over_http(hass, hass_client, world):
         (entry_id, "charger"), context={"source": "reconfigure", "subentry_id": sub.subentry_id}
     )
     values = {str(k): (k.description or {}).get("suggested_value") for k in result["data_schema"].schema}
-    assert values["name"] == "Charger one" and values["switch"] == "switch.a" and values["phases"] == "3"
+    assert values["name"] == "Charger one" and values["switch"] == "switch.a"
+    assert values["phases"] == "3"
+    assert values["current_limit"] == "number.a_limit" and values["current_control"] is True
+    # The form puts the present value in the first choice.
+    first = {
+        str(key): next(iter(field.config["choices"]))
+        for key, field in result["data_schema"].schema.items()
+        if field.selector_type == "choose"
+    }
+    assert first == {"current_limit": "entity", "phases": "fixed"}
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
         base | {"name": "Wallbox", "phases": "1", "switch": "switch.a", "start_button": "button.unused"},
     )
     assert result["reason"] == "reconfigure_successful"
     await world.settle()
-    assert [(c.name, c.phases, dict(c.entities)) for c in entry.runtime_data.chargers.values()] == [
+    assert [(c.name, c.fixed_phases, dict(c.entities)) for c in entry.runtime_data.chargers.values()] == [
         ("Wallbox", 1, {"switch": "switch.a"})
     ]
 
@@ -306,7 +315,7 @@ async def test_migration(hass, hass_storage, world):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await world.settle()
     m = entry.runtime_data
-    assert (entry.version, entry.minor_version, dict(entry.options)) == (2, 3, {})
+    assert (entry.version, entry.minor_version, dict(entry.options)) == (2, 4, {})
     one, wallbox = next(iter(m.cars.values())), next(iter(m.chargers.values()))
     assert one.entities["telemetry"] == "sensor.one_time" and one.states["plugged_in_disconnected"] == ["off"]
     # One entity answered both questions, so it is used for both.
@@ -546,7 +555,7 @@ async def test_stored_crossing_is_corrected(hass, world):
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     states = {sub.title: dict(sub.data.get("states", {})) for sub in entry.subentries.values()}
     assert states["ONE"] == {
         "plugged_in_connected": ["in", "both"],

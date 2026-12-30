@@ -15,7 +15,7 @@ from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
 
 from .const import CHARGING_CURRENT_A, CHARGING_POWER_KW, HOME_ZONE
 from .models import Car, Charger, Device
-from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT
+from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT, guess_phases
 
 
 def state_of(hass: HomeAssistant, entity_id: str | None) -> State | None:
@@ -79,6 +79,16 @@ def _meaning(hass: HomeAssistant, device: Device, key: str) -> str | None:
         if state.state in device.states.get(f"{key}_{meaning}", []):
             return meaning
     return None
+
+
+def phases(hass: HomeAssistant, charger: Charger) -> int | None:
+    """Return the number of phases reported by an entity, None when it says nothing about it."""
+    if (state := state_of(hass, charger.entities.get("phases"))) is None:
+        return None
+    for count in (1, 2, 3):
+        if state.state in charger.states.get(f"phases_{count}", []):
+            return count
+    return guess_phases(state.state)
 
 
 def charger_enabled(hass: HomeAssistant, charger: Charger) -> bool | None:

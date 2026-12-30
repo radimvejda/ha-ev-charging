@@ -59,7 +59,14 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
         dict(sub.data) for sub in entry.subentries.values() if sub.subentry_type in ("car", "charger")
     ] == [
         # A state that means charging means a connected cable by itself.
-        sub["data"] | {"states": single_meanings(sub["data"]["entities"], sub["data"]["states"])}
+        # A selected entity with the current was always used to control it.
+        sub["data"]
+        | {"states": single_meanings(sub["data"]["entities"], sub["data"]["states"])}
+        | (
+            {"settings": sub["data"]["settings"] | {"current_control": True}}
+            if "current_limit" in sub["data"]["entities"]
+            else {}
+        )
         for sub in old["subentries"]
     ]
     assert m.guests and m.limit_budget == 22

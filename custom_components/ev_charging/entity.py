@@ -80,7 +80,7 @@ class SessionEntity(EVEntity):
             (DOMAIN, holder.id), manager.entry.entry_id
         )
         if device and device.area_id and (area := ar.async_get(manager.hass).async_get_area(device.area_id)):
-            self._attr_device_info["suggested_area"] = area.name
+            self._attr_device_info.suggested_area = area.name
 
     @property
     def session(self) -> Session | None:

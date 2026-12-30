@@ -20,6 +20,10 @@ AT_CHARGER_ONLY = {"session_car", "current_soc", "power_useful"}
 AT_CAR_ONLY = {"session_charger"}
 
 
+# Shown only with a charger whose phases can be changed
+WITH_PHASES = {"session_phases"}
+
+
 def _device(hass, world, identifier):
     return dr.async_get(hass).async_get_device_by_identifier(
         ("ev_charging", identifier), world.entry.entry_id
@@ -56,7 +60,7 @@ async def test_choice(hass, world, caplog):
     guest = _device(hass, world, "guest")
     assert _device(hass, world, "guest_session").config_subentry_id == guest.config_subentry_id
     at_car, at_guest = _keys(hass, world, one), _keys(hass, world, "guest")
-    assert set(at_car) == ALL_KEYS - AT_CHARGER_ONLY
+    assert set(at_car) == ALL_KEYS - AT_CHARGER_ONLY - WITH_PHASES
     assert "energy_provided" in at_guest and not {
         "start_soc",
         "session_target_soc",
@@ -69,7 +73,7 @@ async def test_choice(hass, world, caplog):
 
     await _choose(hass, world, "charger")
     at_charger = _keys(hass, world, box)
-    assert set(at_charger) == ALL_KEYS - AT_CAR_ONLY
+    assert set(at_charger) == ALL_KEYS - AT_CAR_ONLY - WITH_PHASES
     assert _device(hass, world, f"{box}_session").config_subentry_id == box
     assert _keys(hass, world, one) is None and _keys(hass, world, "guest") is None
     # Nothing is left without its device.
@@ -166,7 +170,7 @@ async def test_upgrade(hass, world, caplog, version, choice):
         assert await hass.config_entries.async_setup(entry_id)
         await world.settle()
         found = _keys(hass, world, owner)
-        assert set(found) == ALL_KEYS - (AT_CHARGER_ONLY if choice == "car" else AT_CAR_ONLY)
+        assert set(found) == ALL_KEYS - (AT_CHARGER_ONLY if choice == "car" else AT_CAR_ONLY) - WITH_PHASES
         assert found | kept == found
         device = _device(hass, world, f"{owner}_session")
         assert device.config_subentry_id == owner

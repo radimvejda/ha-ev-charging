@@ -38,6 +38,8 @@ async def async_get_config_entry_diagnostics(
         "assignments": manager.store.assignments,
         "sessions": [session.as_dict() for session in manager.sessions.values()],
         "requested_current": manager.store.requested,
+        "phase_change": manager.store.phase_change,
+        "last_known": manager.store.known,
         "paused": sorted(manager.store.paused),
         "limit_budget": manager.limit_budget,
         "history_count": len(manager.store.history),

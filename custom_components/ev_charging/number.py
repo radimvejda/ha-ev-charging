@@ -22,7 +22,7 @@ async def async_setup_entry(
         if car.has("soc"):
             async_add_entities([TargetSoc(manager, car, "target_soc")], config_subentry_id=car.id)
     for charger in manager.chargers.values():
-        if charger.has("current_limit"):
+        if charger.controls_current:
             async_add_entities(
                 [RequestedCurrent(manager, charger, "requested_current")], config_subentry_id=charger.id
             )
@@ -30,6 +30,11 @@ async def async_setup_entry(
         if holder.shows("number", "session_target_soc"):
             async_add_entities(
                 [SessionTargetSoc(manager, holder, "session_target_soc")],
+                config_subentry_id=manager.holder_subentry(holder),
+            )
+        if holder.shows("number", "session_current"):
+            async_add_entities(
+                [SessionCurrent(manager, holder, "session_current")],
                 config_subentry_id=manager.holder_subentry(holder),
             )
 
@@ -58,10 +63,7 @@ class RequestedCurrent(EVEntity, NumberEntity):
     @property
     def native_value(self) -> float | None:
         """Return the requested current, None until the charger tells its own."""
-        if (requested := self.manager.store.requested.get(self.device_id_key)) is None:
-            return None
-        low, high, _ = self.manager.current_range(self.device_id_key)
-        return max(low, min(high, requested))
+        return self.manager.requested_current(self.device_id_key)
 
     @property
     def extra_state_attributes(self) -> dict[str, float | None]:
@@ -126,3 +128,42 @@ class SessionTargetSoc(SessionEntity, NumberEntity):
         """Change the target."""
         if session := self.session:
             self.manager.async_set_session_target(session.charger_id, value)
+
+
+class SessionCurrent(SessionEntity, NumberEntity):
+    """Current of the charger with the running session; the same value as at the charger."""
+
+    _attr_device_class = NumberDeviceClass.CURRENT
+    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
+
+    @property
+    def available(self) -> bool:
+        """Return whether a session is running at a charger whose current can be changed."""
+        return (session := self.session) is not None and self.manager.chargers[
+            session.charger_id
+        ].controls_current
+
+    @property
+    def native_min_value(self) -> float:
+        """Return the minimum of the control entity."""
+        return self.manager.current_range(self.session.charger_id)[0] if self.available else 6
+
+    @property
+    def native_max_value(self) -> float:
+        """Return the maximum of the control entity."""
+        return self.manager.current_range(self.session.charger_id)[1] if self.available else 32
+
+    @property
+    def native_step(self) -> float:
+        """Return the step of the control entity."""
+        return self.manager.current_range(self.session.charger_id)[2] if self.available else 1
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the requested current."""
+        return self.manager.requested_current(self.session.charger_id) if self.available else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Set the current."""
+        if self.available:
+            self.manager.async_set_requested_current(self.session.charger_id, value)

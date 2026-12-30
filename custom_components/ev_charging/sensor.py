@@ -324,6 +324,8 @@ class StatusSensor(EVEntity, SensorEntity):
             for key, digits in (("current", 1), ("voltage", 0), ("current_limit", 1))
             if charger.has(key)
         }
+        if charger.has("phases"):
+            attributes["phases"] = self.manager.phases(charger.id)
         attributes["origin"] = session.origin if session else None
         attributes["waiting_for"] = session.waiting_for if session else None
         return attributes

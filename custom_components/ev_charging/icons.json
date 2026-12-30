@@ -53,6 +53,12 @@
       },
       "charger_selection": {
         "default": "mdi:ev-station"
+      },
+      "phases": {
+        "default": "mdi:sine-wave"
+      },
+      "session_phases": {
+        "default": "mdi:sine-wave"
       }
     },
     "number": {
@@ -63,6 +69,9 @@
         "default": "mdi:battery-charging-high"
       },
       "requested_current": {
+        "default": "mdi:current-ac"
+      },
+      "session_current": {
         "default": "mdi:current-ac"
       }
     },

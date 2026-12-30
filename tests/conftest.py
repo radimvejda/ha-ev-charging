@@ -80,7 +80,7 @@ def charger(name="A", *, only=None, **settings):
         data={
             "entities": {k: v for k, v in entities.items() if only is None or k in only},
             "states": STATES,
-            "settings": {"phases": 3, "max_current": 16, **settings},
+            "settings": {"phases": 3, "max_current": 16, "current_control": True, **settings},
         },
     )
 
@@ -152,7 +152,7 @@ class World:
         self.entry = MockConfigEntry(
             domain="ev_charging",
             version=2,
-            minor_version=3,
+            minor_version=4,
             options=options,
             subentries_data=list(subentries),
         )

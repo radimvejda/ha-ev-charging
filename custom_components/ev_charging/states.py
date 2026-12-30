@@ -152,4 +152,29 @@ def _strongest(meanings: list[str]) -> str:
     order = [FAULT, CHARGING, COMPLETE, CONNECTED, DISCONNECTED]
     if DISCONNECTED in meanings and CONNECTED not in meanings:
         order = [FAULT, CHARGING, DISCONNECTED, COMPLETE]
-    return next(meaning for meaning in order if meaning in meanings)
+    return next((meaning for meaning in order if meaning in meanings), meanings[0])
+
+
+_PHASE_WORDS = {
+    1: {"single", "singlephase", "one", "mono", "jedna", "jednofázově", "jednofázový", "jednofázové"},
+    2: {"two", "twophase", "dvě", "dvoufázově", "dvoufázový", "dvoufázové"},
+    3: {"three", "threephase", "tri", "tři", "třífázově", "třífázový", "třífázové"},
+}
+
+
+def guess_phases(value: str) -> int | None:
+    """Guess how many phases a state means."""
+    try:
+        number = float(value)
+    except ValueError:
+        pass
+    else:
+        return int(number) if number in (1, 2, 3) else None
+    text = value.strip().lower()
+    if lines := set(re.findall(r"l([123])", text)):
+        return len(lines)
+    if found := set(re.findall(r"(?<!\d)([123])[\s_-]*(?:p|f)", text)):
+        return int(found.pop()) if len(found) == 1 else None
+    words = {word for word in re.split(r"[\W_]+", text) if word}
+    meant = [number for number, known in _PHASE_WORDS.items() if words & known]
+    return meant[0] if len(meant) == 1 else None

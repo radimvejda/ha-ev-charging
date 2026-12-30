@@ -6,6 +6,23 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.14.0 (2026-12-30)
+
+### Added
+
+- The number of phases of a charger can be read from an entity: a number, a selection, a switch or a sensor. What its states mean is chosen in the next step. While the entity is not available, its last known value applies, also after a restart.
+- Phases can be changed from the charger and from the running session. During charging the integration suspends charging, waits until it really stops, switches the phases and continues in the same session. A charger that cannot be suspended from Home Assistant refuses the change until charging ends.
+- The current can be changed from the running session too, by the **Requested current** number. It is the same value as at the charger and it stays after the session.
+
+### Changed
+
+- The current and the phases of a charger each have one field for an entity or an entered value, and a switch that allows control below it. Without it the value is only used in calculations and no controls are created. Chargers with an entity for the current keep control turned on; for new ones it has to be turned on.
+- An entity that only reports the set current, such as a sensor, can be selected too.
+
+### Fixed
+
+- A warning about a deprecated way of suggesting an area, which would stop working in Home Assistant 2027.12.
+
 ## 0.13.1 (2026-12-30)
 
 ### Fixed

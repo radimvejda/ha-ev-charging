@@ -25,6 +25,8 @@ EVENT_STOP_REQUIRED: Final = "ev_charging_stop_required"
 
 # Subentry data keys
 CONF_ENTITIES: Final = "entities"
+CONF_CURRENT_CONTROL: Final = "current_control"
+CONF_PHASES_CONTROL: Final = "phases_control"
 CONF_STATES: Final = "states"
 CONF_SETTINGS: Final = "settings"
 CONF_LEGACY_ID: Final = "legacy_id"
@@ -111,6 +113,9 @@ LIMIT_LOWER_HOLDOFF: Final = timedelta(seconds=15)
 # A charger may show its old current for a moment after it accepted a new one.
 CURRENT_SETTLE: Final = timedelta(seconds=15)
 CURRENT_CONFIRM: Final = timedelta(seconds=60)
+# Phases are switched only without load: a pause before the change, and another one before charging continues.
+PHASE_PAUSE: Final = timedelta(seconds=10)
+PHASE_CONFIRM: Final = timedelta(seconds=60)
 LIMIT_ENTITY_GRACE: Final = timedelta(seconds=60)
 
 HISTORY_LIMIT: Final = 2000

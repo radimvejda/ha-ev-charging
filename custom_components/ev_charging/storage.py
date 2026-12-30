@@ -40,6 +40,10 @@ class SessionStore:
         self.assignments: dict[str, dict[str, Any]] = {}
         self.targets: dict[str, float] = {}
         self.requested: dict[str, float] = {}
+        # Phases that wait for charging to stop, by charger
+        self.phase_change: dict[str, int] = {}
+        # Last known values of entities that only inform, by charger
+        self.known: dict[str, dict[str, float]] = {}
         self.paused: set[str] = set()
         self.owned: set[str] = set()
         self.stopping: set[str] = set()
@@ -60,6 +64,8 @@ class SessionStore:
         self.assignments = data.get("assignments", {})
         self.targets = data.get("targets", {})
         self.requested = data.get("requested", {})
+        self.phase_change = data.get("phase_change", {})
+        self.known = data.get("known", {})
         self.paused = set(data.get("paused", []))
         self.owned = set(data.get("owned", []))
         self.stopping = set(data.get("stopping", []))
@@ -124,6 +130,8 @@ class SessionStore:
         }
         self.targets = {k: v for k, v in self.targets.items() if k in cars}
         self.requested = {k: v for k, v in self.requested.items() if k in chargers}
+        self.phase_change = {k: v for k, v in self.phase_change.items() if k in chargers}
+        self.known = {k: v for k, v in self.known.items() if k in chargers}
         self.paused &= chargers
         self.owned &= chargers
         self.stopping &= chargers
@@ -191,6 +199,8 @@ class SessionStore:
             "assignments": self.assignments,
             "targets": self.targets,
             "requested": self.requested,
+            "phase_change": self.phase_change,
+            "known": self.known,
             "paused": sorted(self.paused),
             "owned": sorted(self.owned),
             "stopping": sorted(self.stopping),

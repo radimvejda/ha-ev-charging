@@ -16,7 +16,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ALLOW_GUEST,
+    CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
+    CONF_PHASES_CONTROL,
     CONF_SETTINGS,
     CONF_SOURCE_DEVICE,
     CONF_STATES,
@@ -94,9 +96,19 @@ class Charger(Device):
     """A configured charger."""
 
     @property
-    def phases(self) -> int:
-        """Return number of phases the charger is wired to."""
-        return int(self.settings.get("phases") or 3)
+    def fixed_phases(self) -> int | None:
+        """Return the entered number of phases, None when an entity reports it."""
+        return None if self.has("phases") else int(self.settings.get("phases") or 3)
+
+    @property
+    def controls_current(self) -> bool:
+        """Return whether the user allowed the current to be changed."""
+        return self.has("current_limit") and bool(self.settings.get(CONF_CURRENT_CONTROL))
+
+    @property
+    def controls_phases(self) -> bool:
+        """Return whether the user allowed the number of phases to be changed."""
+        return self.has("phases") and bool(self.settings.get(CONF_PHASES_CONTROL))
 
     @property
     def min_current(self) -> float:

@@ -165,10 +165,11 @@
             "energy_total": "Energy counter (total or per session)",
             "current": "Current",
             "voltage": "Voltage",
-            "current_limit": "Charging current control",
+            "current_limit": "Charging current",
+            "current_control": "Allow control of the current",
+            "phases": "Phases",
+            "phases_control": "Allow control of phases",
             "source_device": "Device that the entities come from",
-            "phases": "Connected phases",
-            "max_current": "Current when it cannot be controlled",
             "allow_unknown": "Allow a guest at this charger",
             "idle_minutes": "End the session after a pause of",
             "max_minutes": "Longest charging time",
@@ -181,9 +182,6 @@
             "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
             "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
             "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "current_limit": "{current_limit_value}The range of current is read from this entity.",
-            "phases": "How the charger is wired. Used to convert current to power.",
-            "max_current": "Used for the total power limit. The field is hidden once a charging current control is selected.",
             "idle_minutes": "0 turns it off.",
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
@@ -194,6 +192,10 @@
             "switch": "{switch_value}",
             "current": "{current_value}",
             "voltage": "{voltage_value}",
+            "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
+            "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
+            "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
+            "phases_control": "Turn on only when a change of the entity really switches the phases. During charging the integration first suspends charging, switches the phases and then continues.",
             "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
@@ -212,10 +214,11 @@
             "energy_total": "Energy counter (total or per session)",
             "current": "Current",
             "voltage": "Voltage",
-            "current_limit": "Charging current control",
+            "current_limit": "Charging current",
+            "current_control": "Allow control of the current",
+            "phases": "Phases",
+            "phases_control": "Allow control of phases",
             "source_device": "Device that the entities come from",
-            "phases": "Connected phases",
-            "max_current": "Current when it cannot be controlled",
             "allow_unknown": "Allow a guest at this charger",
             "idle_minutes": "End the session after a pause of",
             "max_minutes": "Longest charging time",
@@ -228,9 +231,6 @@
             "start_button": "{start_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
             "stop_button": "{stop_button_value}Only for chargers without a switch. The field is hidden once a switch is selected.",
             "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
-            "current_limit": "{current_limit_value}The range of current is read from this entity.",
-            "phases": "How the charger is wired. Used to convert current to power.",
-            "max_current": "Used for the total power limit. The field is hidden once a charging current control is selected.",
             "idle_minutes": "0 turns it off.",
             "max_minutes": "0 means no limit.",
             "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger.",
@@ -241,6 +241,10 @@
             "switch": "{switch_value}",
             "current": "{current_value}",
             "voltage": "{voltage_value}",
+            "current_limit": "{current_limit_value}Select the entity with the current that is set, or enter a fixed value. A measured current does not belong here. The range of current is read from the entity.",
+            "current_control": "Turn on only when a change of the entity really changes the current of the charger. When off, the value is only used in calculations.",
+            "phases": "{phases_value}Select the entity with the number of phases, or enter how the charger is wired. Used to convert current to power. While the entity is unavailable, its last value applies.",
+            "phases_control": "Turn on only when a change of the entity really switches the phases. During charging the integration first suspends charging, switches the phases and then continues.",
             "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
@@ -278,6 +282,15 @@
               "data": {
                 "fault_fault": "Fault states"
               }
+            },
+            "phases": {
+              "name": "Phases: {phases_name}",
+              "description": "Current state: {phases_state}. Select what each state means. Leave out states that do not tell the number of phases, such as an automatic mode.",
+              "data": {
+                "phases_1": "1 phase",
+                "phases_2": "2 phases (optional)",
+                "phases_3": "3 phases"
+              }
             }
           }
         }
@@ -288,7 +301,10 @@
         "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
         "charger_signal_required": "Select at least a switch, charging detection, power or current.",
         "own_device": "Select a device of another integration, not of this one.",
-        "device_used": "This device is already selected for another car or charger."
+        "device_used": "This device is already selected for another car or charger.",
+        "value_required": "Select an entity or enter a value.",
+        "control_requires_entity": "Control needs an entity that Home Assistant can change.",
+        "phases_required": "To control phases, choose the states for at least two numbers of phases."
       }
     },
     "guest": {
@@ -386,6 +402,12 @@
         "charger": "At the charger",
         "both": "At both (duplicate sensors)"
       }
+    },
+    "entity_or_value": {
+      "choices": {
+        "entity": "Entity",
+        "fixed": "Value"
+      }
     }
   },
   "entity": {
@@ -412,6 +434,9 @@
       },
       "session_target_soc": {
         "name": "Target charge"
+      },
+      "session_current": {
+        "name": "Requested current"
       }
     },
     "select": {
@@ -426,6 +451,22 @@
         "name": "Charger selection",
         "state": {
           "auto": "Automatic"
+        }
+      },
+      "phases": {
+        "name": "Phases",
+        "state": {
+          "1": "1 phase",
+          "2": "2 phases",
+          "3": "3 phases"
+        }
+      },
+      "session_phases": {
+        "name": "Phases",
+        "state": {
+          "1": "1 phase",
+          "2": "2 phases",
+          "3": "3 phases"
         }
       }
     },
@@ -593,6 +634,9 @@
     },
     "car_known": {
       "message": "The session at {charger} already has its car: {car}. A car can be selected while charging only when it is unknown."
+    },
+    "phases_while_charging": {
+      "message": "{charger} is charging and cannot be suspended from Home Assistant, so its phases can be changed only after charging ends."
     }
   },
   "issues": {
