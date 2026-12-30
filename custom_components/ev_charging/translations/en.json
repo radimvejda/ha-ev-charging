@@ -459,13 +459,13 @@
         "name": "End of the last charging"
       },
       "power_provided": {
-        "name": "Provided power"
+        "name": "Power from the charger"
       },
       "session_power_provided": {
-        "name": "Provided power"
+        "name": "Power from the charger"
       },
       "power_useful": {
-        "name": "Useful power"
+        "name": "Power to the battery"
       },
       "session_car": {
         "name": "Car"
@@ -483,16 +483,28 @@
         "name": "Session current charge"
       },
       "energy_provided": {
-        "name": "Session provided energy"
+        "name": "Charged from the charger"
       },
       "energy_useful": {
-        "name": "Session useful energy"
+        "name": "Charged to the battery"
       },
       "efficiency": {
         "name": "Session efficiency"
       },
       "energy_needed": {
-        "name": "Energy needed to target"
+        "name": "Remaining from the charger"
+      },
+      "energy_needed_useful": {
+        "name": "Remaining to the battery"
+      },
+      "charged_soc": {
+        "name": "Session added charge"
+      },
+      "remaining_soc": {
+        "name": "Remaining charge"
+      },
+      "remaining_time": {
+        "name": "Remaining time"
       },
       "expected_end": {
         "name": "Expected end"

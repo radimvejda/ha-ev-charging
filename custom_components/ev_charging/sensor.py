@@ -74,6 +74,35 @@ def _expected_end(manager: ChargingManager, session: Session) -> datetime | None
     return end.replace(second=0, microsecond=0) - timedelta(minutes=end.minute % 5)
 
 
+def _needed_useful(manager: ChargingManager, session: Session) -> float | None:
+    needed = manager.forecast(session)[0]
+    if needed is None or session.car_id is None:
+        return None
+    return round(needed * manager.expected_share(session), 1)
+
+
+def _charged_soc(manager: ChargingManager, session: Session) -> float | None:
+    if (soc := manager.soc(session)) is None or session.start_soc is None:
+        return None
+    return max(0.0, round(soc - session.start_soc, 1))
+
+
+def _remaining_soc(manager: ChargingManager, session: Session) -> float | None:
+    if (soc := manager.soc(session)) is None:
+        return None
+    return max(0.0, round((manager.session_target(session) or 100) - soc, 1))
+
+
+def _remaining_time(manager: ChargingManager, session: Session) -> int | None:
+    """Return minutes to the expected end shown, in the same five minute steps."""
+    if (end := _expected_end(manager, session)) is None:
+        return None
+    if not manager.forecast(session)[0]:
+        return 0
+    minutes = (end - dt_util.utcnow()).total_seconds() / 60
+    return max(5, round(minutes / 5) * 5)
+
+
 def _any_soc(manager: ChargingManager, charger: Charger) -> bool:
     return any(car.has("soc") for car in manager.cars.values())
 
@@ -138,6 +167,30 @@ SESSION_SENSORS = (
         device_class=SensorDeviceClass.ENERGY_STORAGE,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         value=lambda manager, session: _rounded(manager.forecast(session)[0], 1),
+    ),
+    SessionSensorDescription(
+        key="energy_needed_useful",
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        value=_needed_useful,
+    ),
+    SessionSensorDescription(
+        key="charged_soc",
+        native_unit_of_measurement=PERCENTAGE,
+        needs=_any_soc,
+        value=_charged_soc,
+    ),
+    SessionSensorDescription(
+        key="remaining_soc",
+        native_unit_of_measurement=PERCENTAGE,
+        needs=_any_soc,
+        value=_remaining_soc,
+    ),
+    SessionSensorDescription(
+        key="remaining_time",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        value=_remaining_time,
     ),
     SessionSensorDescription(
         key="expected_end",

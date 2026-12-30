@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+from itertools import islice
+from statistics import median
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -148,6 +150,19 @@ class SessionStore:
     def last(self, key: str, device_id: str) -> dict[str, Any] | None:
         """Return the last session of a car or charger."""
         return next((r for r in reversed(self.history) if r[key] == device_id), None)
+
+    def usual_share(self, car_id: str, charger_id: str) -> float | None:
+        """Return the usual share of energy that reached the battery, None without enough longer sessions."""
+        shares = (
+            record["efficiency"] / 100
+            for record in reversed(self.history)
+            if record["car_id"] == car_id
+            and record["charger_id"] == charger_id
+            and record.get("efficiency")
+            and (record.get("energy_provided") or 0) >= 10
+        )
+        latest = list(islice(shares, 10))
+        return median(latest) if len(latest) >= 3 else None
 
     def query(
         self,

@@ -58,6 +58,7 @@ from .const import (
     LIMIT_RAISE_AFTER,
     LIMIT_RESUME_AFTER,
     LIMIT_SUSPEND_AFTER,
+    PLAUSIBLE_EFFICIENCY,
     RECENT_TELEMETRY,
     SETTLE_TIMEOUT,
     SUBENTRY_CAR,
@@ -1556,13 +1557,19 @@ class ChargingManager:
             return session.useful.integral, "power"
         return None, None
 
+    def expected_share(self, session: Session) -> float:
+        """Return the share of energy expected to reach the battery, from history when there is enough of it."""
+        share = self.store.usual_share(session.car_id, session.charger_id) if session.car_id else None
+        low, high = PLAUSIBLE_EFFICIENCY
+        return share if share is not None and low <= share <= high else ASSUMED_EFFICIENCY
+
     def forecast(self, session: Session) -> tuple[float | None, datetime | None]:
         """Return energy still needed from the charger and the expected end."""
         car, soc = self.cars.get(session.car_id or ""), self.soc(session)
         needed: float | None = None
         if car and soc is not None and car.capacity > 0:
             target = self.session_target(session) or 100
-            needed = max(0.0, target - soc) * car.capacity / 100 / ASSUMED_EFFICIENCY
+            needed = max(0.0, target - soc) * car.capacity / 100 / self.expected_share(session)
         if session.target_energy:
             left = max(0.0, session.target_energy - (session.provided.kwh or 0))
             needed = left if needed is None else min(needed, left)
@@ -1570,7 +1577,7 @@ class ChargingManager:
             return None, None
         power = self.provided_power(session.charger_id)
         if power is None and (useful := self.useful_power(session.charger_id)):
-            power = useful / ASSUMED_EFFICIENCY
+            power = useful / self.expected_share(session)
         if not power or power < CHARGING_POWER_KW:
             return needed, None
         return needed, dt_util.utcnow() + timedelta(hours=needed / power)

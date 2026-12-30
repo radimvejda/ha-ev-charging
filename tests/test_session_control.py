@@ -5,6 +5,8 @@
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util import dt as dt_util
 import pytest
 
 from .conftest import car, charger
@@ -136,3 +138,42 @@ async def test_end_session_that_cannot_be_stopped(hass, world):
     with pytest.raises(ServiceValidationError) as error:
         await _entity(hass, world, "button", "end_session").async_press()
     assert error.value.translation_key == "cannot_stop" and world.session()
+
+
+async def test_done_and_remaining(hass, world):
+    m = await world.setup(car(), charger())
+    keys = ("charged_soc", "remaining_soc", "energy_needed", "remaining_time")
+
+    def values():
+        return [_state(hass, world, "sensor", key) for key in keys]
+
+    m.async_set_car_target(world.id("ONE"), 80)
+    await world.plug()
+    assert values() == ["unknown"] * 4
+    world.set("switch.a", "on")
+    await world.charge()
+    await world.wait(60)
+    # 30 % of 40 kWh with losses at 11 kW
+    charged, soc, energy, minutes = map(float, values())
+    assert (charged, soc, energy) == (0, 30, 13.3) and minutes in (70, 75)
+    assert float(_state(hass, world, "sensor", "energy_needed_useful")) == 12
+    end = dt_util.parse_datetime(_state(hass, world, "sensor", "expected_end"))
+    assert abs((end - dt_util.utcnow()).total_seconds() / 60 - minutes) <= 2.5
+    world.set("sensor.one_soc", 62)
+    world.fresh("one")
+    await world.wait(10)
+    assert [float(value) for value in values()[:2]] == [12, 18]
+    changes = []
+    entity_id = _entity(hass, world, "sensor", "remaining_time").entity_id
+    async_track_state_change_event(hass, entity_id, changes.append)
+    await world.wait(600)
+    assert len(changes) <= 5
+    await world.pause()
+    assert values()[3] == "unknown" and float(values()[1]) == 18
+    # Efficiency of the pair from history replaces the assumed 90 %.
+    record = {"car_id": world.id("ONE"), "charger_id": world.id("A"), "energy_provided": 12}
+    session = world.session()
+    for shares, expected in (((80, 80), 0.9), ((80, 80, 82), 0.8), ((30, 30, 30), 0.9)):
+        m.store.history[:] = [record | {"efficiency": share} for share in shares]
+        assert m.expected_share(session) == expected
+        assert m.forecast(session)[0] == pytest.approx(7.2 / expected)

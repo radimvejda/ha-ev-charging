@@ -459,13 +459,13 @@
         "name": "Konec posledního nabíjení"
       },
       "power_provided": {
-        "name": "Poskytnutý výkon"
+        "name": "Výkon z nabíječky"
       },
       "session_power_provided": {
-        "name": "Poskytnutý výkon"
+        "name": "Výkon z nabíječky"
       },
       "power_useful": {
-        "name": "Užitečný výkon"
+        "name": "Výkon do baterie"
       },
       "session_car": {
         "name": "Vůz"
@@ -483,16 +483,28 @@
         "name": "Aktuální SOC"
       },
       "energy_provided": {
-        "name": "Poskytnutá energie relace"
+        "name": "Nabito z nabíječky"
       },
       "energy_useful": {
-        "name": "Užitečná energie relace"
+        "name": "Nabito do baterie"
       },
       "efficiency": {
         "name": "Účinnost nabíjení"
       },
       "energy_needed": {
-        "name": "Energie potřebná do cíle"
+        "name": "Zbývá z nabíječky"
+      },
+      "energy_needed_useful": {
+        "name": "Zbývá do baterie"
+      },
+      "charged_soc": {
+        "name": "Nabité SOC"
+      },
+      "remaining_soc": {
+        "name": "Zbývající SOC"
+      },
+      "remaining_time": {
+        "name": "Zbývající čas"
       },
       "expected_end": {
         "name": "Předpokládaný konec"

@@ -51,14 +51,14 @@ Below each selected entity the form shows its current value, so you can see that
 | Cable detection | only whether the cable is connected | `binary_sensor.car_plug` |
 | Charging detection | only whether charging is in progress | `binary_sensor.car_charging` |
 | Entity with a fault | optional; only when the car reports charging faults by a separate entity | `sensor.car_fault` |
-| Battery power | useful power | `sensor.car_battery_power` |
-| Counter of energy charged to the battery | useful energy | `sensor.car_charged_energy`; leave empty if the car does not have it |
+| Battery power | power to the battery | `sensor.car_battery_power` |
+| Counter of energy charged to the battery | energy to the battery | `sensor.car_charged_energy`; leave empty if the car does not have it |
 | Time of last telemetry | recognizes outdated data | `sensor.car_last_updated` |
 | Refresh telemetry | fresh data on connection, start and end | `button.car_refresh` |
 | Location | optional zone check, see below | leaving it empty is recommended |
 | Start charging | optional, see [Start](#how-it-works) | `button.car_start_charging` |
 | Stop charging | used only when the charger cannot be turned off | `button.car_stop_charging` |
-| Usable battery capacity | estimates and useful energy | 60 kWh |
+| Usable battery capacity | estimates and energy to the battery | 60 kWh |
 | Phases of the on-board charger | converting current to power | according to the specification of the car |
 
 ### Charger
@@ -69,7 +69,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Cable detection | only whether the cable is connected | `sensor.wallbox_connection` |
 | Charging detection | only whether charging is in progress | `sensor.wallbox_state` |
 | Entity with a fault | optional; only when the charger reports faults by a separate entity | `sensor.wallbox_fault` |
-| Power | provided power; can be left out when you have an energy counter | `sensor.wallbox_power` |
+| Power | power from the charger; can be left out when you have an energy counter | `sensor.wallbox_power` |
 | Energy counter | total kWh or kWh per session; can be left out when you have power | `sensor.wallbox_energy` |
 | Current, Voltage | display only | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
 | Charging current control | limiter; the range of current is read from the entity | `number.wallbox_current_limit` |
@@ -124,13 +124,13 @@ The **Disconnected** field can be left empty. Then every state other than connec
 | Missing | Consequence |
 |---|---|
 | state of charge of the car | a target in percent cannot be used, a target in kWh remains |
-| battery capacity | no estimated end; useful energy only from the counter or power of the car |
+| battery capacity | no estimated end; energy to the battery only from the counter or power of the car |
 | both cable and charging state of the car | you select the car by hand; it is assigned automatically only when it is the only one and guests are forbidden |
 | cable detection of the charger | the car is recognized only once it charges |
 | refresh button | the data the car sends by itself are used |
 | energy counter of the charger | energy is calculated from power |
 | power of the charger | power is calculated from the energy counter |
-| both counter and power of the charger | no provided energy |
+| both counter and power of the charger | no energy from the charger |
 | both switch and buttons of the charger | the integration only watches, unless the car has its own start and stop buttons; when a target is reached and charging cannot be stopped, it fires the event `ev_charging_stop_required` |
 | current control | the limiter can only turn on and off |
 
@@ -142,7 +142,18 @@ Entities that would have nothing to show are not created.
 
 The car shows its own progress on whichever charger it is: **Charging status**, **Power from the charger**, **Energy from the charger**, the state of charge at the start, the start and the expected end. A dashboard of the car can use them without knowing which charger it will be. The status changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power is 0 when the car does not charge; the other values are unknown then.
 
-The session shows its car, which is chosen only at the charger or at the car. **Session target charge** changes the target of this session only. **Target charge** of the car shows the target that applies, so during such a session it shows the changed one and returns to its own value afterwards, which is in the attribute `car_target`. **Session target charge** is available while a car with a known state of charge is charging, and a value the car already has is refused. **End session** stops charging and writes the session to the history, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
+The session shows its car, which is chosen only at the charger or at the car. **Session target charge** changes the target of this session only. **Target charge** of the car shows the target that applies, so during such a session it shows the changed one and returns to its own value afterwards, which is in the attribute `car_target`. **Session target charge** is available while a car with a known state of charge is charging, and a value the car already has is refused. It also shows what is done and what remains:
+
+| | Done | Remaining to the target |
+|---|---|---|
+| Energy from the charger | **Charged from the charger** | **Remaining from the charger** |
+| Energy to the battery | **Charged to the battery** | **Remaining to the battery** |
+| State of charge | **Session added charge** | **Remaining charge** |
+| Time | **Session charging time**, without breaks | **Remaining time** |
+
+What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging.
+
+**End session** stops charging and writes the session to the history, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
 
 While charging, a car can be selected only when it is unknown; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
 
@@ -188,7 +199,7 @@ A start from the integration waits at most 5 s for fresh data from the car befor
 
 **Turning off** is repeated until the switch confirms it. After three failures a message appears in Repairs.
 
-**Provided and useful energy.** Provided energy comes from the charger. Useful energy comes from the counter of the car; if it is missing, from the difference in the state of charge and the capacity, and finally from the power of the car. The method used is in the `source` attribute. With the state of charge in whole percents, the accuracy for a 60 kWh battery is roughly ±0.6 kWh, so for short sessions the efficiency is only indicative.
+**Energy from the charger and to the battery.** What the charger has provided is always more than what reaches the battery. Energy to the battery comes from the counter of the car; if it is missing, from the difference in the state of charge and the capacity, and finally from the power of the car. The method used is in the `source` attribute. With the state of charge in whole percents, the accuracy for a 60 kWh battery is roughly ±0.6 kWh, so for short sessions the efficiency is only indicative.
 
 ## Faults
 

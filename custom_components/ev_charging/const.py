@@ -49,6 +49,10 @@ SESSION_KEYS: Final = (
     "power_useful",
     "efficiency",
     "energy_needed",
+    "energy_needed_useful",
+    "charged_soc",
+    "remaining_soc",
+    "remaining_time",
     "expected_end",
 )
 # Group of these devices on the page of the integration, created by the integration itself
@@ -85,6 +89,8 @@ DEFAULT_IDLE_MINUTES: Final = 30
 VOLTAGE: Final = 230
 # Share of charger energy that normally reaches the battery. Used for forecasts only.
 ASSUMED_EFFICIENCY: Final = 0.9
+# A share from history outside this range comes from wrong data, e.g. a wrong capacity.
+PLAUSIBLE_EFFICIENCY: Final = (0.7, 1.0)
 CHARGING_POWER_KW: Final = 0.3
 CHARGING_CURRENT_A: Final = 3.0
 

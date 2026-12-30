@@ -8,6 +8,20 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ## 0.6.2 (2026-12-30)
 
+### Added
+
+- The charging session shows **Remaining to the battery** in kWh, **Session added charge**, **Remaining charge** to the target and **Remaining time** to the expected end, in steps of five minutes.
+
+### Changed
+
+- Names tell which side a value belongs to. Entity IDs and history are kept:
+  - **Session provided energy** is **Charged from the charger**,
+  - **Session useful energy** is **Charged to the battery**,
+  - **Energy needed to target** is **Remaining from the charger**,
+  - **Provided power** is **Power from the charger**,
+  - **Useful power** is **Power to the battery**.
+- The remaining energy and the expected end use the usual efficiency of the car and the charger from history instead of a fixed 90 %, once there are at least three sessions with 10 kWh or more.
+
 ### Fixed
 
 - **Charger selection** of the car shows only what you have chosen, the same as **Car selection** of the charger. After an automatic match both show **Automatic**; the present pair is in the sensors **Connected car** and **Charger**. Previously the selection of the car jumped from **Automatic** back to the charger.
