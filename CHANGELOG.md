@@ -11,6 +11,7 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Fixed
 
 - Every state of an entity has just one meaning, in the settings of a car and a charger alike. An entity used for both the cable and charging could have one state as disconnected and complete, or as connected and charging at once. A charging or complete state now means a connected cable by itself and is not repeated among the connected ones. Settings already stored are corrected during the update; the meaning that applied so far remains.
+- The step with the meaning of states no longer shows when buttons were last pressed. Data are refreshed in other ways too, so what matters is the time of the last telemetry, which stays there.
 
 ## 0.13.0 (2026-12-30)
 

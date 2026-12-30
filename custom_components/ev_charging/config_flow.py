@@ -399,7 +399,12 @@ class DeviceFlow(ConfigSubentryFlow):
 
     async def _other_values(self) -> str:
         """Return present values of the entities that have no section in the second step."""
-        others = [key for key in self._entities if key not in self.state_keys]
+        # When a button was last pressed tells nothing about the car or the charger.
+        others = [
+            key
+            for key in self._entities
+            if key not in self.state_keys and self.entity_domains[key] != BUTTONS
+        ]
         values = await async_values(self.hass, others, self._entities, bare=True)
         labels = await async_texts(self.hass, "config_subentries")
         lines = [

@@ -59,3 +59,18 @@ async def test_values_of_new_device_are_in_next_step(hass, world):
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], data)
     assert result["step_id"] == "states"
     assert result["description_placeholders"]["values"] == "\n\n- **State of charge:** 64%"
+
+
+async def test_buttons_are_left_out_of_next_step(hass, world):
+    """A time of the last press tells nothing, unlike the time of the last telemetry."""
+    await world.setup(car(), charger())
+    world.set("button.one_poll", "2026-12-29T18:05:00+00:00")
+    world.set("sensor.one_time", "2026-12-29T18:00:00+00:00", device_class="timestamp")
+    flow = await _open(hass, world, "car", "ONE")
+    entities = world.entry.subentries[world.id("ONE")].data["entities"]
+    result = await hass.config_entries.subentries.async_configure(
+        flow["flow_id"], {"name": "ONE", "phases": "3", **entities}
+    )
+    values = result["description_placeholders"]["values"]
+    assert "**Time of last telemetry:**" in values and "2026-12-29" in values
+    assert "efresh" not in values and "orce" not in values and values.count("2026-12-29") == 1
