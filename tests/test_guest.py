@@ -71,7 +71,7 @@ async def test_guest_moves_among_cars(hass, world, caplog):
     assert await hass.config_entries.async_unload(entry_id)
     ids = {}
     for entity in er.async_entries_for_device(entities, device.id):
-        ids[entity.unique_id] = f"sensor.my_{entity.unique_id}"
+        ids[entity.unique_id] = f"{entity.domain}.my_{entity.unique_id}"
         entities.async_update_entity(
             entity.entity_id, device_id=None, config_subentry_id=None, new_entity_id=ids[entity.unique_id]
         )
@@ -79,7 +79,7 @@ async def test_guest_moves_among_cars(hass, world, caplog):
     for entity_id in ids.values():
         entities.async_update_entity(entity_id, device_id=device.id)
     hass.config_entries.async_remove_subentry(world.entry, group)
-    assert len(ids) == len(er.async_entries_for_device(entities, device.id)) == 6
+    assert len(ids) == len(er.async_entries_for_device(entities, device.id)) == 7
 
     async def check():
         found = devices.async_get_device_by_identifier(("ev_charging", "guest"), entry_id)

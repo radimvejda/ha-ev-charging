@@ -160,6 +160,7 @@ Both sides offer the same values, their own or those of the session. The differe
 - The session at the car leaves out what the car already reports by itself: the current state of charge and, when it is selected for the car, the power to the battery.
 - The guest has no state of charge, target or energy to the battery.
 - The status is at the car, the charger and the guest themselves, not in the session.
+- So is the diagnostic sensor **Active session**. It is on from the start of a session until the charger confirms that it is off, that is for the statuses preparing, starting, charging, paused, limited and stopping. A car that charges elsewhere, without a session, has it off.
 
 **Entity IDs.** Home Assistant makes them from the name of the device and the entity, for example `sensor.my_car_session_delivered`, and puts the area first when the device has one. It never changes them by itself, not even after a new version brings other names. To have them made again, open the device, choose **Recreate entity IDs** in its menu and then correct dashboards and automations.
 

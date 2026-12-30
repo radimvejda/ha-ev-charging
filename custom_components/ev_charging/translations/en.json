@@ -411,6 +411,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "active_session": {
+        "name": "Active session"
+      }
+    },
     "button": {
       "start": {
         "name": "Start charging"

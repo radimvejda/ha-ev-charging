@@ -12,6 +12,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 - The number of phases of a charger can be read from an entity: a number, a selection, a switch or a sensor. What its states mean is chosen in the next step. While the entity is not available, its last known value applies, also after a restart.
 - Phases can be changed from the charger and from the running session. During charging the integration suspends charging, waits until it really stops, switches the phases and continues in the same session. A charger that cannot be suspended from Home Assistant refuses the change until charging ends.
+- The diagnostic sensor **Active session** at every car, charger and the guest. It is on from the start of a session until the charger confirms that it is off, including breaks and waiting for power. Unlike the status of a car, charging elsewhere without a session does not turn it on.
 - The current can be changed from the running session too, by the **Requested current** number. It is the same value as at the charger and it stays after the session.
 
 ### Changed

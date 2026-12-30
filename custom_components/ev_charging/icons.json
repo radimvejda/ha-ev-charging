@@ -1,5 +1,10 @@
 {
   "entity": {
+    "binary_sensor": {
+      "active_session": {
+        "default": "mdi:progress-clock"
+      }
+    },
     "sensor": {
       "status": {
         "default": "mdi:ev-station"

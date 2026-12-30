@@ -11,7 +11,14 @@ from typing import Final
 from homeassistant.const import Platform
 
 DOMAIN: Final = "ev_charging"
-PLATFORMS: Final = [Platform.BUTTON, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS: Final = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 STORAGE_KEY: Final = "ev_charging_runtime"
 STORAGE_VERSION: Final = 2

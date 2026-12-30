@@ -411,6 +411,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "active_session": {
+        "name": "Aktivní relace"
+      }
+    },
     "button": {
       "start": {
         "name": "Spustit nabíjení"

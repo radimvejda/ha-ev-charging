@@ -203,3 +203,43 @@ async def test_integration_leads_to_running_session(hass, world):
     await world.act("stop_charging", charger="A")
     assert link() == page + _device(hass, world, "guest_session").id
     assert _device(hass, world, hub).via_device_id is None
+
+
+async def test_active_session(hass, world):
+    """On from the start until the charger is off; charging without a session does not count."""
+    m = await world.setup(car(), charger(), charger("B"))
+
+    def active():
+        found = er.async_get(hass).async_get_entity_id
+        owners = (world.id("ONE"), world.id("A"), world.id("B"), "guest")
+        ids = [found("binary_sensor", "ev_charging", f"{owner}_active_session") for owner in owners]
+        return [hass.states.get(entity_id).state for entity_id in ids]
+
+    # Elsewhere
+    world.set("binary_sensor.one_plug", "on")
+    world.set("binary_sensor.one_charging", "on")
+    await world.settle()
+    assert m.car_status(world.id("ONE")) == "charging" and active() == ["off"] * 4
+    world.set("binary_sensor.one_charging", "off")
+    world.set("binary_sensor.one_plug", "off")
+    await world.settle()
+
+    await world.plug()
+    assert active() == ["off"] * 4
+    await world.act("start_charging", charger="A", car="ONE")
+    assert active() == ["on", "on", "off", "off"]
+    await world.charge()
+    m.async_set_allowed(world.id("A"), False)
+    await world.settle()
+    assert world.session().state == "limited" and active() == ["on", "on", "off", "off"]
+    m.async_set_allowed(world.id("A"), True)
+    await world.settle()
+    # The switch does not answer, so the charger is still being stopped after the session.
+    world.silent.add("switch.a")
+    await world.act("stop_charging", charger="A")
+    assert not world.session() and m.car_status(world.id("ONE")) == "stopping"
+    assert active() == ["on", "on", "off", "off"]
+    await world.pause()
+    world.set("switch.a", "off")
+    await world.wait(20)
+    assert active() == ["off"] * 4
