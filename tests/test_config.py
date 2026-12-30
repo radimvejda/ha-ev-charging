@@ -355,7 +355,7 @@ async def test_history_action_and_entities(hass, world):
     hass.bus.async_fire("ev_charging_stop_required", result["sessions"][0])
     await world.settle()
     assert sum("7.0 kWh" in text for text in seen) == 2 and len(seen) == 4
-    assert names["sensor.a_total_provided_energy"] == "12.0" and names["sensor.one_number_of_sessions"] == "2"
+    assert names["sensor.a_total_delivered"] == "12.0" and names["sensor.one_number_of_sessions"] == "2"
 
 
 async def test_diagnostics(hass, world):

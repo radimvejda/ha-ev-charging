@@ -11,7 +11,7 @@ automation:
         data:
           title: "Nabíjení skončilo"
           message: >-
-            {{ trigger.event.data.car or 'Neznámý vůz' }} na {{ trigger.event.data.charger }}:
+            {{ trigger.event.data.car or 'Neznámé vozidlo' }} na {{ trigger.event.data.charger }}:
             {{ trigger.event.data.energy_provided | round(1, default="?") }} kWh za
             {{ trigger.event.data.charging_minutes | round(0) }} min,
             SOC {{ trigger.event.data.start_soc | round(0, default="?") }} → {{ trigger.event.data.end_soc | round(0, default="?") }} %.

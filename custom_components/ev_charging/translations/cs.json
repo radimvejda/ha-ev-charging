@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "EV Charging",
-        "description": "Vytvoří integraci. Vozy a nabíječky se přidávají potom na její stránce."
+        "description": "Vytvoří integraci. Vozidla a nabíječky se přidávají potom na její stránce."
       }
     },
     "abort": {
@@ -12,14 +12,14 @@
   },
   "config_subentries": {
     "car": {
-      "entry_type": "Vůz",
+      "entry_type": "Vozidlo",
       "initiate_flow": {
-        "user": "Přidat vůz",
+        "user": "Přidat vozidlo",
         "reconfigure": "Upravit"
       },
       "step": {
         "user": {
-          "title": "Přidat vůz",
+          "title": "Přidat vozidlo",
           "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají. Na výkon a energii do baterie stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
           "data": {
             "name": "Název",
@@ -42,18 +42,18 @@
           "data_description": {
             "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
             "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
-            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vůz nemá vlastní čítač.",
-            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
-            "tracker": "{tracker_value}Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
+            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač.",
+            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+            "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
+            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
             "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
+            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
             "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "{fault_value}Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří.",
+            "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
             "soc": "{soc_value}",
             "telemetry": "{telemetry_value}",
-            "source_device": "Nepovinné. Zařízení z integrace vozu. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
+            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
         "reconfigure": {
@@ -80,18 +80,18 @@
           "data_description": {
             "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
             "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
-            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vůz nemá vlastní čítač.",
-            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozu vyžádá čerstvá data.",
-            "tracker": "{tracker_value}Nepovinné. Vůz mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
-            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vůz po zapnutí nabíječky nerozjede sám.",
+            "battery_capacity_kwh": "Potřebná pro odhady a pro užitečnou energii, pokud vozidlo nemá vlastní čítač.",
+            "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+            "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje.",
+            "start_button": "{start_button_value}Když nabíječku nejde z Home Assistantu spustit, nabíjení se spustí tímto tlačítkem. Jinak se použije, jen když se vozidlo po zapnutí nabíječky nerozjede samo.",
             "stop_button": "{stop_button_value}Použije se, jen když nejde vypnout nabíječka.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
+            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
             "battery_power": "{battery_power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
-            "fault": "{fault_value}Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří.",
+            "fault": "{fault_value}Nepovinné. Vyplň, jen když vozidlo hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
             "soc": "{soc_value}",
             "telemetry": "{telemetry_value}",
-            "source_device": "Nepovinné. Zařízení z integrace vozu. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
+            "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
         "states": {
@@ -134,7 +134,7 @@
         "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud.",
         "own_device": "Vyber zařízení z jiné integrace, ne z této.",
-        "device_used": "Toto zařízení už je vybrané u jiného vozu nebo nabíječky."
+        "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky."
       }
     },
     "charger": {
@@ -180,9 +180,9 @@
             "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
-            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozu a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
-            "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
+            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
+            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
+            "zone": "Použije se jen u vozidel s vyplněnou polohou. Vozidlo mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
             "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
             "switch": "{switch_value}",
@@ -227,9 +227,9 @@
             "max_current": "Slouží pro limit celkového příkonu. Když vybereš řízení nabíjecího proudu, pole se skryje.",
             "idle_minutes": "0 funkci vypne.",
             "max_minutes": "0 znamená bez omezení.",
-            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozu a nabíječky.",
-            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozu a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
-            "zone": "Použije se jen u vozů s vyplněnou polohou. Vůz mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
+            "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky.",
+            "allow_unknown": "Vypnuto: nerozpoznané nabíjení se na této nabíječce zastaví. Zapnuto: zbývající dvojice vozidla a nabíječky se nepřiřadí automaticky, protože by mohlo jít o hosta.",
+            "zone": "Použije se jen u vozidel s vyplněnou polohou. Vozidlo mimo tuto zónu se k nabíječce automaticky nepřiřadí.",
             "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
             "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
             "switch": "{switch_value}",
@@ -282,11 +282,11 @@
         "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
         "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud.",
         "own_device": "Vyber zařízení z jiné integrace, ne z této.",
-        "device_used": "Toto zařízení už je vybrané u jiného vozu nebo nabíječky."
+        "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky."
       }
     },
     "guest": {
-      "entry_type": "Vůz",
+      "entry_type": "Vozidlo",
       "initiate_flow": {
         "user": "Hosta vytváří integrace podle hlavního nastavení"
       },
@@ -304,7 +304,7 @@
           "limit_entity": "Entita se zbývajícím výkonem",
           "limit_includes_charging": "Zbývající výkon už započítává nabíjení",
           "limit_reserve_kw": "Rezerva",
-          "poll_minutes": "Při nabíjení aktualizovat data vozu každých",
+          "poll_minutes": "Při nabíjení aktualizovat data vozidla každých",
           "allow_guest": "Povolit hosta",
           "session_at": "Kde ukázat nabíjecí relaci"
         },
@@ -314,13 +314,13 @@
           "limit_includes_charging": "Zapnuto: hodnota při nabíjení klesá, například limit minus měření na přívodu domu. Vypnuto: hodnota na nabíjení nereaguje.",
           "limit_reserve_kw": "Tolik výkonu zůstane volných.",
           "poll_minutes": "0 funkci vypne.",
-          "allow_guest": "Host je vůz, který tu není nastavený. Zapnuto: nerozpoznaný vůz se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví.",
-          "session_at": "Relace má vlastní zařízení hned vedle svého vozu nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozu relace ukazuje nabíjení na kterékoli nabíječce."
+          "allow_guest": "Host je vozidlo, které tu není nastavené. Zapnuto: nerozpoznané vozidlo se nabíjí jako host a vytvoří se zařízení Host se součty a posledním nabíjením. Vypnuto: nerozpoznané nabíjení se zastaví.",
+          "session_at": "Relace má vlastní zařízení hned vedle svého vozidla nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozidla relace ukazuje nabíjení na kterékoli nabíječce."
         },
         "sections": {
           "notify": {
             "name": "Notifikace",
-            "description": "Chyba nabíječky nebo chyba vozu bránící nabíjení ukončí nabíjení a nedovolí nové. Notifikace zmizí, když přestane platit.",
+            "description": "Chyba nabíječky nebo chyba vozidla bránící nabíjení ukončí nabíjení a nedovolí nové. Notifikace zmizí, když přestane platit.",
             "data": {
               "notify_enabled": "Posílat notifikace",
               "notify_targets": "Příjemci",
@@ -331,7 +331,7 @@
             "data_description": {
               "notify_targets": "Nahradit a odstranit jde notifikace v mobilní aplikaci Home Assistant. Ostatním příjemcům přijde jen běžná zpráva.",
               "notify_panel": "Oznámení se zobrazí i přímo v Home Assistantu, pod položkou Oznámení se zvonečkem v postranním panelu.",
-              "notify_events": "Chyba se hlásí u vozů a nabíječek, které mají ve významu stavů vybrané chybové stavy.",
+              "notify_events": "Chyba se hlásí u vozidel a nabíječek, které mají ve významu stavů vybrané chybové stavy.",
               "notify_session_info": "Energie, doba a stav baterie, pokud jsou známé."
             }
           }
@@ -361,14 +361,14 @@
     },
     "assign_mode": {
       "options": {
-        "manual": "Vybraný vůz",
+        "manual": "Vybrané vozidlo",
         "auto": "Automaticky",
         "guest": "Host"
       }
     },
     "notify_events": {
       "options": {
-        "fault": "Chyba vozu nebo nabíječky",
+        "fault": "Chyba vozidla nebo nabíječky",
         "start": "Začátek nabíjení",
         "end": "Konec nabíjení",
         "stop_required": "Nabíjení je nutné zastavit ručně"
@@ -376,7 +376,7 @@
     },
     "session_at": {
       "options": {
-        "car": "U vozu",
+        "car": "U vozidla",
         "charger": "U nabíječky",
         "both": "U obou (zdvojené senzory)"
       }
@@ -410,7 +410,7 @@
     },
     "select": {
       "car_selection": {
-        "name": "Výběr vozu",
+        "name": "Výběr vozidla",
         "state": {
           "auto": "Automaticky",
           "guest": "Host"
@@ -433,28 +433,28 @@
         "name": "Stav",
         "state": {
           "idle": "Volná",
-          "connected": "Vůz připojen",
+          "connected": "Vozidlo připojeno",
           "preparing": "Připravuje se",
           "starting": "Spouští se",
           "charging": "Nabíjí",
-          "paused": "Vůz nenabíjí",
+          "paused": "Vozidlo nenabíjí",
           "limited": "Čeká na výkon nebo povolení",
           "stopping": "Zastavuje se",
           "fault": "Chyba"
         }
       },
       "assigned_car": {
-        "name": "Připojený vůz"
+        "name": "Připojené vozidlo"
       },
       "car_status": {
         "name": "Stav nabíjení",
         "state": {
-          "disconnected": "Odpojený",
-          "connected": "Připojený, nenabíjí se",
+          "disconnected": "Odpojené",
+          "connected": "Připojené, nenabíjí se",
           "preparing": "Připravuje se",
           "starting": "Spouští se",
           "charging": "Nabíjí se",
-          "paused": "Nabíjení přerušil vůz",
+          "paused": "Nabíjení přerušilo vozidlo",
           "limited": "Čeká na výkon nebo povolení",
           "stopping": "Zastavuje se",
           "fault": "Chyba"
@@ -467,65 +467,65 @@
         "name": "Konec posledního nabíjení"
       },
       "power_provided": {
-        "name": "Výkon z nabíječky"
+        "name": "Výkon nabíječky"
       },
       "session_power_provided": {
-        "name": "Výkon z nabíječky"
+        "name": "Výkon nabíječky"
       },
       "power_useful": {
         "name": "Výkon do baterie"
       },
       "session_car": {
-        "name": "Aktuální vůz"
+        "name": "Vozidlo"
       },
       "session_start": {
-        "name": "Čas počátku"
+        "name": "Začátek"
       },
       "session_duration": {
-        "name": "Čas strávený nabíjením"
+        "name": "Doba nabíjení"
       },
       "start_soc": {
-        "name": "SOC na začátku"
+        "name": "Počáteční SOC"
       },
       "current_soc": {
-        "name": "SOC aktuální"
+        "name": "Aktuální SOC"
       },
       "energy_provided": {
-        "name": "Energie z nabíječky nabitá"
+        "name": "Dodáno"
       },
       "energy_useful": {
-        "name": "Energie do baterie nabitá"
+        "name": "Uloženo"
       },
       "efficiency": {
-        "name": "Energetická účinnost"
+        "name": "Účinnost"
       },
       "energy_needed": {
-        "name": "Energie z nabíječky zbývající"
+        "name": "Zbývá dodat"
       },
       "energy_needed_useful": {
-        "name": "Energie do baterie zbývající"
+        "name": "Zbývá uložit"
       },
       "charged_soc": {
-        "name": "SOC nabité"
+        "name": "Nabité SOC"
       },
       "remaining_soc": {
-        "name": "SOC zbývající"
+        "name": "Zbývající SOC"
       },
       "remaining_time": {
-        "name": "Čas zbývající"
+        "name": "Zbývající čas"
       },
       "expected_end": {
-        "name": "Čas předpokládaného konce"
+        "name": "Odhad konce"
       },
       "total_sessions": {
         "name": "Počet nabíjení",
         "unit_of_measurement": "nabíjení"
       },
       "total_energy_provided": {
-        "name": "Celkem poskytnutá energie"
+        "name": "Celkem dodáno"
       },
       "total_energy_useful": {
-        "name": "Celkem užitečná energie"
+        "name": "Celkem uloženo"
       },
       "total_charging_minutes": {
         "name": "Celková doba nabíjení"
@@ -538,7 +538,7 @@
         "name": "Výkon dostupný pro nabíjení"
       },
       "session_charger": {
-        "name": "Aktuální nabíječka"
+        "name": "Nabíječka"
       }
     }
   },
@@ -550,43 +550,43 @@
       "message": "Nabíječku {charger} nelze z Home Assistantu spustit."
     },
     "cannot_stop": {
-      "message": "Nabíječku {charger} ani vůz nelze z Home Assistantu zastavit. Nabíjení i relace pokračují, zastav nabíjení přímo u nabíječky nebo ve voze."
+      "message": "Nabíječku {charger} ani vozidlo nelze z Home Assistantu zastavit. Nabíjení i relace pokračují, zastav nabíjení přímo u nabíječky nebo ve vozidle."
     },
     "not_connected": {
-      "message": "K nabíječce {charger} není připojen vůz."
+      "message": "K nabíječce {charger} není připojené vozidlo."
     },
     "no_session": {
       "message": "Na nabíječce {charger} neprobíhá nabíjecí relace."
     },
     "car_in_use": {
-      "message": "Vůz {car} už se nabíjí na {charger}."
+      "message": "Vozidlo {car} už se nabíjí na {charger}."
     },
     "not_loaded": {
       "message": "Integrace EV Charging není načtená."
     },
     "unknown_device": {
-      "message": "Neznámý vůz nebo nabíječka: {device}."
+      "message": "Neznámé vozidlo nebo nabíječka: {device}."
     },
     "car_required": {
-      "message": "Pro ruční režim vyber vůz."
+      "message": "Pro ruční režim vyber vozidlo."
     },
     "guest_forbidden": {
       "message": "Nabíječka {charger} nemá povoleného hosta."
     },
     "car_or_guest": {
-      "message": "Vyber buď vůz, nebo hosta."
+      "message": "Vyber buď vozidlo, nebo hosta."
     },
     "device_fault": {
       "message": "{device} hlásí chybu, která brání nabíjení."
     },
     "car_not_assigned": {
-      "message": "Vůz {car} není přiřazený k nabíječce. Vyber ji v entitě Výběr nabíječky."
+      "message": "Vozidlo {car} není přiřazené k nabíječce. Vyber ji v entitě Výběr nabíječky."
     },
     "target_too_low": {
-      "message": "Vůz má už {soc} %. Zadej vyšší cíl, nebo nabíjení zastav."
+      "message": "Vozidlo má už {soc} %. Zadej vyšší cíl, nebo nabíjení zastav."
     },
     "car_known": {
-      "message": "Na nabíječce {charger} běží nabíjecí relace, ve které už je {car}. Vůz lze během nabíjení vybrat, jen když je neznámý."
+      "message": "Na nabíječce {charger} běží nabíjecí relace, ve které už je {car}. Vozidlo lze během nabíjení vybrat, jen když je neznámé."
     }
   },
   "issues": {
@@ -605,7 +605,7 @@
           "description": "Zařízení nebo jeho název."
         },
         "car": {
-          "name": "Vůz",
+          "name": "Vozidlo",
           "description": "Zařízení nebo jeho název."
         },
         "target_soc": {
@@ -618,7 +618,7 @@
         },
         "guest": {
           "name": "Host",
-          "description": "Nabíjí se vůz, který tu není nastavený."
+          "description": "Nabíjí se vozidlo, které tu není nastavené."
         }
       }
     },
@@ -651,8 +651,8 @@
       }
     },
     "assign_car": {
-      "name": "Přiřadit vůz",
-      "description": "Určí, který vůz je k nabíječce připojen.",
+      "name": "Přiřadit vozidlo",
+      "description": "Určí, které vozidlo je k nabíječce připojené.",
       "fields": {
         "charger": {
           "name": "Nabíječka",
@@ -660,20 +660,20 @@
         },
         "mode": {
           "name": "Režim",
-          "description": "Vybraný vůz, automatické přiřazení, nebo host."
+          "description": "Vybrané vozidlo, automatické přiřazení, nebo host."
         },
         "car": {
-          "name": "Vůz",
+          "name": "Vozidlo",
           "description": "Zařízení nebo jeho název."
         }
       }
     },
     "get_history": {
       "name": "Načíst historii",
-      "description": "Vrátí dokončené nabíjecí relace a souhrn podle vozů a nabíječek.",
+      "description": "Vrátí dokončené nabíjecí relace a souhrn podle vozidel a nabíječek.",
       "fields": {
         "car": {
-          "name": "Vůz",
+          "name": "Vozidlo",
           "description": "Zařízení nebo jeho název."
         },
         "charger": {
@@ -697,7 +697,7 @@
   },
   "common": {
     "guest": "Host",
-    "unknown_car": "Neznámý vůz",
+    "unknown_car": "Neznámé vozidlo",
     "fault_title": "{device}: chyba",
     "fault": "Zařízení hlásí chybu.",
     "fault_state": "Hlášený stav: {state}.",
@@ -717,16 +717,16 @@
     "reason_target_estimated": "Dosažen odhadovaný cíl.",
     "reason_target_energy": "Dodána požadovaná energie.",
     "reason_complete": "Nabíječka ohlásila konec.",
-    "reason_idle": "Vůz přestal nabíjet.",
+    "reason_idle": "Vozidlo přestalo nabíjet.",
     "reason_disconnected": "Kabel byl odpojen.",
-    "reason_car_changed": "Kabel byl odpojen od vozu.",
+    "reason_car_changed": "Kabel byl odpojen od vozidla.",
     "reason_switched_off": "Nabíječka byla vypnuta.",
     "reason_time_limit": "Vypršela nejdelší doba nabíjení.",
-    "reason_unidentified": "Vůz se nepodařilo rozpoznat.",
+    "reason_unidentified": "Vozidlo se nepodařilo rozpoznat.",
     "reason_stopped": "Zastaveno ručně.",
     "reason_fault": "Nabíječka ohlásila chybu.",
     "interrupted": "Nabíjení bylo ukončeno: {car}.",
-    "reason_car_fault": "Vůz ohlásil chybu nabíjení.",
+    "reason_car_fault": "Vozidlo ohlásilo chybu nabíjení.",
     "value": "Aktuální hodnota: {value}",
     "value_pressed": "Naposledy stisknuto: {value}",
     "value_unknown": "Aktuální hodnota není známá.",

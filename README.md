@@ -152,16 +152,16 @@ Entities that would have nothing to show are not created.
 
 Both sides offer the same values, their own or those of the session. The differences:
 
-- The session at the car or the guest shows **Current charger**, the session at the charger **Current car**.
+- The session at the car or the guest shows the **Charger**, the session at the charger the **Car**.
 - The session at the car leaves out what the car already reports by itself: the current state of charge and, when it is selected for the car, the power to the battery.
 - The guest has no state of charge, target or energy to the battery.
 - The status is at the car, the charger and the guest themselves, not in the session.
 
-Home Assistant sorts entities on the page of a device by name. The names are therefore chosen so that values of the same kind are together: the car or the charger first, then the energy with the efficiency, the power, the state of charge and the time.
+**Entity IDs.** Home Assistant makes them from the name of the device and the entity, for example `sensor.my_car_session_delivered`, and puts the area first when the device has one. It never changes them by itself, not even after a new version brings other names. To have them made again, open the device, choose **Recreate entity IDs** in its menu and then correct dashboards and automations.
 
 After a change, sessions that are no longer wanted disappear with their entities. When you change it back, they return with the same entity IDs. Entities at the car and at the charger have different IDs, so adjust dashboards and automations.
 
-At the car, values appear once its charger is known. When charging is started from the car, this takes until the car reports it. The start, its state of charge and the energy are taken over from the beginning, but Home Assistant records the history of the sensor only from that moment. The whole course of the power is in **Power from the charger** of the charger itself. Until the car is recognized, its session is shown at the guest where guests are allowed. When several guests charge at once, the guest shows the session that began first, until it ends; to see all of them, show sessions at the charger.
+At the car, values appear once its charger is known. When charging is started from the car, this takes until the car reports it. The start, its state of charge and the energy are taken over from the beginning, but Home Assistant records the history of the sensor only from that moment. The whole course of the power is in **Charger power** of the charger itself. Until the car is recognized, its session is shown at the guest where guests are allowed. When several guests charge at once, the guest shows the session that began first, until it ends; to see all of them, show sessions at the charger.
 
 The **Charging status** of the car changes right after the start, and it says **Charging** also when the car charges and its charger is not known. The power in its session is unknown then.
 
@@ -169,10 +169,10 @@ The **Charging status** of the car changes right after the start, and it says **
 
 | | Done | Remaining to the target |
 |---|---|---|
-| Energy from the charger | **Energy from the charger, delivered** | **Energy from the charger, remaining** |
-| Energy to the battery | **Energy to the battery, delivered** | **Energy to the battery, remaining** |
-| State of charge | **State of charge gained** | **State of charge remaining** |
-| Time | **Time spent charging**, without breaks | **Time until the end** |
+| Energy from the charger | **Delivered** | **Remaining to deliver** |
+| Energy to the battery | **Stored** | **Remaining to store** |
+| State of charge | **Added charge** | **Remaining charge** |
+| Time | **Charging time**, without breaks | **Remaining time** |
 
 What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging.
 
@@ -285,14 +285,14 @@ Progress of a car with [interval-slider-card](https://github.com/radimvejda/inte
 ```yaml
 type: custom:interval-slider-card
 min: 0
-start: sensor.my_car_session_state_of_charge_at_start
+start: sensor.my_car_session_initial_charge
 current: sensor.car_battery_level          # the entity of the car itself
 target: number.my_car_target_charge        # shows the target of the session too
 max: 100
 graph:
-  intensity: sensor.my_car_session_power_from_the_charger
-  start_time: sensor.my_car_session_time_of_beginning
-  end_time: sensor.my_car_session_time_of_expected_end
+  intensity: sensor.my_car_session_charger_power
+  start_time: sensor.my_car_session_start
+  end_time: sensor.my_car_session_estimated_end
 ```
 
 A card with the last sessions. Check the entity ID in your installation, it depends on the language Home Assistant had when the entity was created:

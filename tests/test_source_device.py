@@ -12,18 +12,18 @@ from .conftest import car, charger
 
 
 @pytest.fixture
-def byd(hass, world):
+def source(hass, world):
     """Create an integration whose car has two devices."""
-    entry = MockConfigEntry(domain="byd")
+    entry = MockConfigEntry(domain="other")
     entry.add_to_hass(hass)
     devices, entities = dr.async_get(hass), er.async_get(hass)
     ids = {}
     for name, keys in {"gps": ("soc",), "main": ("time", "power")}.items():
         device = devices.async_get_or_create(
             config_entry_id=entry.entry_id,
-            identifiers={("byd", name)},
+            identifiers={("other", name)},
             name=name,
-            manufacturer="BYD",
+            manufacturer="Maker",
             model=name,
         )
         ids[name] = device.id
@@ -33,7 +33,7 @@ def byd(hass, world):
             hass.states.async_remove(state.entity_id)
             entities.async_get_or_create(
                 "sensor",
-                "byd",
+                "other",
                 key,
                 suggested_object_id=f"one_{key}",
                 device_id=device.id,
@@ -85,28 +85,28 @@ async def _linked(hass, hass_ws_client, device_id):
     return (await client.receive_json())["result"]["linked_devices"]
 
 
-async def test_choice(hass, world, byd, hass_ws_client):
+async def test_choice(hass, world, source, hass_ws_client):
     assert await async_setup_component(hass, "config", {})
     await world.setup(car(), charger())
-    before = {key: dr.async_get(hass).async_get(key) for key in byd.values()}
+    before = {key: dr.async_get(hass).async_get(key) for key in source.values()}
     one = _own(hass, world, world.id("ONE"))
     # The device of most entities is offered, nothing is linked until it is saved.
     flow_id, offered = await _form(hass, world)
-    assert offered["source_device"] == byd["main"]
+    assert offered["source_device"] == source["main"]
     assert await _linked(hass, hass_ws_client, one.id) == [] and one.model is None
     own = _own(hass, world, world.id("A")).id
     assert await _save(hass, world, flow_id, offered, own) == {"source_device": "own_device"}
-    assert await _save(hass, world, flow_id, offered, byd["gps"]) is None
-    assert await _linked(hass, hass_ws_client, one.id) == [byd["gps"]]
-    assert await _linked(hass, hass_ws_client, byd["gps"]) == [one.id]
+    assert await _save(hass, world, flow_id, offered, source["gps"]) is None
+    assert await _linked(hass, hass_ws_client, one.id) == [source["gps"]]
+    assert await _linked(hass, hass_ws_client, source["gps"]) == [one.id]
     now = _own(hass, world, world.id("ONE"))
-    assert (now.id, now.manufacturer, now.model) == (one.id, "BYD", "gps")
+    assert (now.id, now.manufacturer, now.model) == (one.id, "Maker", "gps")
     # Another choice
     flow_id, offered = await _form(hass, world)
-    assert offered["source_device"] == byd["gps"]
-    assert await _save(hass, world, flow_id, offered, byd["main"]) is None
-    assert await _linked(hass, hass_ws_client, one.id) == [byd["main"]]
-    assert await _linked(hass, hass_ws_client, byd["gps"]) == []
+    assert offered["source_device"] == source["gps"]
+    assert await _save(hass, world, flow_id, offered, source["main"]) is None
+    assert await _linked(hass, hass_ws_client, one.id) == [source["main"]]
+    assert await _linked(hass, hass_ws_client, source["gps"]) == []
     # Once cleared, it stays empty.
     flow_id, offered = await _form(hass, world)
     assert await _save(hass, world, flow_id, offered, None) is None
@@ -115,21 +115,21 @@ async def test_choice(hass, world, byd, hass_ws_client):
     assert now.identifiers == one.identifiers and now.manufacturer is now.model is None
     assert (await _form(hass, world))[1].get("source_device") is None
     # Nothing was written to the other integration.
-    assert before == {key: dr.async_get(hass).async_get(key) for key in byd.values()}
+    assert before == {key: dr.async_get(hass).async_get(key) for key in source.values()}
 
 
-async def test_used_device(hass, world, byd):
-    await world.setup(car(), charger(source_device=byd["main"]))
+async def test_used_device(hass, world, source):
+    await world.setup(car(), charger(source_device=source["main"]))
     flow_id, offered = await _form(hass, world)
-    result = await _save(hass, world, flow_id, offered, byd["main"])
+    result = await _save(hass, world, flow_id, offered, source["main"])
     assert result == {"source_device": "device_used"}
 
 
-async def test_link_with_session(hass, world, byd):
+async def test_link_with_session(hass, world, source):
     """The link to the running session and the link to the other integration do not collide."""
-    await world.setup(car(source_device=byd["main"]), charger(), session_at="charger")
+    await world.setup(car(source_device=source["main"]), charger(), session_at="charger")
     one = world.id("ONE")
-    shared = {("ev_charging", one), ("byd", "main")}
+    shared = {("ev_charging", one), ("other", "main")}
     await world.plug()
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
@@ -140,29 +140,29 @@ async def test_link_with_session(hass, world, byd):
     await world.act("stop_charging", charger=_own(hass, world, world.id("A")).id)
     # The other integration finds and updates its own device.
     devices = dr.async_get(hass)
-    entry_id = devices.async_get(byd["main"]).config_entry_id
-    again = devices.async_get_or_create(config_entry_id=entry_id, identifiers={("byd", "main")}, model="X")
-    assert again.id == byd["main"]
+    entry_id = devices.async_get(source["main"]).config_entry_id
+    again = devices.async_get_or_create(config_entry_id=entry_id, identifiers={("other", "main")}, model="X")
+    assert again.id == source["main"]
     assert await hass.config_entries.async_reload(world.entry.entry_id)
     await world.settle()
     assert _own(hass, world, one).identifiers == shared and _own(hass, world, one).model == "X"
     # Without the device everything works on and its other device is offered.
-    devices.async_remove_device(byd["main"])
+    devices.async_remove_device(source["main"])
     await world.wait(10)
     assert _own(hass, world, one).identifiers == {("ev_charging", one)}
-    assert (await _form(hass, world))[1]["source_device"] == byd["gps"]
+    assert (await _form(hass, world))[1]["source_device"] == source["gps"]
 
 
-async def test_same_device_twice(hass, world, byd):
+async def test_same_device_twice(hass, world, source):
     """The form does not allow it, but the integration must load."""
-    await world.setup(car(source_device=byd["main"]), charger(source_device=byd["main"]))
-    assert ("byd", "main") in _own(hass, world, world.id("ONE")).identifiers
-    assert ("byd", "main") not in _own(hass, world, world.id("A")).identifiers
+    await world.setup(car(source_device=source["main"]), charger(source_device=source["main"]))
+    assert ("other", "main") in _own(hass, world, world.id("ONE")).identifiers
+    assert ("other", "main") not in _own(hass, world, world.id("A")).identifiers
 
 
-async def test_removal(hass, world, byd):
-    await world.setup(car(source_device=byd["main"]), charger())
+async def test_removal(hass, world, source):
+    await world.setup(car(source_device=source["main"]), charger())
     hass.config_entries.async_remove_subentry(world.entry, world.id("ONE"))
     await world.settle()
-    assert len(dr.async_get(hass).async_get_devices(identifiers={("byd", "main")})) == 1
-    assert dr.async_get(hass).async_get(byd["main"])
+    assert len(dr.async_get(hass).async_get_devices(identifiers={("other", "main")})) == 1
+    assert dr.async_get(hass).async_get(source["main"])

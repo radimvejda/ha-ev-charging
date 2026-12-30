@@ -467,65 +467,65 @@
         "name": "End of the last charging"
       },
       "power_provided": {
-        "name": "Power from the charger"
+        "name": "Charger power"
       },
       "session_power_provided": {
-        "name": "Power from the charger"
+        "name": "Charger power"
       },
       "power_useful": {
-        "name": "Power to the battery"
+        "name": "Battery power"
       },
       "session_car": {
-        "name": "Current car"
+        "name": "Car"
       },
       "session_start": {
-        "name": "Time of beginning"
+        "name": "Start"
       },
       "session_duration": {
-        "name": "Time spent charging"
+        "name": "Charging time"
       },
       "start_soc": {
-        "name": "State of charge at start"
+        "name": "Initial charge"
       },
       "current_soc": {
-        "name": "State of charge now"
+        "name": "Current charge"
       },
       "energy_provided": {
-        "name": "Energy from the charger, delivered"
+        "name": "Delivered"
       },
       "energy_useful": {
-        "name": "Energy to the battery, delivered"
+        "name": "Stored"
       },
       "efficiency": {
-        "name": "Energy efficiency"
+        "name": "Efficiency"
       },
       "energy_needed": {
-        "name": "Energy from the charger, remaining"
+        "name": "Remaining to deliver"
       },
       "energy_needed_useful": {
-        "name": "Energy to the battery, remaining"
+        "name": "Remaining to store"
       },
       "charged_soc": {
-        "name": "State of charge gained"
+        "name": "Added charge"
       },
       "remaining_soc": {
-        "name": "State of charge remaining"
+        "name": "Remaining charge"
       },
       "remaining_time": {
-        "name": "Time until the end"
+        "name": "Remaining time"
       },
       "expected_end": {
-        "name": "Time of expected end"
+        "name": "Estimated end"
       },
       "total_sessions": {
         "name": "Number of sessions",
         "unit_of_measurement": "sessions"
       },
       "total_energy_provided": {
-        "name": "Total provided energy"
+        "name": "Total delivered"
       },
       "total_energy_useful": {
-        "name": "Total useful energy"
+        "name": "Total stored"
       },
       "total_charging_minutes": {
         "name": "Total charging time"
@@ -538,7 +538,7 @@
         "name": "Power available for charging"
       },
       "session_charger": {
-        "name": "Current charger"
+        "name": "Charger"
       }
     }
   },

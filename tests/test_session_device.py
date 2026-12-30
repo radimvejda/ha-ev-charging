@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The running session has a device of its own next to its car, charger or the guest."""
 
-import json
-from pathlib import Path
 from types import MappingProxyType
-import unicodedata
 
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.helpers import area_registry as ar
@@ -98,33 +95,6 @@ async def test_choice_during_session(hass, world):
         assert float(_value(hass, world, owner, "start_soc")) == 50
     assert _value(hass, world, world.id("ONE"), "session_charger") == "A"
     assert _value(hass, world, world.id("A"), "session_car") == "ONE"
-
-
-@pytest.mark.parametrize("language", ["cs", "en"])
-def test_order(language):
-    """The device page sorts entities by name: values of the same kind have to be together."""
-    path = Path(__file__).parent.parent / f"custom_components/ev_charging/translations/{language}.json"
-    names = json.loads(path.read_text())["entity"]["sensor"]
-    ordered = sorted(
-        SESSION_ENTITIES["sensor"],
-        key=lambda key: unicodedata.normalize("NFD", names[key]["name"]).encode("ascii", "ignore").lower(),
-    )
-    time = ["session_start", "expected_end", "session_duration", "remaining_time"]
-    to_battery = ["energy_useful", "energy_needed_useful"]
-    from_charger = ["energy_provided", "energy_needed"]
-    if language == "cs":
-        expected = [
-            *("session_charger", "session_car", *time, "efficiency", *to_battery, *from_charger),
-            *("current_soc", "start_soc", "charged_soc", "remaining_soc"),
-            *("power_useful", "session_power_provided"),
-        ]
-    else:
-        expected = [
-            *("session_car", "session_charger", "efficiency", *from_charger, *to_battery),
-            *("session_power_provided", "power_useful"),
-            *("start_soc", "charged_soc", "current_soc", "remaining_soc", *time),
-        ]
-    assert ordered == expected
 
 
 @pytest.mark.parametrize("version", ["0.5", "0.6.0", "0.6.1"])
