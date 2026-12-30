@@ -208,13 +208,15 @@ class Energy:
         self.last_value = value
         self.last_change = now
 
-    def add_power(self, power: float | None, now: datetime) -> None:
-        """Integrate power; long gaps are skipped rather than guessed."""
+    def add_power(self, power: float | None, now: datetime) -> bool:
+        """Integrate power; long gaps are skipped rather than guessed. Return whether time was covered."""
+        covered = False
         if power is not None and self.last_power_at is not None:
             seconds = (now - self.last_power_at).total_seconds()
-            if 0 < seconds <= 120:
+            if covered := 0 <= seconds <= 120:
                 self.integral += abs(power) * seconds / 3600
         self.last_power_at = now if power is not None else None
+        return covered
 
     @property
     def kwh(self) -> float | None:
@@ -304,6 +306,8 @@ class Session:
     end_soc_verified: bool = False
     provided: Energy = field(default_factory=Energy)
     useful: Energy = field(default_factory=Energy)
+    # Energy provided while the power to the battery was not known
+    unmeasured: float = 0.0
     original_limit: float | None = None
     car_start_sent: bool = False
     charger_start_sent: bool = False

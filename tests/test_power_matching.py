@@ -152,6 +152,8 @@ async def test_usual_share(world):
         record,
         record | {"efficiency": 92},
         record | {"energy_provided": 2, "efficiency": 60},
+        record | {"efficiency": 120},
+        record | {"efficiency": 99, "energy_useful_source": "soc"},
     ]
     assert m.store.usual_share(one, box) is None
     m.store.history.append(record | {"efficiency": 94})

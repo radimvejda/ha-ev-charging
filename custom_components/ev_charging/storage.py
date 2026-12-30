@@ -180,14 +180,19 @@ class SessionStore:
         return next((r for r in reversed(self.history) if r[key] == device_id), None)
 
     def usual_share(self, car_id: str, charger_id: str) -> float | None:
-        """Return the usual share of energy that reached the battery, None without enough longer sessions."""
+        """Return the usual share of energy that reached the battery, None without enough longer sessions.
+
+        The state of charge in whole percents is precise enough only for more energy. More than was provided
+        cannot be stored, such older records are left out.
+        """
         shares = (
             record["efficiency"] / 100
             for record in reversed(self.history)
             if record["car_id"] == car_id
             and record["charger_id"] == charger_id
-            and record.get("efficiency")
-            and (record.get("energy_provided") or 0) >= 10
+            and 0 < (record.get("efficiency") or 0) <= 100
+            and (record.get("energy_provided") or 0)
+            >= (20 if record.get("energy_useful_source") == "soc" else 10)
         )
         latest = list(islice(shares, 10))
         return median(latest) if len(latest) >= 3 else None

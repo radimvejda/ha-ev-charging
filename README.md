@@ -250,7 +250,7 @@ A start from the integration waits at most 5 s for fresh data from the car befor
 
 **Turning off** is repeated until the switch confirms it. After three failures a message appears in Repairs.
 
-**Energy from the charger and to the battery.** What the charger has provided is always more than what reaches the battery. Energy to the battery comes from the counter of the car; if it is missing, from the difference in the state of charge and the capacity, and finally from the power of the car. The method used is in the `source` attribute. With the state of charge in whole percents, the accuracy for a 60 kWh battery is roughly ±0.6 kWh, so for short sessions the efficiency is only indicative.
+**Energy from the charger and to the battery.** What the charger has provided is always more than what reaches the battery. Energy to the battery comes from the counter of the car; if it is missing, the power to the battery is added up. What the charger provided while the car did not send its power is added with the efficiency measured in the rest of the session. Without the power, or when more than half of it is missing or it makes no sense, the difference in the state of charge and the capacity is used. The method used is in the `source` attribute. When more energy would be stored than provided, the efficiency is not shown and does not enter the usual efficiency for estimates. With the state of charge in whole percents, the accuracy for a 60 kWh battery is roughly ±0.6 kWh, so for short sessions without the power of the car the efficiency is only indicative.
 
 ## Faults
 

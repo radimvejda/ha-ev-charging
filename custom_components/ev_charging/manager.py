@@ -41,6 +41,7 @@ from .const import (
     CONF_LIMIT_MODE,
     CONF_LIMIT_RESERVE_KW,
     CONF_POLL_MINUTES,
+    CREDIBLE_POWER_SHARE,
     CURRENT_CONFIRM,
     CURRENT_SETTLE,
     DEFAULT_IDLE_MINUTES,
@@ -753,6 +754,8 @@ class ChargingManager:
         session.start_soc = session.snapshots.get(car_id) if car_id else None
         session.start_soc_verified = False
         session.useful = type(session.useful)()
+        # The power of a car recognized later is not known until now.
+        session.unmeasured = session.provided.kwh or 0.0
         self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
             self.store.past_faults.pop(car_id, None)
@@ -961,6 +964,7 @@ class ChargingManager:
         """Add energy, time and state of charge to a session."""
         charger = self.chargers[session.charger_id]
         rt = self.charger_rt[session.charger_id]
+        before = session.provided.kwh or 0.0
         session.provided.add_counter(self._charger_energy(session.charger_id), now)
         if session.ended is None:
             session.provided.add_power(
@@ -977,10 +981,9 @@ class ChargingManager:
         if session.ended is None:
             if rt.charging:
                 rt.useful_meter.add(self._car_energy(car.id), now)
-            session.useful.add_power(
-                readings.power_kw(self.hass, car.entities.get("battery_power")) if rt.charging else None,
-                now,
-            )
+            covered = session.useful.add_power(self._charging_power(car, now) if rt.charging else None, now)
+            if rt.charging and not covered:
+                session.unmeasured += max(0.0, (session.provided.kwh or 0.0) - before)
         if not session.start_soc_verified and session.ended is None:
             soc = readings.number(self.hass, car.entities.get("soc"))
             updated = readings.telemetry_time(self.hass, car)
@@ -996,6 +999,17 @@ class ChargingManager:
                 session.start_soc_verified = True
             elif session.start_soc is None:
                 session.start_soc = session.snapshots.get(car.id, soc)
+
+    def _charging_power(self, car: Car, now: datetime) -> float | None:
+        """Return the power to the battery while the charger is charging, None when the car has not sent it.
+
+        Cars often send data with a delay, so a value from before the start still says that nothing goes on.
+        """
+        power = readings.power_kw(self.hass, car.entities.get("battery_power"))
+        if power is None or abs(power) < CHARGING_POWER_KW:
+            return None
+        updated = readings.power_time(self.hass, car)
+        return None if updated and now - updated > TELEMETRY_STALE else power
 
     def _assist_start(self, session: Session, now: datetime) -> None:
         """Press the car's own start button.
@@ -2354,12 +2368,33 @@ class ChargingManager:
             return None, None
         if session.useful.last_value is not None:
             return session.useful.counter, "counter"
+        measured = self._measured_by_power(session)
+        if measured is not None:
+            return measured, "power"
         soc = session.end_soc if session.end_soc is not None else self.soc(session)
         if soc is not None and session.start_soc is not None and (capacity := self.capacity(car)) > 0:
             return max(0.0, (soc - session.start_soc) * capacity / 100), "soc"
         if session.useful.integral > 0:
             return session.useful.integral, "power"
         return None, None
+
+    def _measured_by_power(self, session: Session) -> float | None:
+        """Return energy from the power to the battery, None when too much of it is missing or it is wrong.
+
+        A state of charge in whole percents is much less precise. What was provided while the power was not
+        known is added with the share measured in the rest of the session.
+        """
+        stored, provided = session.useful.integral, session.provided.kwh
+        if stored <= 0 or provided is None or session.unmeasured > provided / 2:
+            return None
+        covered = provided - session.unmeasured
+        share = self.expected_share(session)
+        if covered >= 1:
+            low, high = CREDIBLE_POWER_SHARE
+            if not low <= stored / covered <= high:
+                return None
+            share = min(1.0, stored / covered)
+        return stored + session.unmeasured * share
 
     def expected_share(self, session: Session) -> float:
         """Return the share of energy expected to reach the battery, from history when there is enough of it."""
@@ -2419,5 +2454,8 @@ class ChargingManager:
 def efficiency(provided: float | None, useful: float | None) -> float | None:
     """Return charging efficiency in percent once there is enough energy to tell."""
     if provided is None or useful is None or provided < 1:
+        return None
+    if useful > provided:
+        # Impossible, so the energy to the battery is only a rough estimate.
         return None
     return round(useful / provided * 100, 1)

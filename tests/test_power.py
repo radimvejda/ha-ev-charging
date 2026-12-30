@@ -7,6 +7,7 @@ from datetime import timedelta
 from homeassistant.util import dt as dt_util
 import pytest
 
+from custom_components.ev_charging.manager import efficiency
 from custom_components.ev_charging.models import CounterPower
 
 from .conftest import car, charger
@@ -110,3 +111,69 @@ async def test_car_counter(world):
         world.set("sensor.one_energy", 500 + step * 0.15, unit_of_measurement="kWh")
         await world.settle()
     assert m.useful_power(a) == 9 and m.power_source(a, True) == "counter"
+
+
+async def _drive(world, minutes, *, provided, stored, total):
+    """Charge for some minutes; the counter of the charger moves every minute."""
+    for _ in range(minutes):
+        await world.wait(60)
+        total += provided / 60
+        world.set("sensor.a_energy", round(total, 3), unit_of_measurement="kWh")
+        if stored is not None:
+            world.set("sensor.one_power", -stored * 1000, unit_of_measurement="W")
+            world.fresh("one")
+        await world.settle()
+    return total
+
+
+async def _start(world, **changes):
+    m = await world.setup(car(**changes), charger())
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    return m
+
+
+async def test_stored_energy_comes_from_power_not_from_whole_percents(world):
+    m = await _start(world)
+    total = await _drive(world, 20, provided=10, stored=9, total=100)
+    # Rounding of the state of charge would give more than the charger provided.
+    world.set("sensor.one_soc", 58, unit_of_measurement="%")
+    await _drive(world, 10, provided=10, stored=9, total=total)
+    session = world.session()
+    useful, source = m.useful_energy(session)
+    assert source == "power" and useful / session.provided.kwh == pytest.approx(0.9, abs=0.02)
+
+
+async def test_late_and_missing_power_is_filled_in(hass, world):
+    m = await _start(world)
+    # The car still says zero from before the start.
+    total = await _drive(world, 5, provided=10, stored=0, total=100)
+    total = await _drive(world, 20, provided=10, stored=9, total=total)
+    world.set("sensor.one_power", "unavailable")
+    total = await _drive(world, 5, provided=10, stored=None, total=total)
+    # Home Assistant was restarted and the counter moved meanwhile.
+    await hass.config_entries.async_unload(world.entry.entry_id)
+    world.freezer.tick(600)
+    world.set("sensor.a_energy", total + 10 / 6, unit_of_measurement="kWh")
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    m = world.entry.runtime_data
+    await _drive(world, 20, provided=10, stored=9, total=total + 10 / 6)
+    session = world.session()
+    useful, source = m.useful_energy(session)
+    assert session.provided.kwh == pytest.approx(10, abs=0.1)
+    assert source == "power" and useful == pytest.approx(9, abs=0.3)
+
+
+@pytest.mark.parametrize("stored", [None, 0, 1, 20], ids=["no data", "zero", "too low", "too high"])
+async def test_soc_when_power_is_not_usable(world, stored):
+    m = await _start(world)
+    await _drive(world, 30, provided=10, stored=stored, total=100)
+    world.set("sensor.one_soc", 57, unit_of_measurement="%")
+    await world.settle()
+    assert m.useful_energy(world.session())[1] == "soc"
+
+
+@pytest.mark.parametrize(("useful", "shown"), [(9.0, 90.0), (10.0, 100.0), (10.1, None), (12.0, None)])
+def test_impossible_efficiency_is_not_shown(useful, shown):
+    assert efficiency(10.0, useful) == shown

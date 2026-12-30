@@ -24,6 +24,8 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Fixed
 
 - Power sensors created before 0.9.0 were still shown in kW after an update, because Home Assistant keeps the previous unit of a registered sensor. They are in W now. A unit you have chosen at the entity stays. Entity IDs and long-term statistics are kept.
+- Energy to the battery is added up from the power of the car when it is available, instead of being estimated from the state of charge in whole percents. The estimate could be the same as the energy provided, or higher. Missing data of the car are filled in.
+- Efficiency over 100 % is not shown and does not enter the estimates of the energy still needed. Sessions already stored in the history and the totals are not recalculated.
 - When the integration suspended charging and the charger reported the end meanwhile, the session could end right after charging was allowed again.
 
 ## 0.14.0 (2026-12-30)

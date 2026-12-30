@@ -96,6 +96,8 @@ POWER_TOLERANCE: Final = 1.02
 ASSUMED_EFFICIENCY: Final = 0.9
 # A share from history outside this range comes from wrong data, e.g. a wrong capacity.
 PLAUSIBLE_EFFICIENCY: Final = (0.7, 1.0)
+# Energy added up from the power of the car is not used when its share is outside this range.
+CREDIBLE_POWER_SHARE: Final = (0.5, 1.05)
 CHARGING_POWER_KW: Final = 0.3
 CHARGING_CURRENT_A: Final = 3.0
 

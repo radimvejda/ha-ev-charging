@@ -23,9 +23,9 @@ async def test_whole_charge(hass, world):
     await world.charge()
     assert m.status(a) == "charging"
     assert world.session().start_soc == 50 and world.session().start_soc_verified
-    world.set("sensor.one_power", -10000, unit_of_measurement="W")
+    world.set("sensor.one_power", -12000, unit_of_measurement="W")
     await world.wait(600)
-    assert m.useful_power(a) == 10
+    assert m.useful_power(a) == 12
     await world.wait(3000)
     world.set("sensor.a_energy", 113.5, unit_of_measurement="kWh")
     world.set("sensor.one_soc", 80)
@@ -38,8 +38,10 @@ async def test_whole_charge(hass, world):
     assert record["end_reason"] == "target_reached"
     assert (record["car"], record["charger"]) == ("ONE", "A")
     assert record["energy_provided"] == 13.5
-    assert record["energy_useful"] == 12 and record["energy_useful_source"] == "soc"
-    assert record["efficiency"] == 88.9
+    assert (
+        record["energy_useful"] == pytest.approx(12, abs=0.05) and record["energy_useful_source"] == "power"
+    )
+    assert record["efficiency"] == pytest.approx(88.9, abs=0.4)
     assert (record["start_soc"], record["end_soc"], record["end_soc_verified"]) == (50, 80, True)
     assert record["charging_minutes"] == pytest.approx(60, abs=0.5)
     for key in (a, one):
