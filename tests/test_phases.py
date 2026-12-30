@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.ev_charging.states import guess_phases
 
-from .conftest import car, charger, filled
+from .conftest import car, charger, filled, offered
 
 STATES = {"phases_1": ["1P"], "phases_2": [], "phases_3": ["3P"]}
 
@@ -214,14 +214,17 @@ async def test_form(hass, world, phases):
         current_control=True,
     )
     assert result["step_id"] == "states"
-    empty = {"phases": {"phases_1": ["1P"], "phases_2": [], "phases_3": []}}
+    assert offered(result["data_schema"]) == {"phases": {"1P": "1", "3P": "3", "auto": "ignored"}}
+    empty = {"phases": {"1P": "1", "3P": "ignored", "auto": "ignored"}}
     result = await manager.async_configure(result["flow_id"], empty)
     assert result["errors"] == {"base": "phases_required"}
-    full = {"phases": {"phases_1": ["1P"], "phases_2": [], "phases_3": ["3P"]}}
+    full = {"phases": {"1P": "1", "3P": "3", "auto": "ignored"}}
     result = await manager.async_configure(result["flow_id"], full)
     assert result["type"] == "create_entry"
     data = stored("New")
-    assert data["entities"]["phases"] == "select.a_phases" and data["states"] == STATES
+    assert data["entities"]["phases"] == "select.a_phases" and data["states"] == STATES | {
+        "phases_ignored": ["auto"]
+    }
     assert data["entities"]["current_limit"] == "number.a_limit"
     assert "max_current" not in data["settings"] and "phases" not in data["settings"]
     assert data["settings"]["current_control"] and data["settings"]["phases_control"]

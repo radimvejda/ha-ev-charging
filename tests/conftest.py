@@ -244,6 +244,16 @@ async def world(hass, freezer):
 SECTIONS = {"car": CAR_SECTIONS, "charger": CHARGER_SECTIONS, "options": OPTION_SECTIONS}
 
 
+def offered(schema):
+    """Return what the form of states offers, in the shape in which it is sent back."""
+    return {
+        str(name): {
+            str(key): key.default() for key in part.schema.schema if not str(key).endswith(("_id", "_add"))
+        }
+        for name, part in schema.schema.items()
+    }
+
+
 def filled(kind, **values):
     """Return values of the first step of a form in its sections."""
     return nest(SECTIONS[kind], values)

@@ -30,15 +30,15 @@
               "description": "State of charge, capacity and energy to the battery.",
               "data": {
                 "soc": "State of charge",
-                "battery_capacity": "Entity with battery capacity",
-                "battery_capacity_kwh": "Usable battery capacity",
+                "battery_capacity": "Usable battery capacity",
+                "battery_capacity_kwh": "Capacity of the new battery",
                 "battery_power": "Battery power",
                 "energy_total": "Counter of energy charged to the battery"
               },
               "data_description": {
                 "soc": "{soc_value}",
-                "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
-                "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
+                "battery_capacity": "{battery_capacity_value}Optional. Type the number from the data sheet, or select an entity with the present capacity of a fully charged battery in kWh or Wh. The health of the battery (SOH) in % can be selected too. Do not select the energy that is left in the battery now. The capacity is used for estimates, and for useful energy when the car has no counter of its own.",
+                "battery_capacity_kwh": "The selected entity gives the health of the battery in %. The present capacity is calculated from this number.",
                 "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
                 "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
               }
@@ -49,12 +49,14 @@
               "data": {
                 "plugged_in": "Cable detection",
                 "charging": "Charging detection",
-                "fault": "Entity with a fault"
+                "fault": "Entity with a fault",
+                "fault_retain": "Retain a fault"
               },
               "data_description": {
                 "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
                 "charging": "{charging_value}Only decides whether charging is in progress.",
-                "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
+                "fault": "{fault_value}Optional. When you select it, faults are taken only from it and are no longer offered at the cable and charging. The states that mean a fault are chosen in the next step. General faults of the car do not belong here.",
+                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut."
               }
             },
             "limits": {
@@ -75,14 +77,14 @@
             },
             "control": {
               "name": "Start and stop",
-              "description": "Used when the charger alone is not enough.",
+              "description": "Start and stop of charging in the car itself.",
               "data": {
                 "start_button": "Start charging",
                 "stop_button": "Stop charging"
               },
               "data_description": {
-                "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
-                "stop_button": "{stop_button_value}Used only when the charger cannot be turned off."
+                "start_button": "{start_button_value}Used when you start charging at the car. A charger that is turned off is turned on first. It also helps when charging is started at the charger and the car does not begin by itself within 45 seconds.",
+                "stop_button": "{stop_button_value}Used when you stop charging at the car. If the car does not stop within 45 seconds, the charger is turned off. It also stops charging when the charger cannot be turned off."
               }
             },
             "telemetry_data": {
@@ -125,15 +127,15 @@
               "description": "State of charge, capacity and energy to the battery.",
               "data": {
                 "soc": "State of charge",
-                "battery_capacity": "Entity with battery capacity",
-                "battery_capacity_kwh": "Usable battery capacity",
+                "battery_capacity": "Usable battery capacity",
+                "battery_capacity_kwh": "Capacity of the new battery",
                 "battery_power": "Battery power",
                 "energy_total": "Counter of energy charged to the battery"
               },
               "data_description": {
                 "soc": "{soc_value}",
-                "battery_capacity": "{battery_capacity_value}Optional. The present usable capacity of a fully charged battery, which decreases with age, in kWh or Wh. The health of the battery (SOH) in % can be selected too; it is multiplied by the capacity entered below. Do not select the energy now left in the battery.",
-                "battery_capacity_kwh": "Needed for forecasts and for useful energy when the car has no energy counter. When an entity with the capacity is selected too, the number applies only until its first known value. For an entity in %, enter the capacity of the new battery.",
+                "battery_capacity": "{battery_capacity_value}Optional. Type the number from the data sheet, or select an entity with the present capacity of a fully charged battery in kWh or Wh. The health of the battery (SOH) in % can be selected too. Do not select the energy that is left in the battery now. The capacity is used for estimates, and for useful energy when the car has no counter of its own.",
+                "battery_capacity_kwh": "The selected entity gives the health of the battery in %. The present capacity is calculated from this number.",
                 "battery_power": "{battery_power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
                 "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized."
               }
@@ -144,12 +146,14 @@
               "data": {
                 "plugged_in": "Cable detection",
                 "charging": "Charging detection",
-                "fault": "Entity with a fault"
+                "fault": "Entity with a fault",
+                "fault_retain": "Retain a fault"
               },
               "data_description": {
                 "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
                 "charging": "{charging_value}Only decides whether charging is in progress.",
-                "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here."
+                "fault": "{fault_value}Optional. When you select it, faults are taken only from it and are no longer offered at the cable and charging. The states that mean a fault are chosen in the next step. General faults of the car do not belong here.",
+                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut."
               }
             },
             "limits": {
@@ -170,14 +174,14 @@
             },
             "control": {
               "name": "Start and stop",
-              "description": "Used when the charger alone is not enough.",
+              "description": "Start and stop of charging in the car itself.",
               "data": {
                 "start_button": "Start charging",
                 "stop_button": "Stop charging"
               },
               "data_description": {
-                "start_button": "{start_button_value}Starts charging when the charger cannot be started from Home Assistant. Otherwise used only when the car does not start by itself after the charger is enabled.",
-                "stop_button": "{stop_button_value}Used only when the charger cannot be turned off."
+                "start_button": "{start_button_value}Used when you start charging at the car. A charger that is turned off is turned on first. It also helps when charging is started at the charger and the car does not begin by itself within 45 seconds.",
+                "stop_button": "{stop_button_value}Used when you stop charging at the car. If the car does not stop within 45 seconds, the charger is turned off. It also stops charging when the charger cannot be turned off."
               }
             },
             "telemetry_data": {
@@ -210,33 +214,52 @@
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.{values}",
+          "description": "Choose one meaning for every state.{values}",
           "sections": {
-            "plugged_in": {
-              "name": "Cable: {plugged_in_name}",
-              "description": "Current state: {plugged_in_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, select states of charging only in the Charging part, they mean a connected cable by themselves. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
+            "both": {
+              "name": "Cable and charging: {both_name}",
+              "description": "Present state: {both_state}. Choose what every state means. Charging and complete also mean a connected cable.",
               "data": {
-                "plugged_in_connected": "Connected",
-                "plugged_in_disconnected": "Disconnected (optional)",
-                "plugged_in_fault": "Fault that prevents charging (optional)"
+                "both_add": "another state",
+                "both_other": "Other states"
               },
               "data_description": {
-                "plugged_in_disconnected": "Empty means that every state other than connected, charging, complete and fault is disconnected. When you fill it in, all others mean unknown and end nothing."
+                "both_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "both_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
+              }
+            },
+            "plugged_in": {
+              "name": "Cable: {plugged_in_name}",
+              "description": "Present state: {plugged_in_state}. Choose what every state says about the cable.",
+              "data": {
+                "plugged_in_add": "another state",
+                "plugged_in_other": "Other states"
+              },
+              "data_description": {
+                "plugged_in_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "plugged_in_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
               }
             },
             "charging": {
               "name": "Charging: {charging_name}",
-              "description": "Current state: {charging_state}. Select the states in which charging is in progress. All others mean that it is not.",
+              "description": "Present state: {charging_state}. Choose the state in which charging is running.",
               "data": {
-                "charging_charging": "In progress",
-                "charging_fault": "Fault that prevents charging (optional)"
+                "charging_add": "another state"
+              },
+              "data_description": {
+                "charging_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
               }
             },
             "fault": {
               "name": "Fault: {fault_name}",
-              "description": "Current state: {fault_state}. Select the states that mean a fault that prevents charging.",
+              "description": "Present state: {fault_state}. Choose the states that mean a fault. Faults of the other entities are not used.",
               "data": {
-                "fault_fault": "Fault that prevents charging (optional)"
+                "fault_add": "another state",
+                "fault_other": "Other states"
+              },
+              "data_description": {
+                "fault_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "fault_other": "What states that are not listed here mean, for example a fault code that has not appeared yet."
               }
             }
           }
@@ -245,12 +268,12 @@
       "error": {
         "name_required": "Enter a name.",
         "name_exists": "This name is already used.",
-        "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
         "charger_signal_required": "Select at least a switch, charging detection, power or current.",
         "own_device": "Select a device of another integration, not of this one.",
         "device_used": "This device is already selected for another car or charger.",
         "capacity_unit": "Select an entity in kWh or Wh, or the health of the battery in %.",
-        "capacity_required": "An entity in % is a share of the capacity of the new battery. Enter it."
+        "capacity_required": "The entity gives the health of the battery in %. Fill in the capacity of the new battery too.",
+        "fault_required": "Choose at least one state with a fault, or choose a fault for the other states."
       }
     },
     "charger": {
@@ -287,12 +310,14 @@
               "data": {
                 "connection": "Cable detection",
                 "state": "Charging detection",
-                "fault": "Entity with a fault"
+                "fault": "Entity with a fault",
+                "fault_retain": "Retain a fault"
               },
               "data_description": {
                 "connection": "{connection_value}Only decides whether the cable is connected.",
                 "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-                "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+                "fault": "{fault_value}Optional. When you select it, faults are taken only from it and are no longer offered at the cable and charging. The states that mean a fault are chosen in the next step.",
+                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut."
               }
             },
             "metering": {
@@ -386,12 +411,14 @@
               "data": {
                 "connection": "Cable detection",
                 "state": "Charging detection",
-                "fault": "Entity with a fault"
+                "fault": "Entity with a fault",
+                "fault_retain": "Retain a fault"
               },
               "data_description": {
                 "connection": "{connection_value}Only decides whether the cable is connected.",
                 "state": "{state_value}Only decides whether charging is in progress. If the charger reports both in one entity, select it in both fields.",
-                "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step."
+                "fault": "{fault_value}Optional. When you select it, faults are taken only from it and are no longer offered at the cable and charging. The states that mean a fault are chosen in the next step.",
+                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut."
               }
             },
             "metering": {
@@ -460,46 +487,62 @@
         },
         "states": {
           "title": "Meaning of states",
-          "description": "Assign a meaning to the states of the selected entities. A value missing from the list can be typed in. Every state can have one meaning only. When you add it to another field, it is removed from the original one on saving.{values}",
+          "description": "Choose one meaning for every state.{values}",
           "sections": {
-            "connection": {
-              "name": "Cable: {connection_name}",
-              "description": "Current state: {connection_state}. Select the states in which the cable is connected and disconnected. If the same entity also reports charging, select states of charging only in the Charging part, they mean a connected cable by themselves. Faults are then the same in both parts, it is enough to change them in one. Leave out states that say nothing about the cable.",
+            "both": {
+              "name": "Cable and charging: {both_name}",
+              "description": "Present state: {both_state}. Choose what every state means. Charging and complete also mean a connected cable.",
               "data": {
-                "connection_connected": "Connected",
-                "connection_disconnected": "Disconnected (optional)",
-                "connection_fault": "Fault (optional)"
+                "both_add": "another state",
+                "both_other": "Other states"
               },
               "data_description": {
-                "connection_disconnected": "Empty means that every state other than connected, charging, complete and fault is disconnected. When you fill it in, all others mean unknown and end nothing."
+                "both_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "both_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
+              }
+            },
+            "connection": {
+              "name": "Cable: {connection_name}",
+              "description": "Present state: {connection_state}. Choose what every state says about the cable.",
+              "data": {
+                "connection_add": "another state",
+                "connection_other": "Other states"
+              },
+              "data_description": {
+                "connection_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "connection_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
               }
             },
             "state": {
               "name": "Charging: {state_name}",
-              "description": "Current state: {state_state}. Select the states in which charging is in progress. All others mean that it is not.",
+              "description": "Present state: {state_state}. Choose the state in which charging is running.",
               "data": {
-                "state_charging": "In progress",
-                "state_complete": "Complete (optional)",
-                "state_fault": "Fault (optional)"
+                "state_add": "another state"
               },
               "data_description": {
-                "state_complete": "The state by which the charger announces the end. The session then ends at once, without waiting for the break."
+                "state_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
               }
             },
             "fault": {
               "name": "Fault: {fault_name}",
-              "description": "Current state: {fault_state}. Select the states that mean a fault.",
+              "description": "Present state: {fault_state}. Choose the states that mean a fault. Faults of the other entities are not used.",
               "data": {
-                "fault_fault": "Fault states"
+                "fault_add": "another state",
+                "fault_other": "Other states"
+              },
+              "data_description": {
+                "fault_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "fault_other": "What states that are not listed here mean, for example a fault code that has not appeared yet."
               }
             },
             "phases": {
               "name": "Phases: {phases_name}",
-              "description": "Current state: {phases_state}. Select what each state means. Leave out states that do not tell the number of phases, such as an automatic mode.",
+              "description": "Present state: {phases_state}. Choose what every state means. Leave a state that does not tell the number of phases, such as an automatic mode, without a meaning.",
               "data": {
-                "phases_1": "1 phase",
-                "phases_2": "2 phases (optional)",
-                "phases_3": "3 phases"
+                "phases_add": "another state"
+              },
+              "data_description": {
+                "phases_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
               }
             }
           }
@@ -508,13 +551,13 @@
       "error": {
         "name_required": "Enter a name.",
         "name_exists": "This name is already used.",
-        "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
         "charger_signal_required": "Select at least a switch, charging detection, power or current.",
         "own_device": "Select a device of another integration, not of this one.",
         "device_used": "This device is already selected for another car or charger.",
         "value_required": "Select an entity or enter a value for both the current and the phases.",
         "control_requires_entity": "Allowed control needs an entity that Home Assistant can change, for the current or the phases.",
-        "phases_required": "To control phases, choose the states for at least two numbers of phases."
+        "phases_required": "To control phases, choose the states for at least two numbers of phases.",
+        "fault_required": "Choose at least one state with a fault, or choose a fault for the other states."
       }
     },
     "guest": {
@@ -640,6 +683,21 @@
         "entity": "Entity",
         "fixed": "Value"
       }
+    },
+    "state_meaning": {
+      "options": {
+        "disconnected": "Disconnected",
+        "connected": "Connected",
+        "charging": "Charging",
+        "complete": "Complete",
+        "fault": "Fault",
+        "ignored": "Says nothing",
+        "not_charging": "Not charging",
+        "no_fault": "No fault",
+        "1": "1 phase",
+        "2": "2 phases",
+        "3": "3 phases"
+      }
     }
   },
   "entity": {
@@ -660,6 +718,9 @@
       },
       "end_session": {
         "name": "End session"
+      },
+      "clear_fault": {
+        "name": "Clear fault"
       }
     },
     "number": {
@@ -1035,7 +1096,9 @@
     "external": "It was not started by this integration.",
     "not_recognized": "The car is not recognized.",
     "start_recognizing": "Charging has started at {charger}. The car is not recognized yet; charging is stopped unless one is assigned.",
-    "refused": "Charging was started again at {charger}. The car is not known and guests are not allowed, so it is being stopped at once."
+    "refused": "Charging was started again at {charger}. The car is not known and guests are not allowed, so it is being stopped at once.",
+    "fault_held": "It is retained until you clear it, disconnect the cable, or the device disappears and comes back.",
+    "fault_past": "The fault ended when the device disappeared and came back."
   },
   "device": {
     "guest": {

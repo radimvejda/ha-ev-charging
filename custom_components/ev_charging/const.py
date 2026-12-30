@@ -35,6 +35,8 @@ CONF_ENTITIES: Final = "entities"
 CONF_CURRENT_CONTROL: Final = "current_control"
 CONF_PHASES_CONTROL: Final = "phases_control"
 CONF_PAUSE_FOR_PHASES: Final = "pause_for_phases"
+# A fault stays until it is cleared by hand or the cable is disconnected.
+CONF_FAULT_RETAIN: Final = "fault_retain"
 CONF_GUEST_PAUSE_FOR_PHASES: Final = "guest_pause_for_phases"
 CONF_STATES: Final = "states"
 CONF_SETTINGS: Final = "settings"

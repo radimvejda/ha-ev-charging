@@ -12,6 +12,12 @@ CONNECTED = "connected"
 CHARGING = "charging"
 COMPLETE = "complete"
 FAULT = "fault"
+# None of the meanings above; how it is called depends on what the entity is for.
+IGNORED = "ignored"
+NOT_CHARGING = "not_charging"
+NO_FAULT = "no_fault"
+# What all states that are not listed mean
+OTHER = "other"
 
 # Vocabulary of the standard Tuya EV charger category.
 TUYA_WORK_STATE = {

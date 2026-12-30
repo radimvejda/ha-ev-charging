@@ -49,6 +49,12 @@ class SessionStore:
         self.paused: set[str] = set()
         self.owned: set[str] = set()
         self.stopping: set[str] = set()
+        # When the car was asked to stop, by charger
+        self.car_stop: dict[str, str] = {}
+        # Faults that stay until they are cleared, by car or charger
+        self.held_faults: dict[str, dict[str, Any]] = {}
+        # Retained faults ended by a restart of the device, until the next session
+        self.past_faults: dict[str, list[str]] = {}
         # When charging of a guest was stopped because guests are forbidden, by charger
         self.refused: dict[str, str] = {}
         self.history: list[dict[str, Any]] = []
@@ -75,6 +81,9 @@ class SessionStore:
         self.owned = set(data.get("owned", []))
         self.stopping = set(data.get("stopping", []))
         self.refused = data.get("refused", {})
+        self.car_stop = data.get("car_stop", {})
+        self.held_faults = data.get("held_faults", {})
+        self.past_faults = data.get("past_faults", {})
         self.history = data.get("history", [])
         self.totals = data.get("totals", {})
         if GUEST_ID not in self.totals:
@@ -138,7 +147,10 @@ class SessionStore:
         self.requested = {k: v for k, v in self.requested.items() if k in chargers}
         self.phase_change = {k: v for k, v in self.phase_change.items() if k in chargers}
         self.phase_restore &= chargers
-        self.known = {k: v for k, v in self.known.items() if k in chargers}
+        self.known = {k: v for k, v in self.known.items() if k in chargers | cars}
+        self.car_stop = {k: v for k, v in self.car_stop.items() if k in chargers}
+        self.past_faults = {k: v for k, v in self.past_faults.items() if k in chargers | cars}
+        self.held_faults = {k: v for k, v in self.held_faults.items() if k in chargers | cars}
         self.paused &= chargers
         self.owned &= chargers
         self.stopping &= chargers
@@ -214,6 +226,9 @@ class SessionStore:
             "owned": sorted(self.owned),
             "stopping": sorted(self.stopping),
             "refused": self.refused,
+            "car_stop": self.car_stop,
+            "held_faults": self.held_faults,
+            "past_faults": self.past_faults,
             "history": self.history,
             "totals": self.totals,
             "notified": self.notified,

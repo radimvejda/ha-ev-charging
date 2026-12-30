@@ -52,17 +52,16 @@ Below each selected entity the form shows its current value, so you can see that
 | State of charge | charging target, estimates | `sensor.car_battery_level` |
 | Cable detection | only whether the cable is connected | `binary_sensor.car_plug` |
 | Charging detection | only whether charging is in progress | `binary_sensor.car_charging` |
-| Entity with a fault | optional; only when the car reports charging faults by a separate entity | `sensor.car_fault` |
+| Entity with a fault | optional; replaces faults of the cable and charging entities, see [Faults](#faults) | `sensor.car_fault` |
 | Battery power | power to the battery | `sensor.car_battery_power` |
 | Counter of energy charged to the battery | energy to the battery | `sensor.car_charged_energy`; leave empty if the car does not have it |
 | Time of last telemetry | recognizes outdated data | `sensor.car_last_updated` |
 | Refresh telemetry | fresh data on connection, start and end | `button.car_refresh` |
 | Location | optional zone check, see below | leaving it empty is recommended |
 | Start charging | optional, see [Start](#how-it-works) | `button.car_start_charging` |
-| Stop charging | used only when the charger cannot be turned off | `button.car_stop_charging` |
+| Stop charging | optional, see [Start and stop at the car](#how-it-works) | `button.car_stop_charging` |
 | Device that the entities come from | optional; links the pages of both devices | the device of the car in its own integration |
-| Entity with battery capacity | optional; the present usable capacity after wear, in kWh or Wh, or the health of the battery in % | `sensor.car_battery_capacity` |
-| Usable battery capacity | estimates and energy to the battery; with the entity it is only a substitute, or the capacity of the new battery when the entity is in % | 60 kWh |
+| Usable battery capacity | estimates and energy to the battery; a value, or an entity with the present capacity in kWh or Wh, or with the health of the battery in %. For the health, a field for the capacity of the new battery appears after submitting | 60 kWh, or `sensor.car_battery_capacity` |
 | Phases the car can charge from | limits the phases of the charger; converting current to power | according to the specification of the car |
 | Highest charging power | optional, recommended; limits the charger, see [limits of the car](#limits-of-the-car) | 11 kW |
 | Highest charging current | optional, recommended; per phase, limits the charger | 16 A |
@@ -75,7 +74,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Charger switch | start and stop; buttons can be used instead | `switch.wallbox` |
 | Cable detection | only whether the cable is connected | `sensor.wallbox_connection` |
 | Charging detection | only whether charging is in progress | `sensor.wallbox_state` |
-| Entity with a fault | optional; only when the charger reports faults by a separate entity | `sensor.wallbox_fault` |
+| Entity with a fault | optional; replaces faults of the cable and charging entities, see [Faults](#faults) | `sensor.wallbox_fault` |
 | Power | power from the charger; can be left out when you have an energy counter | `sensor.wallbox_power` |
 | Energy counter | total kWh or kWh per session; can be left out when you have power | `sensor.wallbox_energy` |
 | Current, Voltage | display only | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
@@ -106,17 +105,17 @@ The same applies to the power and energy going to the battery of the car.
 
 ### Cable and charging
 
-Each entity answers just one question. In the next step you decide what its states mean:
+In the next step you choose one meaning for every state of the selected entities, so no state can have two:
 
-- **Cable:** select the states for a connected and a disconnected cable. Leave out states that say nothing about the cable.
-- **Charging:** select only the states in which charging is in progress. All others mean that it is not. For a charger you can also choose the state "complete"; the session then ends without waiting for a break.
-- **Fault:** optional, see [Faults](#faults). It is selected at each entity that reports a fault.
+- **Cable:** connected or disconnected. **Says nothing** is for states that do not tell anything about the cable.
+- **Charging:** the states in which charging is in progress. For a charger there is also **Complete**; the session then ends without waiting for a break.
+- **Fault:** see [Faults](#faults).
 
-If a device reports both the cable and charging with one entity, select it in both fields. Then enter the charging states only in the Charging part. Faults are offered in both parts and stay the same: what you change in one applies to the other. The integration works out the connected cable during charging and after its completion itself.
+If a device reports both the cable and charging with one entity, select it in both fields. It then has one common part in the next step. Charging and complete mean a connected cable by themselves.
 
-Every state of an entity has just one meaning, also when the entity is used for both the cable and charging: connected, disconnected, charging, complete or fault. When you add it to another field, it is removed from the original one on saving. A charging or complete state means a connected cable by itself, so it is never kept among the connected ones. Common states, including those of Tuya chargers, are filled in. A missing value can be typed in.
+Common states, including those of Tuya chargers, are filled in. A missing value can be typed in under **another state**: after submitting it appears among the others and you choose its meaning.
 
-The result is a combination of both answers of the charger:
+The result comes from both answers of the charger together:
 
 | Cable | Charging | Evaluation |
 |---|---|---|
@@ -126,9 +125,9 @@ The result is a combination of both answers of the charger:
 | disconnected or unknown | in progress | the car is charging, the cable information is late |
 | unknown | not in progress | not known, the car is not assigned automatically |
 
-A state that is not in any field means "unknown", not "disconnected". It does not end a running session or cancel the assignment of a car.
+A state that says nothing means "unknown", not "disconnected". It does not end a running session or cancel the assignment of a car.
 
-The **Disconnected** field can be left empty. Then every state other than connected, charging, complete and fault means disconnected. If the entity also reports transitional states, it is better to fill the field in, otherwise such a state would end charging. An unavailable entity always means "unknown".
+**Other states** says what states that are not listed mean: a disconnected cable, or nothing. If the entity also reports transitional states, leave it on "Says nothing", otherwise such a state would end charging. An unavailable entity always means "unknown".
 
 ### What happens when an entity is missing
 
@@ -234,15 +233,18 @@ Guests are allowed in the main settings of the integration, by default they are 
 
 **Start.** By a button or an action, by turning the charger on outside the integration, or from the car. Charging started by the car itself is recognized from the charger, and the car is assigned to it by the match in time or, if that does not decide, in power. Until then the session runs without a car and measures only values of the charger.
 
-The start button of the car is optional. It is used in three cases:
+**Start and stop at the car.** The car and the charger are two equal ways to start and stop charging. The other side only helps:
 
-- The charger cannot be started from Home Assistant. If charging then does not begin within 5 minutes, or within the longest response time if it is longer, the attempt ends.
-- The car does not start by itself within 45 s after the charger is turned on.
-- It is not clear which charger the car is at, and one of them may already supply power. The charger is then found by the start of charging.
+- **Start at the car** presses the start button of the car. A charger that is turned off is turned on first. When charging does not begin within 45 s, a charger with its own start button is started too.
+- **Start at the charger**, also from the running session and by the action, turns the charger on. When the car does not begin by itself within 45 s, its start button is pressed.
+- **Stop at the car** presses the stop button of the car. When charging does not stop within 45 s, the charger is turned off. A charger that the integration turned on is turned off after the car stops, one that was on before stays on.
+- **Stop at the charger**, a reached target and other reasons of the integration turn the charger off. The button of the car is used when the charger cannot be turned off.
+
+Without the buttons of the car, everything goes through the charger. If the charger cannot be started from Home Assistant and charging does not begin within 5 minutes, or within the longest response time if it is longer, the attempt ends. When it is not clear which charger the car is at and one of them may already supply power, it is found by the start of charging.
 
 A start from the integration waits at most 5 s for fresh data from the car before it turns the charger on. Data that come later are not lost: the state of charge at the start is corrected by the first fresh value within 5 minutes and 0.5 kWh.
 
-**End.** Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all.
+**End.** Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all. A charger that reports the end while the integration itself suspends charging, for example to change phases, does not end the session.
 
 **Target charge** is set at the car and applies to each of its sessions, including those started directly at the charger. The value 100 % means that the car controls the end.
 
@@ -260,6 +262,10 @@ A start from the integration waits at most 5 s for fresh data from the car befor
 For a car, select only the states that prevent charging. General faults of the car do not belong in the integration.
 
 Charging is ended only by a fault that lasts at least 10 seconds. New charging is blocked from the very beginning of the fault. When the entity with the fault is unavailable, the last known state applies.
+
+**A separate entity with faults.** When you select it, faults are taken only from it and are no longer offered at the cable and charging. It has a part of its own in the next step. **Other states** can mean a fault, which is useful for codes that have not appeared yet.
+
+**Retain a fault** is for entities that reset themselves after a fault. Even a short fault then applies and is reported at once. It ends when you press **Clear fault** at the car or charger, disconnect the cable, or when the entity becomes unavailable and comes back, for example after the power of the charger was cut. A fault that the entity still reports applies further. A restart of Home Assistant does not end it. After an outage the notification stays until the next session, so that the fault is not overlooked.
 
 A charger turned on by the integration is also turned off by a fault, so that charging does not resume without supervision once the fault clears. Start charging again afterwards.
 

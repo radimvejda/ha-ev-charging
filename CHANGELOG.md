@@ -11,6 +11,8 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Added
 
 - The notification **Session started externally**: every charging noticed from the entities of a car or charger that was not started by the controls of this integration. It has to be selected in the main settings.
+- **Retain a fault** for a separate entity with faults that resets itself. Even a short fault applies and is reported, until it is cleared by the new **Clear fault** button, by disconnecting the cable, or by the device becoming unavailable and coming back. A restart of Home Assistant does not end it.
+- What states that are not listed mean can be chosen, for the cable and for a separate entity with faults.
 - The number of phases of a charger can be read from an entity: a number, a selection, a switch or a sensor. What its states mean is chosen in the next step. While the entity is not available, its last known value applies, also after a restart.
 - Phases can be changed from the charger and from the running session. By default the integration suspends charging, waits until it really stops, switches the phases and continues in the same session.
 - The setting **Suspend charging when phases change** of a car, a charger and the guest, on by default. One side having it on is enough. Charging is suspended at the side that asks for it, by the buttons of the car or by the charger; when that side cannot do it, the other one interrupts charging.
@@ -21,6 +23,11 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Changed
 
+- The meaning of states is chosen the other way round: every state of an entity has one field with its meaning, so it cannot have two. An entity used for both the cable and charging has one common part. Stored settings are kept.
+- A separate entity with faults replaces the faults of the cable and charging entities, which are then not offered.
+- The capacity of the battery is one field for a value or an entity. For the health of the battery in percent, a field for the capacity of the new battery appears.
+- Start and stop at the car use the buttons of the car, if it has them, and the charger only helps. A charger that is turned off is turned on first. So far the buttons of the car were only a fallback.
+- The last known capacity from an entity applies also after a restart.
 - A car that is not recognized is a guest from the start of charging, where guests are allowed. There is no separate unknown car any more, in sensors, notifications and settings. A connected car that is not recognized is shown at the guest too.
 - With guests forbidden, charging started from outside is valid only with a known car. A car that has sent no data since the start gets up to 10 minutes instead of 5 to be recognized. After charging was stopped, further starts from outside are stopped at once for an hour, unless the car becomes known or the cable is disconnected. Repeated starts, and a charger that cannot be turned off, are reported in repairs.
 - The forms of a car and a charger and the main settings are divided into collapsible sections. The basic ones are open, the others are collapsed; a section with an error opens on saving. Saved settings are not changed.
@@ -30,6 +37,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Fixed
 
+- When the integration suspended charging and the charger reported the end meanwhile, the session could end right after charging was allowed again.
 - A warning about a deprecated way of suggesting an area, which would stop working in Home Assistant 2027.12.
 
 ## 0.13.1 (2026-12-30)

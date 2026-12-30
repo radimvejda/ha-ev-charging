@@ -147,12 +147,11 @@ async def test_dead_start_button(hass, world):
 
 
 async def test_dead_start_button_with_controlled_charger(hass, world):
-    """A charger that can be switched on does not depend on the car's button."""
+    """A charger that is turned off is turned on first, so the car starts even if its button does nothing."""
     await world.setup(_starting_car(), charger())
     await world.plug()
     await _press(hass, world, "ONE", "start")
-    assert ("turn_on", "switch.a") in world.calls
-    assert ("press", "button.one_start") not in world.calls
+    assert world.calls[-2:] == [("turn_on", "switch.a"), ("press", "button.one_start")]
     await world.charge()
     assert world.session().state == "charging"
 
@@ -223,3 +222,74 @@ async def test_selections_agree(hass, world):
     world.set("sensor.a_state", "free")
     await world.wait(30)
     assert both() == ("auto", "auto") and m.car_charger(world.id("ONE")) is None
+
+
+async def _start_at_charger(world):
+    await world.act("start_charging", charger="A")
+
+
+async def test_start_at_each_side(hass, world):
+    """The car starts by its own button, the charger by its own; the other one only helps."""
+    await world.setup(_starting_car(), charger())
+    await world.plug()
+    world.set("switch.a", "on")  # the charger already offers power
+    await world.settle()
+    world.calls.clear()
+    await _press(hass, world, "ONE", "start")
+    commands = [call for call in world.calls if call[1] != "button.one_poll"]
+    assert commands == [("press", "button.one_start")] and world.session().started_by == "car"
+    await world.charge()
+    await world.wait(90)
+    assert ("turn_on", "switch.a") not in world.calls
+    # The car stops by its button and the charger stays as it was.
+    world.calls.clear()
+    await _press(hass, world, "ONE", "stop")
+    assert ("press", "button.one_stop") in world.calls and not world.session()
+    assert world.manager.status(world.id("A")) == "stopping"
+    await world.pause()
+    await world.wait(60)
+    assert ("turn_off", "switch.a") not in world.calls
+    assert world.manager.status(world.id("A")) == "connected"
+
+    world.set("switch.a", "off")
+    await world.settle()
+    world.calls.clear()
+    await _start_at_charger(world)
+    assert ("turn_on", "switch.a") in world.calls and ("press", "button.one_start") not in world.calls
+    await world.wait(50)
+    assert ("press", "button.one_start") in world.calls
+
+
+async def test_charger_helps_car_to_stop(hass, world):
+    await world.setup(_starting_car(), charger())
+    await world.plug()
+    await _press(hass, world, "ONE", "start")
+    await world.charge()
+    world.calls.clear()
+    await _press(hass, world, "ONE", "stop")
+    await world.wait(30)
+    assert ("turn_off", "switch.a") not in world.calls
+    await world.wait(30)
+    assert ("turn_off", "switch.a") in world.calls and not world.session()
+
+
+async def test_charger_turned_on_for_car_is_turned_off(hass, world):
+    await world.setup(_starting_car(), charger())
+    await world.plug()
+    await _press(hass, world, "ONE", "start")
+    await world.charge()
+    await _press(hass, world, "ONE", "stop")
+    await world.pause()
+    await world.wait(20)
+    assert hass.states.get("switch.a").state == "off" and not world.manager.store.car_stop
+
+
+async def test_start_button_of_charger_helps_car(hass, world):
+    box = charger(only=WATCHED)
+    box["data"]["entities"]["start_button"] = "button.a_start"
+    await world.setup(_starting_car(), box)
+    await world.plug()
+    await _press(hass, world, "ONE", "start")
+    assert ("press", "button.a_start") not in world.calls
+    await world.wait(60)
+    assert world.calls.count(("press", "button.a_start")) == 1

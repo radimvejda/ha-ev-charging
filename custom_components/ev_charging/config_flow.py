@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from itertools import combinations
 from typing import Any
 
 from homeassistant.config_entries import (
@@ -32,6 +31,7 @@ from .const import (
     CONF_ALLOW_GUEST,
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
+    CONF_FAULT_RETAIN,
     CONF_GUEST_PAUSE_FOR_PHASES,
     CONF_LEGACY_ID,
     CONF_LIMIT_ENTITY,
@@ -89,10 +89,13 @@ from .states import (
     CONNECTED,
     DISCONNECTED,
     FAULT,
+    IGNORED,
+    NO_FAULT,
+    NOT_CHARGING,
+    OTHER,
     guess,
     guess_phases,
     is_fault,
-    single_meanings,
     vocabulary,
 )
 
@@ -179,6 +182,10 @@ def _entity_or(domains: list[str], value: selector.Selector) -> _EntityOrValue:
     )
 
 
+def _is_binary(entity_id: str) -> bool:
+    return entity_id.split(".", 1)[0] in ("binary_sensor", "input_boolean", "switch")
+
+
 def _is_entity(value: Any) -> bool:
     return isinstance(value, str) and "." in value
 
@@ -203,9 +210,15 @@ CONTROLS = {
 }
 SOURCE_DEVICE = {OptionalField(CONF_SOURCE_DEVICE): selector.DeviceSelector()}
 PHASES = _choice(PHASE_COUNTS, "phases")
+CAPACITY_WHEN_NEW = "battery_capacity_kwh"
+RETAIN = RequiredField(CONF_FAULT_RETAIN, default=False, visible={"field": "fault", "operator": "exists"})
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
 CAR_SETTINGS: dict[Any, Any] = {
-    vol.Optional("battery_capacity_kwh"): _number(0, 250, 0.1, "kWh"),
+    vol.Optional("battery_capacity"): _entity_or(
+        CAR_ENTITIES["battery_capacity"], _number(1, 250, 0.1, "kWh")
+    ),
+    vol.Optional(CAPACITY_WHEN_NEW): _number(1, 250, 0.1, "kWh"),
+    RETAIN: selector.BooleanSelector(),
     **SOURCE_DEVICE,
     vol.Required("phases", default="3"): PHASES,
     vol.Optional("max_power_kw"): _number(1, 50, 0.1, "kW"),
@@ -214,6 +227,7 @@ CAR_SETTINGS: dict[Any, Any] = {
     RESPONSE: _number(10, 1800, 1, "s"),
 }
 CHARGER_SETTINGS: dict[Any, Any] = {
+    RETAIN: selector.BooleanSelector(),
     vol.Required("current_limit", default=DEFAULT_CURRENT): _entity_or(
         CHARGER_ENTITIES["current_limit"], _number(6, 80, 1, "A")
     ),
@@ -365,13 +379,14 @@ class DeviceFlow(ConfigSubentryFlow):
     replaced_by: Mapping[str, str] = {}
     # Fields with an entity or a value, and the setting in which the value is stored.
     entity_or_value: Mapping[str, str] = {}
+    # Those of them that may stay empty
+    optional: tuple[str, ...] = ()
 
     def __init__(self) -> None:
         """Prepare values carried between steps."""
         self._name = ""
         self._entities: dict[str, str] = {}
         self._settings: dict[str, Any] = {}
-        self._shown: dict[str, list[str]] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Add a new device."""
@@ -386,7 +401,7 @@ class DeviceFlow(ConfigSubentryFlow):
             **subentry.data.get(CONF_SETTINGS, {}),
         }
         for key, setting in self.entity_or_value.items():
-            if not _is_entity(current.get(key)) and setting in current:
+            if not _is_entity(current.get(key)) and current.get(setting):
                 current[key] = current[setting]
         if "current_limit" in self.entity_or_value:
             # Older settings may have neither; this value is used then.
@@ -446,22 +461,21 @@ class DeviceFlow(ConfigSubentryFlow):
                 for sub in self._get_entry().subentries.values()
             ):
                 errors[CONF_NAME] = "name_exists"
-            elif empty := [key for key in self.entity_or_value if user_input[key] is None]:
+            elif empty := [
+                key
+                for key in self.entity_or_value
+                if key not in self.optional and user_input.get(key) is None
+            ]:
                 errors = dict.fromkeys(empty, "value_required")
             else:
                 errors = self._check(user_input) or self._check_source(user_input.get(CONF_SOURCE_DEVICE))
             if not errors:
                 self._name = name
                 self._entities = self._selected(user_input)
-                if self._entities.get("fault") in [
-                    self._entities.get(k) for k in self.state_keys if k != "fault"
-                ]:
-                    # Faults of this entity are chosen together with its other states.
-                    self._entities.pop("fault", None)
                 self._settings = {
                     self.entity_or_value.get(str(key), str(key)): user_input[str(key)]
                     for key in self.settings
-                    if str(key) in user_input and str(key) not in self._entities
+                    if user_input.get(str(key)) is not None and str(key) not in self._entities
                 }
                 if self.source == SOURCE_RECONFIGURE:
                     self._settings.setdefault(CONF_SOURCE_DEVICE, "")
@@ -469,6 +483,10 @@ class DeviceFlow(ConfigSubentryFlow):
                     # The field is hidden, but the choice comes back together with guests.
                     old = self._get_reconfigure_subentry().data.get(CONF_SETTINGS, {})
                     self._settings |= {k: v for k, v in old.items() if k == GUEST_SETTING}
+                if self.source == SOURCE_RECONFIGURE and self._unit_unknown():
+                    # It may be in percent, so the capacity it is a share of is kept.
+                    old = self._get_reconfigure_subentry().data.get(CONF_SETTINGS, {})
+                    self._settings |= {k: v for k, v in old.items() if k == CAPACITY_WHEN_NEW}
                 if "phases" in self._settings:
                     self._settings["phases"] = int(self._settings["phases"])
                 if self._with_states():
@@ -488,7 +506,7 @@ class DeviceFlow(ConfigSubentryFlow):
             **{
                 key: value.starting_with("entity") if str(key) in in_entity else value
                 for key, value in self.settings.items()
-                if str(key) != GUEST_SETTING or guests_allowed(self._get_entry())
+                if self._offers(str(key), filled)
             },
         }
         values = await async_values(self.hass, self.entity_domains, self._selected(filled))
@@ -505,6 +523,16 @@ class DeviceFlow(ConfigSubentryFlow):
             },
             errors=section_errors(self.sections, errors),
         )
+
+    def _unit_unknown(self) -> bool:
+        """Return whether the entity with the capacity of the battery is not available now."""
+        entity_id = self._entities.get("battery_capacity")
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return bool(entity_id) and (state is None or not state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+
+    def _offers(self, key: str, values: Mapping[str, Any]) -> bool:
+        """Return whether a setting belongs to the form."""
+        return key != GUEST_SETTING or guests_allowed(self._get_entry())
 
     def _selected(self, values: Mapping[str, Any]) -> dict[str, str]:
         """Return entities from values of the form."""
@@ -537,6 +565,8 @@ class DeviceFlow(ConfigSubentryFlow):
 
     def _check_states(self, states: Mapping[str, list[str]]) -> str | None:
         """Return an error in chosen meanings."""
+        if "fault" in self._entities and not (states[f"fault_{FAULT}"] or states.get(f"fault_{OTHER}")):
+            return "fault_required"
         return None
 
     async def _other_values(self) -> str:
@@ -558,54 +588,58 @@ class DeviceFlow(ConfigSubentryFlow):
         return "\n\n" + "\n".join(lines) if lines else ""
 
     async def async_step_states(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
-        """Choose what the states of the selected entities mean."""
+        """Choose what the states of the selected entities mean, every state just once."""
         errors: dict[str, str] = {}
-        fields = self._state_fields()
+        parts = self._state_parts()
+        chosen = self._suggested_meanings(parts)
         if user_input is not None:
-            # Every entity has its own section in the form, stored data are flat.
-            chosen = {
-                field: list(user_input.get(key, {}).get(field, [])) for field, (key, _) in fields.items()
-            }
-            self._unite_faults(chosen, fields)
-            if not self._separate(chosen, fields):
-                errors["base"] = "state_overlap"
-            elif error := self._check_states(chosen):
+            added = False
+            for name, keys in parts.items():
+                sent = dict(user_input.get(name, {}))
+                sent.pop(f"{name}_id", None)
+                typed = [text for value in sent.pop(f"{name}_add", []) if (text := value.strip())]
+                chosen[name] |= sent
+                for value in typed:
+                    if value not in chosen[name]:
+                        added = True
+                        chosen[name][value] = self._guess_meaning(self._entities[keys[0]], keys, value)
+            states = self._stored_states(parts, chosen)
+            if added:
+                pass  # shown again, so that the meaning of the added states can be chosen
+            elif error := self._check_states(states):
                 errors["base"] = error
             else:
-                return self._save(chosen)
-        else:
-            chosen = self._suggested_states(fields)
-        self._shown = chosen
+                return self._save(states)
 
         schema: dict[Any, Any] = {}
         placeholders = {"values": await self._other_values()}
-        for key in self._with_states():
-            entity_id = self._entities[key]
+        for name, keys in parts.items():
+            entity_id = self._entities[keys[0]]
             state = self.hass.states.get(entity_id)
             placeholders |= {
-                f"{key}_name": state.name if state else entity_id,
-                f"{key}_state": state.state if state else "?",
+                f"{name}_name": state.name if state else entity_id,
+                f"{name}_state": state.state if state else "?",
             }
-            own = {field: meaning for field, (owner, meaning) in fields.items() if owner == key}
-            options, _ = self._state_options(entity_id, list(own.values()))
-            options = sorted({*options, *(value for field in own for value in chosen[field])})
             # Shown only, never stored.
             part: dict[Any, Any] = {
-                vol.Optional(f"{key}_id"): selector.ConstantSelector(
+                vol.Optional(f"{name}_id"): selector.ConstantSelector(
                     selector.ConstantSelectorConfig(value=entity_id)
                 )
             }
-            for field in own:
-                marker = vol.Optional(field, default=[], description={"suggested_value": chosen[field]})
-                part[marker] = selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=options,
-                        multiple=True,
-                        custom_value=True,
-                        mode=selector.SelectSelectorMode.DROPDOWN,
+            other = f"{name}_other"
+            meanings = [*self._meanings(keys), self._neutral(keys)]
+            for value in sorted(set(chosen[name]) - {other}):
+                part[vol.Required(value, default=chosen[name][value])] = _choice(meanings, "state_meaning")
+            if not _is_binary(entity_id):
+                if other in chosen[name]:
+                    rest = DISCONNECTED if self._cable(keys) else FAULT
+                    part[vol.Required(other, default=chosen[name][other])] = _choice(
+                        [rest, self._neutral(keys)], "state_meaning"
                     )
+                part[vol.Optional(f"{name}_add")] = selector.TextSelector(
+                    selector.TextSelectorConfig(multiple=True)
                 )
-            schema[vol.Required(key)] = section(vol.Schema(part), {"collapsed": False})
+            schema[vol.Required(name)] = section(vol.Schema(part), {"collapsed": False})
         return self.async_show_form(
             step_id="states",
             data_schema=vol.Schema(schema),
@@ -613,139 +647,133 @@ class DeviceFlow(ConfigSubentryFlow):
             errors=errors,
         )
 
-    def _state_fields(self) -> dict[str, tuple[str, str]]:
-        """Return fields of the form with the section they are in and what they mean."""
+    def _state_parts(self) -> dict[str, list[str]]:
+        """Return parts of the form, one for every entity, with the questions that the entity answers."""
+        groups: dict[tuple[str, bool], list[str]] = {}
+        for key in self._with_states():
+            groups.setdefault((self._entities[key], key == "phases"), []).append(key)
         return {
-            f"{key}_{meaning}": (key, meaning)
-            for key, meanings in self._with_states().items()
-            for meaning in meanings
+            "both" if self._cable(keys) and self._activity(keys) else keys[0]: keys
+            for keys in groups.values()
         }
 
-    def _same_faults(self, fields: dict[str, tuple[str, str]]) -> list[list[str]]:
-        """Return fields with faults, together those of one entity."""
-        groups: dict[str, list[str]] = {}
-        for field, (key, meaning) in fields.items():
-            if meaning == FAULT:
-                groups.setdefault(self._entities[key], []).append(field)
-        return list(groups.values())
+    @staticmethod
+    def _cable(keys: list[str]) -> str | None:
+        return next((key for key in keys if key in ("connection", "plugged_in")), None)
 
-    def _unite_faults(self, states: dict[str, list[str]], fields: dict[str, tuple[str, str]]) -> None:
-        """Take over a fault added or removed in one section to the other section of the same entity."""
-        for group in self._same_faults(fields):
-            values = dict.fromkeys(value for field in group for value in states[field])
-            kept = [
-                value
-                for value in values
-                if all(value in states[field] for field in group)
-                or not any(value in self._shown.get(field, []) for field in group)
-            ]
-            for field in group:
-                states[field] = list(kept)
+    @staticmethod
+    def _activity(keys: list[str]) -> str | None:
+        return next((key for key in keys if key in ("state", "charging")), None)
 
-    def _suggested_states(self, fields: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
-        """Return stored states, or a guess for new entities."""
-        stored: Mapping[str, Any] = {}
+    def _meanings(self, keys: list[str]) -> list[str]:
+        """Return what a state of an entity can mean. A separate entity with faults replaces the others."""
+        offered = {meaning for key in keys for meaning in self.state_keys[key]}
+        if "fault" in self._entities and "fault" not in keys:
+            offered.discard(FAULT)
+        order = [DISCONNECTED, CONNECTED, CHARGING, COMPLETE, FAULT, *PHASE_COUNTS]
+        return [meaning for meaning in order if meaning in offered]
+
+    def _neutral(self, keys: list[str]) -> str:
+        """Return the choice for a state that has none of the meanings."""
+        if keys == ["fault"]:
+            return NO_FAULT
+        return IGNORED if self._cable(keys) or not self._activity(keys) else NOT_CHARGING
+
+    def _guess_meaning(self, entity_id: str, keys: list[str], value: str) -> str:
+        """Guess what a state of an entity means."""
+        meanings, neutral = self._meanings(keys), self._neutral(keys)
+        if keys == ["phases"]:
+            if _is_binary(entity_id):
+                return {"off": "1", "on": "3"}.get(value, neutral)
+            return str(guess_phases(value) or neutral)
+        if _is_binary(entity_id):
+            if value == "off":
+                return DISCONNECTED if DISCONNECTED in meanings else neutral
+            return next((m for m in (CHARGING, CONNECTED, FAULT) if m in meanings), neutral)
+        if is_fault(value):
+            return FAULT if FAULT in meanings else neutral
+        guessed = guess(value)
+        if guessed in (CHARGING, COMPLETE) and guessed not in meanings and CONNECTED in meanings:
+            return CONNECTED  # these prove a cable too
+        return guessed if guessed in meanings else neutral
+
+    def _known_states(self, entity_id: str) -> list[str]:
+        """Return states of an entity worth offering."""
+        if _is_binary(entity_id):
+            return ["off", "on"]
+        state = self.hass.states.get(entity_id)
+        raw = state.attributes.get("options") if state else None
+        known = [str(value) for value in raw] if isinstance(raw, (list, tuple)) else []
+        return vocabulary(state.state if state else None, known)
+
+    def _suggested_meanings(self, parts: Mapping[str, list[str]]) -> dict[str, dict[str, str]]:
+        """Return the stored meaning of every state, or a guess for new entities."""
+        stored: Mapping[str, list[str]] = {}
         old_entities: Mapping[str, str] = {}
         if self.source == SOURCE_RECONFIGURE:
             data = self._get_reconfigure_subentry().data
             stored, old_entities = data.get(CONF_STATES, {}), data.get(CONF_ENTITIES, {})
-        # Older versions had faults of an entity used twice only in one section.
-        stored = dict(stored)
-        for group in self._same_faults(fields):
-            known_in = [
-                field
-                for field in group
-                if field in stored and old_entities.get(fields[field][0]) == self._entities[fields[field][0]]
-            ]
-            if known_in:
-                union = list(dict.fromkeys(value for field in known_in for value in stored[field]))
-                stored |= dict.fromkeys(group, union)
-                old_entities = {**old_entities, **{fields[f][0]: self._entities[fields[f][0]] for f in group}}
-        result: dict[str, list[str]] = {}
-        guessed: set[str] = set()
-        for field, (key, meaning) in fields.items():
-            entity_id = self._entities[key]
-            if field in stored and old_entities.get(key) == entity_id:
-                result[field] = list(stored[field])
-            else:
-                guessed.add(field)
-                result[field] = self._state_options(entity_id, self.state_keys[key])[1][meaning]
-        for field, (key, meaning) in fields.items():
-            if meaning != FAULT or field not in guessed:
-                continue
-            known = {
-                value
-                for other, (other_key, other_meaning) in fields.items()
-                if other_meaning != FAULT and self._entities[other_key] == self._entities[key]
-                for value in result[other]
-            }
-            result[field] = [value for value in result[field] if value not in known]
-        return single_meanings(self._entities, result)
+        result: dict[str, dict[str, str]] = {}
+        for name, keys in parts.items():
+            entity_id = self._entities[keys[0]]
+            meanings, neutral = self._meanings(keys), self._neutral(keys)
+            same = [key for key in keys if old_entities.get(key) == entity_id]
+            fresh = {meaning for key in keys if key not in same for meaning in self.state_keys[key]}
+            kept: dict[str, str] = {}
+            # The strongest meaning is the last one.
+            for meaning in (IGNORED, *PHASE_COUNTS, DISCONNECTED, CONNECTED, COMPLETE, CHARGING, FAULT):
+                for key in same:
+                    kept |= dict.fromkeys(stored.get(f"{key}_{meaning}", []), meaning)
+            cable = self._cable(keys)
+            rest = cable or ("fault" if keys == ["fault"] else None)
+            others = neutral
+            if rest in same:
+                explicit = stored.get(f"{rest}_{OTHER}")
+                if explicit is None and cable and stored.get(f"{cable}_{CONNECTED}"):
+                    # Without states chosen as disconnected, every other one meant it.
+                    explicit = [] if stored.get(f"{cable}_{DISCONNECTED}") else [DISCONNECTED]
+                others = next(iter(explicit or []), neutral)
+            row: dict[str, str] = {}
+            for value in dict.fromkeys([*self._known_states(entity_id), *kept]):
+                guessed = self._guess_meaning(entity_id, keys, value)
+                if not same or (guessed in fresh and kept.get(value) not in (*fresh, FAULT)):
+                    row[value] = guessed
+                elif value in kept:
+                    row[value] = kept[value] if kept[value] in meanings else neutral
+                else:
+                    row[value] = others
+            if not same and cable and DISCONNECTED not in row.values():
+                others = DISCONNECTED
+            if rest and not _is_binary(entity_id):
+                row[f"{name}_{OTHER}"] = others
+            result[name] = row
+        return result
 
-    def _separate(self, states: dict[str, list[str]], fields: dict[str, tuple[str, str]]) -> bool:
-        """Leave a state only where it was just added; return False if it is not clear."""
-        clear = True
-        for first, second in combinations(fields, 2):
-            (key, meaning), (other_key, other_meaning) = fields[first], fields[second]
-            if self._entities[key] != self._entities[other_key] or meaning == other_meaning:
-                continue
-            proof = {CHARGING, COMPLETE} & {meaning, other_meaning}
-            for value in set(states[first]) & set(states[second]):
-                if proof and CONNECTED in (meaning, other_meaning):
-                    # Such a state means a connected cable by itself, there is no need to repeat it.
-                    loser = first if meaning == CONNECTED else second
-                    states[loser] = [item for item in states[loser] if item != value]
-                    continue
-                added = [field for field in (first, second) if value not in self._shown.get(field, [])]
-                if len(added) != 1:
-                    clear = False
-                    continue
-                loser = second if added[0] == first else first
-                states[loser] = [item for item in states[loser] if item != value]
-        return clear
-
-    def _state_options(self, entity_id: str, meanings: list[str]) -> tuple[list[str], dict[str, list[str]]]:
-        """Return known states of an entity and a guess what they mean."""
-        if meanings == PHASE_COUNTS:
-            return self._phase_options(entity_id)
-        if entity_id.split(".", 1)[0] in ("binary_sensor", "input_boolean"):
-            active = meanings[0]
-            defaults = {meaning: [] for meaning in meanings}
-            defaults[active] = ["on"]
-            if DISCONNECTED in meanings:
-                defaults[DISCONNECTED] = ["off"]
-            return ["off", "on"], defaults
-        state = self.hass.states.get(entity_id)
-        raw = state.attributes.get("options") if state else None
-        known = [str(value) for value in raw] if isinstance(raw, (list, tuple)) else []
-        options = vocabulary(state.state if state else None, known)
-        return options, {
-            meaning: [
-                value
-                for value in options
-                if (is_fault(value) if meaning == FAULT else self._fits(guess(value), meaning, meanings))
-            ]
-            for meaning in meanings
-        }
-
-    def _phase_options(self, entity_id: str) -> tuple[list[str], dict[str, list[str]]]:
-        """Return states of an entity with phases and a guess what they mean."""
-        if entity_id.split(".", 1)[0] in ("switch", "input_boolean", "binary_sensor"):
-            return ["off", "on"], {"1": ["off"], "2": [], "3": ["on"]}
-        state = self.hass.states.get(entity_id)
-        raw = state.attributes.get("options") if state else None
-        known = [str(value) for value in raw] if isinstance(raw, (list, tuple)) else []
-        options = vocabulary(state.state if state else None, known)
-        return options, {
-            count: [value for value in options if guess_phases(value) == int(count)] for count in PHASE_COUNTS
-        }
-
-    @staticmethod
-    def _fits(guessed: str | None, meaning: str, meanings: list[str]) -> bool:
-        if guessed == meaning:
-            return True
-        # Charging and complete also prove a cable; one entity may answer both questions.
-        return meaning == CONNECTED and guessed in (CHARGING, COMPLETE) and guessed not in meanings
+    def _stored_states(
+        self, parts: Mapping[str, list[str]], chosen: Mapping[str, Mapping[str, str]]
+    ) -> dict[str, list[str]]:
+        """Return meanings in the shape in which they are stored."""
+        states: dict[str, list[str]] = {}
+        for name, keys in parts.items():
+            other = f"{name}_{OTHER}"
+            for meaning in (*self._meanings(keys), IGNORED):
+                if meaning in (CONNECTED, DISCONNECTED):
+                    owner = self._cable(keys)
+                elif meaning in (CHARGING, COMPLETE):
+                    owner = self._activity(keys)
+                else:
+                    owner = "fault" if meaning == FAULT and "fault" in keys else keys[0]
+                states[f"{owner}_{meaning}"] = [
+                    value
+                    for value, selected in sorted(chosen[name].items())
+                    if value != other
+                    and (IGNORED if selected in (NOT_CHARGING, NO_FAULT) else selected) == meaning
+                ]
+            if other in chosen[name]:
+                rest = chosen[name][other]
+                owner = self._cable(keys) or keys[0]
+                states[f"{owner}_{OTHER}"] = [rest] if rest in (DISCONNECTED, FAULT) else []
+        return states
 
     def _save(self, states: dict[str, Any]) -> SubentryFlowResult:
         data: dict[str, Any] = {
@@ -769,19 +797,31 @@ class CarFlow(DeviceFlow):
     sections = CAR_SECTIONS
     expanded = ("battery", "detection")
     state_keys = {
-        "plugged_in": [CONNECTED, DISCONNECTED, FAULT],
+        "plugged_in": [DISCONNECTED, CONNECTED, FAULT],
         "charging": [CHARGING, FAULT],
         "fault": [FAULT],
     }
 
+    entity_or_value = {"battery_capacity": CAPACITY_WHEN_NEW}
+    optional = ("battery_capacity",)
+
+    def _capacity_unit(self, values: Mapping[str, Any]) -> str | None:
+        """Return the unit of the entity with the capacity."""
+        entity_id = values.get("battery_capacity")
+        state = self.hass.states.get(entity_id) if _is_entity(entity_id) else None
+        return state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
+
+    def _offers(self, key: str, values: Mapping[str, Any]) -> bool:
+        # The health of the battery is a share of the capacity it had when new.
+        return key != CAPACITY_WHEN_NEW or self._capacity_unit(values) == PERCENTAGE
+
     def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
-        state = self.hass.states.get(user_input.get("battery_capacity") or "")
-        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
+        unit = self._capacity_unit(user_input)
         if unit == PERCENTAGE:
-            # The health of the battery needs the capacity it had when new.
-            if not user_input.get("battery_capacity_kwh"):
-                return {"battery_capacity_kwh": "capacity_required"}
-        elif unit is not None and unit not in EnergyConverter.VALID_UNITS:
+            if not user_input.get(CAPACITY_WHEN_NEW):
+                return {CAPACITY_WHEN_NEW: "capacity_required"}
+            return {}
+        if unit is not None and unit not in EnergyConverter.VALID_UNITS:
             return {"battery_capacity": "capacity_unit"}
         return {}
 
@@ -817,4 +857,4 @@ class ChargerFlow(DeviceFlow):
         if self._settings.get(CONF_PHASES_CONTROL) and "phases" in self._with_states():
             if sum(bool(states[f"phases_{count}"]) for count in PHASE_COUNTS) < 2:
                 return "phases_required"
-        return None
+        return super()._check_states(states)

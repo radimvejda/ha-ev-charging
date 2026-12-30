@@ -3,6 +3,7 @@
 """Faults end charging, block a new one and have priority over other states."""
 
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 import pytest
 
 from .conftest import car, charger
@@ -122,3 +123,97 @@ async def test_shared_entity_implies_cable(hass, world):
     world.set("sensor.a_state", "end")
     await world.settle()
     assert m.charger_rt[world.id("A")].connected
+
+
+def _retaining(**settings):
+    box = charger(**settings)
+    box["data"]["entities"]["fault"] = "sensor.a_error"
+    box["data"]["states"] = {
+        **{key: value for key, value in box["data"]["states"].items() if key != "state_fault"},
+        "fault_fault": ["overheat"],
+    }
+    box["data"]["settings"]["fault_retain"] = True
+    return box
+
+
+def _button(hass, world):
+    entity = er.async_get(hass).async_get_entity_id("button", "ev_charging", f"{world.id('A')}_clear_fault")
+    return entity and hass.states.get(entity).state
+
+
+async def _pulse(world):
+    """The entity reports a fault for a moment only."""
+    world.set("sensor.a_error", "overheat")
+    world.set("sensor.a_error", "ok")
+    await world.settle()
+
+
+async def test_short_fault_is_retained(hass, world):
+    world.set("sensor.a_error", "ok")
+    m = await world.setup(car(), _retaining())
+    a = world.id("A")
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    assert _button(hass, world) == "unavailable"
+    await _pulse(world)
+    await world.wait(20)
+    assert not world.session() and m.status(a) == "fault" and world.calls[-1] == ("turn_off", "switch.a")
+    assert _button(hass, world) == "unknown"
+    await world.pause()
+    with pytest.raises(ServiceValidationError, match="A reports a fault"):
+        await world.act("start_charging", charger="A")
+    # A restart of Home Assistant does not end it, although all entities are unavailable for a while.
+    world.set("sensor.a_error", "unavailable")
+    await hass.config_entries.async_reload(world.entry.entry_id)
+    await world.settle()
+    world.set("sensor.a_error", "ok")
+    await world.wait(30)
+    m = world.manager
+    assert m.status(a) == "fault"
+    m.async_clear_fault(a)
+    await world.settle()
+    assert m.status(a) == "connected"
+    await world.act("start_charging", charger="A")
+    assert world.session()
+
+
+@pytest.mark.parametrize("back", ["ok", "overheat"])
+async def test_restart_of_device_ends_retained_fault(world, back):
+    world.set("sensor.a_error", "ok")
+    m = await world.setup(car(), _retaining())
+    await world.plug()
+    await _pulse(world)
+    for entity in ("sensor.a_error", "sensor.a_state", "switch.a"):
+        world.set(entity, "unavailable")
+    await world.wait(60)
+    # An outage is not a disconnected cable.
+    assert m.status(world.id("A")) == "fault" and m.assigned_car(world.id("A"))
+    world.set("sensor.a_state", "insert")
+    world.set("switch.a", "off")
+    world.set("sensor.a_error", back)
+    await world.settle()
+    assert m.status(world.id("A")) == ("connected" if back == "ok" else "fault")
+
+
+async def test_cable_ends_retained_fault(world):
+    world.set("sensor.a_error", "ok")
+    m = await world.setup(car(), _retaining())
+    await world.plug()
+    await _pulse(world)
+    await world.wait(60)
+    world.set("sensor.a_state", "free")
+    await world.wait(30)
+    assert m.status(world.id("A")) == "idle"
+    # One that comes without a cable stays.
+    await world.wait(30)
+    await _pulse(world)
+    await world.wait(60)
+    assert m.status(world.id("A")) == "fault"
+
+
+async def test_fault_that_lasts_is_not_cleared(world):
+    world.set("sensor.a_error", "overheat")
+    m = await world.setup(car(), _retaining())
+    m.async_clear_fault(world.id("A"))
+    assert m.status(world.id("A")) == "fault"

@@ -9,6 +9,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import car, charger, fields_of, filled
+from .conftest import offered as states_offered
 
 
 @pytest.fixture
@@ -66,14 +67,7 @@ async def _save(hass, world, flow_id, offered, device_id):
     result = await configure(flow_id, filled("car", **data))
     if result.get("errors"):
         return result["errors"]
-    states = {
-        str(key): {
-            str(field): field.description["suggested_value"]
-            for field in part.schema.schema
-            if field.description
-        }
-        for key, part in result["data_schema"].schema.items()
-    }
+    states = states_offered(result["data_schema"])
     assert (await configure(flow_id, states))["reason"] == "reconfigure_successful"
     await world.settle()
     return None

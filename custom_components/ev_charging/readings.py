@@ -15,7 +15,7 @@ from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
 
 from .const import CHARGING_CURRENT_A, CHARGING_POWER_KW, HOME_ZONE
 from .models import Car, Charger, Device
-from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT, guess_phases
+from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT, IGNORED, OTHER, guess_phases
 
 
 def state_of(hass: HomeAssistant, entity_id: str | None) -> State | None:
@@ -145,21 +145,25 @@ def _shared(device: Device, key: str, other: str) -> bool:
 def _cable(hass: HomeAssistant, device: Device, key: str) -> bool | None:
     """Return whether the cable entity reports a connected cable.
 
-    Without states chosen as disconnected every other state means it, except those of charging and faults.
+    What the states that are not listed mean is a choice of its own. Until 0.14.0 they meant a disconnected
+    cable when no state was chosen as disconnected.
     """
     if (state := state_of(hass, device.entities.get(key))) is None:
         return None
     if state.state in device.states.get(f"{key}_{CONNECTED}", []):
         return True
-    if disconnected := device.states.get(f"{key}_{DISCONNECTED}"):
-        return False if state.state in disconnected else None
-    if not device.states.get(f"{key}_{CONNECTED}"):
+    disconnected = device.states.get(f"{key}_{DISCONNECTED}", [])
+    if state.state in disconnected:
+        return False
+    if (others := device.states.get(f"{key}_{OTHER}")) is None:
+        others = [] if disconnected else [DISCONNECTED]
+    if DISCONNECTED not in others or not device.states.get(f"{key}_{CONNECTED}"):
         return None
     keys = [other for other, entity_id in device.entities.items() if entity_id == device.entities[key]]
     explained = {
         value
         for other in keys
-        for meaning in (CHARGING, COMPLETE, FAULT)
+        for meaning in (CHARGING, COMPLETE, FAULT, IGNORED)
         for value in device.states.get(f"{other}_{meaning}", [])
     }
     return None if state.state in explained else False
@@ -169,11 +173,19 @@ def fault_states(hass: HomeAssistant, device: Device) -> list[State] | None:
     """Return states by which a car or charger reports a fault, None when it is not known."""
     result, unknown = [], False
     for key, entity_id in device.entities.items():
-        if not (faults := device.states.get(f"{key}_{FAULT}")):
+        faults = device.states.get(f"{key}_{FAULT}", [])
+        others = device.states.get(f"{key}_{OTHER}") == [FAULT]
+        if not faults and not others:
             continue
-        if (state := state_of(hass, entity_id)) is None:
+        state = state_of(hass, entity_id)
+        if key == FAULT and state is None and (raw := hass.states.get(entity_id)):
+            # An entity with faults may say "none" when there is not any.
+            state = raw if raw.state.lower() == "none" else None
+        if state is None:
             unknown = True
-        elif state.state in faults:
+        elif state.state in faults or (
+            others and state.state not in device.states.get(f"{key}_{IGNORED}", [])
+        ):
             result.append(state)
     return result or (None if unknown else [])
 

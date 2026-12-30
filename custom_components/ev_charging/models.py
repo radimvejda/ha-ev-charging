@@ -18,6 +18,7 @@ from .const import (
     CONF_ALLOW_GUEST,
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
+    CONF_FAULT_RETAIN,
     CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
     CONF_SETTINGS,
@@ -71,7 +72,14 @@ class Device:
     @property
     def reports_faults(self) -> bool:
         """Return whether any state means a fault."""
-        return any(values for key, values in self.states.items() if key.endswith("_fault"))
+        return any(values for key, values in self.states.items() if key.endswith("_fault")) or (
+            self.states.get("fault_other") == ["fault"]
+        )
+
+    @property
+    def retains_faults(self) -> bool:
+        """Return whether a fault stays although its entity no longer reports it."""
+        return self.has("fault") and bool(self.settings.get(CONF_FAULT_RETAIN))
 
     def has(self, *keys: str) -> bool:
         """Return whether any of the entities is mapped."""
@@ -298,6 +306,7 @@ class Session:
     useful: Energy = field(default_factory=Energy)
     original_limit: float | None = None
     car_start_sent: bool = False
+    charger_start_sent: bool = False
     stop_announced: bool = False
     # Guests are forbidden, but the charger cannot be turned off.
     guest_refused: bool = False

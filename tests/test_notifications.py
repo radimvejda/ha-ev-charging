@@ -338,3 +338,30 @@ async def test_every_refused_start_is_reported(world, phone):
         assert title == "Charging started elsewhere" and message.startswith(
             "Charging was started again at A."
         )
+
+
+async def test_retained_fault(hass, world, phone):
+    """Even a short one is reported, and a restart of the device leaves the message."""
+    box = charger()
+    box["data"]["entities"]["fault"] = "sensor.a_error"
+    box["data"]["states"] = {"connection_connected": ["insert", "charging"], "fault_fault": ["overheat"]}
+    box["data"]["settings"]["fault_retain"] = True
+    world.set("sensor.a_error", "ok")
+    await world.setup(car(), box, **options("fault"))
+    await world.plug()
+    world.set("sensor.a_error", "overheat")
+    world.set("sensor.a_error", "ok")
+    await world.settle()
+    ((title, message, data),) = phone()
+    assert title == "A: fault" and message.startswith("Reported state: overheat. It is retained")
+    world.set("sensor.a_error", "unavailable")
+    await world.wait(30)
+    assert phone() == []
+    world.set("sensor.a_error", "ok")
+    await world.settle()
+    ((_, message, data),) = phone()
+    assert message.endswith("The fault ended when the device disappeared and came back.")
+    await world.wait(60)
+    assert phone() == [] and panel(hass) == {data["tag"]}
+    await world.act("start_charging", charger="A")
+    assert phone()[0][1] == "clear_notification" and not panel(hass)

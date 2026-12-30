@@ -131,15 +131,28 @@ class Notifier:
             return False
         tag = f"{DOMAIN}_fault_{device.id}"
         faults = readings.fault_states(self.hass, device)
-        if faults is None:
+        held = self._store.held_faults.get(device.id)
+        if faults is None and not held:
             return True  # an unavailable entity says nothing new
-        if not faults:
+        if not faults and not held:
+            if device.retains_faults and (past := self._store.past_faults.get(device.id)):
+                if tag in self._store.notified:
+                    names = sorted(set(past) - {"on", "off"})
+                    key, (title, text) = ", ".join(names), self._fault_text(device, names)
+                    text = self._join([text, self._text("fault_past")])
+                    self._show(tag, f"{key}:past", title, text, key)
+                    return True
             return False
         since = self._manager.fault_since(device.id) or now
-        if tag in self._store.notified or now - since >= FAULT_DELAY:
+        # A retained one is reported at once, it may end before the usual delay.
+        if held or tag in self._store.notified or now - since >= FAULT_DELAY:
             # A switch-like entity says only that there is a fault, not which one.
-            names = sorted({state.state for state in faults if state.state not in ("on", "off")})
-            self._show(tag, ", ".join(names), *self._fault_text(device, names))
+            reported = held["names"] if held else {state.state for state in faults or []}
+            names = sorted(set(reported) - {"on", "off"})
+            title, text = self._fault_text(device, names)
+            if held:
+                text = self._join([text, self._text("fault_held")])
+            self._show(tag, ", ".join(names) + (":held" if held else ""), title, text)
         return True
 
     def _update_session(self, charger_id: str, session: Session | None, now: datetime) -> bool:

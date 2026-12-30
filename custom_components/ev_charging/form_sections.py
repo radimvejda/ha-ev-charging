@@ -13,7 +13,7 @@ import voluptuous as vol
 # A field must be in the same section as the one its visibility depends on.
 CAR_SECTIONS = {
     "battery": ["soc", "battery_capacity", "battery_capacity_kwh", "battery_power", "energy_total"],
-    "detection": ["plugged_in", "charging", "fault"],
+    "detection": ["plugged_in", "charging", "fault", "fault_retain"],
     "limits": ["phases", "max_power_kw", "max_current", "pause_for_phases"],
     "control": ["start_button", "stop_button"],
     "telemetry_data": ["telemetry", "force_poll", "response_seconds"],
@@ -21,7 +21,7 @@ CAR_SECTIONS = {
 }
 CHARGER_SECTIONS = {
     "control": ["switch", "start_button", "stop_button"],
-    "detection": ["connection", "state", "fault"],
+    "detection": ["connection", "state", "fault", "fault_retain"],
     "metering": ["power", "energy_total", "current", "voltage"],
     "supply": ["current_limit", "current_control", "phases", "phases_control", "pause_for_phases"],
     "session": ["allow_unknown", "idle_minutes", "max_minutes"],

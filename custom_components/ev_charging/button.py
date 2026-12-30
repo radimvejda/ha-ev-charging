@@ -24,6 +24,8 @@ async def async_setup_entry(
             buttons.append(StartCarButton(manager, car, "start"))
         if any(charger.can_stop or car.has("stop_button") for charger in chargers):
             buttons.append(StopCarButton(manager, car, "stop"))
+        if car.retains_faults:
+            buttons.append(ClearFaultButton(manager, car, "clear_fault"))
         async_add_entities(buttons, config_subentry_id=car.id)
     for charger in chargers:
         entities: list[EVEntity] = []
@@ -33,6 +35,8 @@ async def async_setup_entry(
                 entities.append(StartGuestButton(manager, charger, "start_guest"))
         if charger.can_stop:
             entities.append(StopButton(manager, charger, "stop"))
+        if charger.retains_faults:
+            entities.append(ClearFaultButton(manager, charger, "clear_fault"))
         async_add_entities(entities, config_subentry_id=charger.id)
     for holder in manager.holders.values():
         async_add_entities(
@@ -55,6 +59,19 @@ class StartGuestButton(EVEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Start a session of a guest."""
         await self.manager.async_start_charging(self.device_id_key, guest=True)
+
+
+class ClearFaultButton(EVEntity, ButtonEntity):
+    """Clear a fault that is retained."""
+
+    @property
+    def available(self) -> bool:
+        """Return whether there is a fault to clear."""
+        return super().available and self.device_id_key in self.manager.store.held_faults
+
+    async def async_press(self) -> None:
+        """Clear the fault."""
+        self.manager.async_clear_fault(self.device_id_key)
 
 
 class StopButton(EVEntity, ButtonEntity):

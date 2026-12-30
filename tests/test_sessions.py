@@ -330,3 +330,36 @@ async def test_stop_of_paused_session_is_recorded_once(world):
     await world.wait(200)
     assert [record["end_reason"] for record in m.store.history] == ["stopped"]
     assert m.store.totals[world.id("A")]["sessions"] == 1
+
+
+@pytest.mark.parametrize("cause", ["phases", "permission"])
+async def test_reported_end_during_own_break(world, cause):
+    """A charger may report the end while the integration suspends charging; the session goes on."""
+    box = charger(phases_control=True, response_seconds=60)
+    box["data"]["entities"]["phases"] = "select.a_phases"
+    box["data"]["states"] = box["data"]["states"] | {"phases_1": ["1P"], "phases_3": ["3P"]}
+    world.set("select.a_phases", "3P", options=["1P", "3P"])
+    m = await world.setup(car(), box)
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge()
+    session = world.session()
+    if cause == "phases":
+        m.async_set_phases(world.id("A"), 1)
+    else:
+        m.async_set_allowed(world.id("A"), False)
+    await world.wait(10)
+    await world.pause(state="end")
+    await world.wait(50)
+    if cause == "phases":
+        world.set("select.a_phases", "1P", options=["1P", "3P"])
+    else:
+        m.async_set_allowed(world.id("A"), True)
+    # The charger still reports the end for a moment after it is turned on.
+    await world.wait(40)
+    assert world.session() is session and world.hass.states.get("switch.a").state == "on"
+    await world.charge()
+    assert session.state == "charging"
+    await world.pause(state="end")
+    await world.settle()
+    assert not world.session() and session.end_reason == "complete"

@@ -18,6 +18,7 @@ import math
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
@@ -89,7 +90,7 @@ from .const import (
 from .holders import Holder, session_holders, session_of
 from .limiter import Load, allocate
 from .matching import CarEvidence, ChargerEvidence, match
-from .models import Car, Charger, CounterPower, Session, guests_allowed
+from .models import Car, Charger, CounterPower, Device, Session, guests_allowed
 from .notifications import Notifier
 from .power import SETTLED_AFTER, PowerEvidence, PowerTrace, match_power
 from .storage import SessionStore
@@ -115,6 +116,9 @@ class ChargerRuntime:
     disconnected_since: datetime | None = None
     # Start of the present fault; an unavailable entity keeps the last fact.
     fault_since: datetime | None = None
+    # The entity with faults was available, and then it was not
+    fault_seen: bool = False
+    fault_lost: bool = False
     # After a session the charger may report charging for a while; do not start another one.
     clear_until: datetime | None = None
     command_at: datetime | None = None
@@ -163,6 +167,9 @@ class CarRuntime:
     charging_at: datetime | None = None
     charging_since: datetime | None = None
     fault_since: datetime | None = None
+    # The entity with faults was available, and then it was not
+    fault_seen: bool = False
+    fault_lost: bool = False
     last_poll: datetime | None = None
     polling: bool = False
     # The car was asked to start before its charger was known.
@@ -198,7 +205,6 @@ class ChargingManager:
         self.car_rt = {car_id: CarRuntime() for car_id in self.cars}
         self.limit_budget: float | None = None
         self._limit_lost: datetime | None = None
-        self._capacity: dict[str, float] = {}
         self._ranges: dict[str, tuple[float, float, float]] = {}
         self._last_budget: float | None = None
         self._unsubs: list[Callable[[], None]] = []
@@ -316,10 +322,70 @@ class ChargingManager:
             rt.useful_meter.clear()
         if connected is not None:
             rt.connected = connected
-        if (faults := readings.fault_states(self.hass, charger)) is not None:
-            rt.fault_since = (rt.fault_since or now) if faults else None
+        unplugged = rt.disconnected_since if self._disconnected(charger_id, now) else None
+        rt.fault_since = self._observe_fault(charger, rt.fault_since, unplugged, now)
         if enabled is not None:
             rt.enabled = enabled
+
+    def _observe_fault(
+        self, device: Device, since: datetime | None, unplugged: datetime | None, now: datetime
+    ) -> datetime | None:
+        """Return since when a device has a fault, also one that its entity no longer reports."""
+        if (faults := readings.fault_states(self.hass, device)) is not None:
+            since = (since or now) if faults else None
+        held = self.store.held_faults.get(device.id)
+        returned = self._returned(device)
+        if not device.retains_faults:
+            if held:
+                self._release_fault(device.id)
+            return since
+        if faults:
+            names = sorted({state.state for state in faults} | set(held["names"] if held else []))
+            if held is None or names != held["names"]:
+                started = held["since"] if held else (since or now).isoformat()
+                self.store.held_faults[device.id] = {"since": started, "names": names}
+                self.store.save()
+        elif held:
+            began = dt_util.parse_datetime(held["since"])
+            if returned and faults is not None:
+                # The device was restarted; the notification stays, so that the fault is not overlooked.
+                self.store.past_faults[device.id] = held["names"]
+                self._release_fault(device.id)
+                return since
+            # Disconnecting the cable ends a fault that came before it.
+            if faults is not None and unplugged and began and unplugged > began:
+                self._release_fault(device.id)
+                return since
+        if held := self.store.held_faults.get(device.id):
+            return dt_util.parse_datetime(held["since"]) or since
+        return since
+
+    def _returned(self, device: Device) -> bool:
+        """Return whether the entity with faults was unavailable and is back.
+
+        A start of Home Assistant looks similar, so the entity has to be seen before the outage.
+        """
+        state = self.hass.states.get(device.entities.get("fault") or "")
+        rt = self.charger_rt.get(device.id) or self.car_rt[device.id]
+        if state is None or state.state == STATE_UNAVAILABLE:
+            rt.fault_lost = rt.fault_seen
+            return False
+        returned = rt.fault_lost
+        if state.state != STATE_UNKNOWN:
+            rt.fault_seen, rt.fault_lost = True, False
+        return returned
+
+    def _release_fault(self, device_id: str) -> None:
+        if self.store.held_faults.pop(device_id, None):
+            self.store.save()
+
+    @callback
+    def async_clear_fault(self, device_id: str) -> None:
+        """Clear a retained fault on user's request; one that still lasts comes back at once."""
+        self._release_fault(device_id)
+        rt = self.charger_rt.get(device_id) or self.car_rt[device_id]
+        rt.fault_since = None
+        self._evaluate(dt_util.utcnow())
 
     def _observe_car(self, car_id: str, now: datetime, first: bool = False) -> None:
         car, rt = self.cars[car_id], self.car_rt[car_id]
@@ -339,8 +405,7 @@ class ChargingManager:
             rt.unplugged_at = now
         if charging is True and rt.charging is False and not first:
             rt.charging_at = now
-        if (faults := readings.fault_states(self.hass, car)) is not None:
-            rt.fault_since = (rt.fault_since or now) if faults else None
+        rt.fault_since = self._observe_fault(car, rt.fault_since, rt.unplugged_at, now)
         if plugged is not None:
             rt.plugged = plugged
         if charging is not None:
@@ -392,6 +457,7 @@ class ChargingManager:
         self._identify(now)
         for charger_id in self.chargers:
             self._update_session(charger_id, now)
+            self._follow_car_stop(charger_id, now)
             self._confirm_stop(charger_id, now)
         self._settle(now)
         self.limit_budget = self._total_budget(now)
@@ -689,6 +755,7 @@ class ChargingManager:
         session.useful = type(session.useful)()
         self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
+            self.store.past_faults.pop(car_id, None)
             now = dt_util.utcnow()
             if self._own_start(car_id, session.created):
                 session.origin = ORIGIN_MANUAL
@@ -808,6 +875,7 @@ class ChargingManager:
         }
         session.provided.add_counter(self._charger_energy(charger_id), now)
         self.sessions[charger_id] = session
+        self.store.past_faults.pop(charger_id, None)
         self.charger_rt[charger_id].clear_until = None
         # A previous session on this charger must not count energy of the new one.
         for old in list(self.store.settling):
@@ -880,6 +948,7 @@ class ChargingManager:
                 session.state = SessionState.PAUSED
             session.idle_since = session.idle_since or now
             self._assist_start(session, now)
+            self._help_car(session, now)
             self._retry_restart(session, now)
 
         self._await_data(session, now)
@@ -929,7 +998,10 @@ class ChargingManager:
                 session.start_soc = session.snapshots.get(car.id, soc)
 
     def _assist_start(self, session: Session, now: datetime) -> None:
-        """Press the car's own start button when the charger alone was not enough."""
+        """Press the car's own start button.
+
+        It comes first when charging was started at the car, otherwise when the charger was not enough.
+        """
         car = self.cars.get(session.car_id or "")
         if (
             car
@@ -941,12 +1013,35 @@ class ChargingManager:
             and session.enabled_at
             # A charger that cannot be controlled is started only by the car.
             and (
-                not self.chargers[session.charger_id].can_start or now - session.enabled_at >= CAR_START_DELAY
+                not self.chargers[session.charger_id].can_start
+                or now - session.enabled_at >= CAR_START_DELAY
+                or (session.started_by == "car" and self._offers_power(session.charger_id))
             )
         ):
             session.car_start_sent = True
             session.started_by = "car"
             self._run(self._press(car.entities["start_button"]), f"start charging of {car.name}")
+
+    def _offers_power(self, charger_id: str) -> bool:
+        """Return whether the car can start charging, as far as it is known."""
+        return readings.charger_enabled(self.hass, self.chargers[charger_id]) is not False
+
+    def _help_car(self, session: Session, now: datetime) -> None:
+        """Start the charger too, when the car alone was not enough."""
+        if (
+            session.started_by == "car"
+            and session.origin != ORIGIN_EXTERNAL
+            and session.car_start_sent
+            and not session.charger_start_sent
+            and session.charging_started is None
+            and session.enabled_at
+            and now - session.enabled_at >= CAR_START_DELAY
+            and self.chargers[session.charger_id].can_start
+            and session.charger_id not in self.store.stopping
+        ):
+            session.charger_start_sent = True
+            self.store.owned.add(session.charger_id)
+            self._run(self._set_enabled(session.charger_id, True), "enable charger")
 
     def _end_reason(self, session: Session, now: datetime) -> str | None:
         """Return a reason when charging already ended by itself."""
@@ -974,12 +1069,28 @@ class ChargingManager:
             and now - session.enabled_at >= self._identify_window(charger.id)
         ):
             return "start_failed"
-        if session.charging_started and readings.charger_complete(self.hass, charger):
+        if (
+            session.charging_started
+            and readings.charger_complete(self.hass, charger)
+            and self._charged_since_enabled(session, now)
+        ):
             return "complete"
         idle = float(charger.settings.get("idle_minutes", DEFAULT_IDLE_MINUTES))
         if idle > 0 and session.idle_since and now - session.idle_since >= timedelta(minutes=idle):
             return "idle"
         return None
+
+    def _charged_since_enabled(self, session: Session, now: datetime) -> bool:
+        """Return whether the end belongs to this charging, not to a break made by the integration.
+
+        A charger may report the end during the break and for a while after it is turned on again.
+        """
+        if session.enabled_at is None:
+            return True
+        charger, since = self.chargers[session.charger_id], self.charger_rt[session.charger_id].charging_since
+        return (since is not None and since >= session.enabled_at) or (
+            now - session.enabled_at >= max(SWITCH_CONFIRM, charger.response)
+        )
 
     def session_target(self, session: Session) -> float | None:
         """Return the target state of charge, None when not limited by the integration."""
@@ -1152,8 +1263,9 @@ class ChargingManager:
         target_soc: float | None = None,
         target_energy: float | None = None,
         guest: bool = False,
+        by_car: bool = False,
     ) -> None:
-        """Start charging on user's request."""
+        """Start charging on user's request, by the controls of the charger or of the car."""
         charger = self.chargers[charger_id]
         now = dt_util.utcnow()
         active = self.sessions.get(charger_id)
@@ -1184,6 +1296,8 @@ class ChargingManager:
         session = self._new_session(charger_id, ORIGIN_MANUAL, now)
         session.target_soc = target_soc
         session.target_energy = target_energy
+        if by_car and session.car_id and self.cars[session.car_id].has("start_button"):
+            session.started_by = "car"
         async_dispatcher_send(self.hass, SIGNAL_UPDATE)
         if session.car_id:
             await self._wait_for_telemetry(session)
@@ -1203,7 +1317,7 @@ class ChargingManager:
     async def async_start_car(self, car_id: str) -> None:
         """Start charging of a car on its charger, or on the only one it can be at."""
         if charger_id := self.car_charger(car_id):
-            await self.async_start_charging(charger_id)
+            await self.async_start_charging(charger_id, by_car=True)
             return
         car = self.cars[car_id]
         free = [key for key in self.chargers if key not in self.store.assignments]
@@ -1231,14 +1345,43 @@ class ChargingManager:
                 return
         if len(free) != 1:
             raise self._car_not_assigned(car_id)
-        await self.async_start_charging(free[0], car_id)
+        await self.async_start_charging(free[0], car_id, by_car=True)
 
     @callback
     def async_stop_car(self, car_id: str) -> None:
         """Stop charging of a car."""
         if (charger_id := self.car_charger(car_id)) is None:
             raise self._car_not_assigned(car_id)
-        self.async_stop_charging(charger_id)
+        session, car, now = self.sessions.get(charger_id), self.cars[car_id], dt_util.utcnow()
+        if session is None or session.state is SessionState.PREPARING or not car.has("stop_button"):
+            self.async_stop_charging(charger_id)
+            return
+        if self.charger_rt[charger_id].charging:
+            self._run(self._press(car.entities["stop_button"]), f"stop charging of {car.name}")
+            self.store.car_stop[charger_id] = now.isoformat()
+        elif self.chargers[charger_id].can_stop:
+            self._stop_charger(charger_id, now)  # nothing to stop in the car, only to prevent a start
+        self._end(session, "stopped", now)
+        self._evaluate(now)
+
+    def _follow_car_stop(self, charger_id: str, now: datetime) -> None:
+        """Turn the charger off when the car does not stop, or when it was turned on from here."""
+        since = dt_util.parse_datetime(self.store.car_stop.get(charger_id, ""))
+        if since is None:
+            return
+        rt = self.charger_rt[charger_id]
+        if charger_id in self.sessions or charger_id in self.store.stopping:
+            del self.store.car_stop[charger_id]
+        elif rt.charging is not True:
+            del self.store.car_stop[charger_id]
+            if charger_id in self.store.owned:
+                self._stop_charger(charger_id, now)
+        elif now - since >= CAR_START_DELAY:
+            del self.store.car_stop[charger_id]
+            self._stop_charger(charger_id, now)
+        else:
+            return
+        self.store.save()
 
     def _car_not_assigned(self, car_id: str) -> ServiceValidationError:
         return ServiceValidationError(
@@ -1376,12 +1519,12 @@ class ChargingManager:
 
     # ---------------------------------------------------------------- limiter
 
-    def _known(self, charger_id: str, key: str, value: float | None) -> float | None:
+    def _known(self, device_id: str, key: str, value: float | None) -> float | None:
         """Return a value of an entity, or the last one while it is not available."""
-        last = self.store.known.get(charger_id, {}).get(key)
+        last = self.store.known.get(device_id, {}).get(key)
         if value is None or value == last:
             return last
-        self.store.known.setdefault(charger_id, {})[key] = value
+        self.store.known.setdefault(device_id, {})[key] = value
         self.store.save()
         return value
 
@@ -1850,7 +1993,14 @@ class ChargingManager:
             session.idle_since = None
             rt.blocked_since = rt.allowed_since = None
             self.store.stopping.discard(charger.id)
-            if charger.can_start and not session.interrupted_by:
+            # A charger that already offers power is left as it is when the car starts charging itself.
+            by_car = (
+                session.started_by == "car"
+                and not session.car_start_sent
+                and not session.interrupted_by
+                and self._offers_power(charger.id)
+            )
+            if charger.can_start and not session.interrupted_by and not by_car:
                 self.store.owned.add(charger.id)
             self.store.save()
             current = limit if controlled else None
@@ -1863,8 +2013,12 @@ class ChargingManager:
                 self._restart(session, now, current)
                 return
             session.started_by = session.started_by or ("charger" if charger.can_start else "car")
-            self._run(self._enable(session, current), "enable charger")
-            if not charger.can_start:
+            if not by_car:
+                session.charger_start_sent = True
+                self._run(self._enable(session, current), "enable charger")
+            elif current is not None:
+                self._run(self._set_current(charger.id, current), "set charging current")
+            if by_car or not charger.can_start:
                 self._assist_start(session, now)
             return
 
@@ -2091,11 +2245,17 @@ class ChargingManager:
 
     # ----------------------------------------------------------- presentation
 
+    def stopping(self, charger_id: str) -> bool:
+        """Return whether charging has ended here and the car or the charger has not confirmed it yet."""
+        return charger_id in self.store.stopping or charger_id in self.store.car_stop
+
     def status(self, charger_id: str) -> str:
         """Return state of a charger for the user."""
         if session := self.sessions.get(charger_id):
             return session.state.value
         if charger_id in self.store.stopping:
+            return "stopping"
+        if charger_id in self.store.car_stop:
             return "stopping"
         if self.charger_rt[charger_id].fault_since:
             return "fault"
@@ -2120,7 +2280,7 @@ class ChargingManager:
             return "fault"
         if charger_id:
             # The charger knows sooner than a slow car that charging has ended.
-            return "stopping" if charger_id in self.store.stopping else "connected"
+            return "stopping" if self.stopping(charger_id) else "connected"
         if rt.charging:
             return "charging"
         if rt.start_sent:
@@ -2183,9 +2343,10 @@ class ChargingManager:
 
         While the entity is not available, its last value applies, then the entered number.
         """
-        if (value := readings.capacity_kwh(self.hass, car)) is not None:
-            self._capacity[car.id] = value
-        return self._capacity.get(car.id, car.entered_capacity)
+        value = readings.capacity_kwh(self.hass, car) if car.has("battery_capacity") else None
+        if value is None and not car.has("battery_capacity"):
+            return car.entered_capacity
+        return self._known(car.id, "capacity", value) or car.entered_capacity
 
     def useful_energy(self, session: Session) -> tuple[float | None, str | None]:
         """Return energy stored in the battery and the way it was determined."""

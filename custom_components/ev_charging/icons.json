@@ -92,6 +92,9 @@
       },
       "end_session": {
         "default": "mdi:stop-circle-outline"
+      },
+      "clear_fault": {
+        "default": "mdi:alert-remove"
       }
     },
     "switch": {

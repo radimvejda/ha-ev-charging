@@ -154,6 +154,10 @@ def _place_sessions(hass: HomeAssistant, manager: ChargingManager) -> None:
                     entities.async_remove(entity_id)
                 else:
                     entities.async_update_entity(entity_id, new_unique_id=f"{car_id}_{new}")
+    for device in (*manager.cars.values(), *manager.chargers.values()):
+        entity_id = entities.async_get_entity_id("button", DOMAIN, f"{device.id}_clear_fault")
+        if entity_id and not device.retains_faults:
+            entities.async_remove(entity_id)
     for owner_id in (*manager.cars, *manager.chargers, GUEST_ID):
         # Until 0.6.0 the target could not be changed; now it is a number.
         if entity_id := entities.async_get_entity_id("sensor", DOMAIN, f"{owner_id}_session_target_soc"):
