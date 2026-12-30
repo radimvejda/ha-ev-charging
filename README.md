@@ -58,6 +58,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Location | optional zone check, see below | leaving it empty is recommended |
 | Start charging | optional, see [Start](#how-it-works) | `button.car_start_charging` |
 | Stop charging | used only when the charger cannot be turned off | `button.car_stop_charging` |
+| Device that the entities come from | optional; links the pages of both devices | the device of the car in its own integration |
 | Usable battery capacity | estimates and energy to the battery | 60 kWh |
 | Phases of the on-board charger | converting current to power | according to the specification of the car |
 
@@ -73,6 +74,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Energy counter | total kWh or kWh per session; can be left out when you have power | `sensor.wallbox_energy` |
 | Current, Voltage | display only | `sensor.wallbox_current`, `sensor.wallbox_voltage` |
 | Charging current control | limiter; the range of current is read from the entity | `number.wallbox_current_limit` |
+| Device that the entities come from | optional; links the pages of both devices | the device of the charger in its own integration |
 | Connected phases | converting current to power | 3 |
 
 W and Wh are converted to kW and kWh. An entity without a unit is read as kW or kWh.
@@ -179,6 +181,8 @@ What remains from the charger includes losses. They are taken from the last sess
 While charging, a car can be selected only when it is unknown; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
 
 The page of a car or a charger with a session of its own shows it under connected devices. While charging, the other one is connected to the session too: its page shows a link **Connected via**, and the session shows it under connected devices. A device can be connected through only one other, so the session is in the list of connected devices of its owner only; choose "At both" to have one on either side. The **Visit** button of the other one and of **EV Charging** itself opens the running session as well. When several sessions run, the button of **EV Charging** opens the page of the integration.
+
+**Link with the integration of the car or the charger.** In the settings of the car or the charger, select the **Device that the entities come from**. When you open **Change**, the device that most of the selected entities belong to is already filled in; it applies once you save the form. Both pages then show the other device in the card **Linked devices**, and the car or the charger takes over the manufacturer and model. Nothing is written to the device of the other integration. Clearing the field ends the link.
 
 **Matching a car with a charger.** A car is assigned automatically in three cases:
 

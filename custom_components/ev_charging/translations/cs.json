@@ -34,6 +34,7 @@
             "tracker": "Poloha",
             "start_button": "Spustit nabíjení",
             "stop_button": "Zastavit nabíjení",
+            "source_device": "Zařízení, ze kterého entity pocházejí",
             "battery_capacity_kwh": "Využitelná kapacita baterie",
             "phases": "Počet fází palubní nabíječky",
             "response_seconds": "Nejdelší odezva"
@@ -51,7 +52,8 @@
             "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
             "fault": "{fault_value}Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří.",
             "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}"
+            "telemetry": "{telemetry_value}",
+            "source_device": "Nepovinné. Zařízení z integrace vozu. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
         "reconfigure": {
@@ -70,6 +72,7 @@
             "tracker": "Poloha",
             "start_button": "Spustit nabíjení",
             "stop_button": "Zastavit nabíjení",
+            "source_device": "Zařízení, ze kterého entity pocházejí",
             "battery_capacity_kwh": "Využitelná kapacita baterie",
             "phases": "Počet fází palubní nabíječky",
             "response_seconds": "Nejdelší odezva"
@@ -87,7 +90,8 @@
             "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
             "fault": "{fault_value}Nepovinné. Vyplň, jen když vůz hlásí chyby nabíjení samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku. Obecné chyby vozu sem nepatří.",
             "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}"
+            "telemetry": "{telemetry_value}",
+            "source_device": "Nepovinné. Zařízení z integrace vozu. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
         "states": {
@@ -128,7 +132,9 @@
         "name_required": "Zadej název.",
         "name_exists": "Tento název už existuje.",
         "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
-        "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
+        "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud.",
+        "own_device": "Vyber zařízení z jiné integrace, ne z této.",
+        "device_used": "Toto zařízení už je vybrané u jiného vozu nebo nabíječky."
       }
     },
     "charger": {
@@ -154,6 +160,7 @@
             "current": "Proud",
             "voltage": "Napětí",
             "current_limit": "Řízení nabíjecího proudu",
+            "source_device": "Zařízení, ze kterého entity pocházejí",
             "phases": "Zapojené fáze",
             "max_current": "Proud, pokud ho nelze řídit",
             "allow_unknown": "Povolit hosta na této nabíječce",
@@ -180,7 +187,8 @@
             "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
             "switch": "{switch_value}",
             "current": "{current_value}",
-            "voltage": "{voltage_value}"
+            "voltage": "{voltage_value}",
+            "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
         "reconfigure": {
@@ -199,6 +207,7 @@
             "current": "Proud",
             "voltage": "Napětí",
             "current_limit": "Řízení nabíjecího proudu",
+            "source_device": "Zařízení, ze kterého entity pocházejí",
             "phases": "Zapojené fáze",
             "max_current": "Proud, pokud ho nelze řídit",
             "allow_unknown": "Povolit hosta na této nabíječce",
@@ -225,7 +234,8 @@
             "fault": "{fault_value}Nepovinné. Vyplň, jen když nabíječka hlásí chyby samostatnou entitou. Chyby z entit pro kabel a nabíjení vybereš v dalším kroku.",
             "switch": "{switch_value}",
             "current": "{current_value}",
-            "voltage": "{voltage_value}"
+            "voltage": "{voltage_value}",
+            "source_device": "Nepovinné. Zařízení z integrace nabíječky. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model."
           }
         },
         "states": {
@@ -270,7 +280,9 @@
         "name_required": "Zadej název.",
         "name_exists": "Tento název už existuje.",
         "state_overlap": "Stejný stav je ve dvou polích téže entity, která se vylučují. Nech ho jen v jednom.",
-        "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud."
+        "charger_signal_required": "Vyber alespoň spínač, detekci nabíjení, výkon nebo proud.",
+        "own_device": "Vyber zařízení z jiné integrace, ne z této.",
+        "device_used": "Toto zařízení už je vybrané u jiného vozu nebo nabíječky."
       }
     },
     "guest": {

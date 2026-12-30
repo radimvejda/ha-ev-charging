@@ -6,6 +6,12 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.8.0 (2026-12-30)
+
+### Added
+
+- **Device that the entities come from** in the settings of a car and a charger. The pages of both devices then link to each other in the card **Linked devices**, and the manufacturer and model are taken over. The device is suggested from the selected entities when you open **Change**. Nothing is written to the device of the other integration.
+
 ## 0.7.2 (2026-12-30)
 
 ### Added

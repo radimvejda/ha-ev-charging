@@ -21,6 +21,7 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import Optional as OptionalField
 from homeassistant.data_entry_flow import Required as RequiredField
 from homeassistant.data_entry_flow import section
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.helpers.field_visibility import FieldCondition
 import voluptuous as vol
@@ -38,6 +39,7 @@ from .const import (
     CONF_POLL_MINUTES,
     CONF_SESSION_AT,
     CONF_SETTINGS,
+    CONF_SOURCE_DEVICE,
     CONF_STATES,
     DEFAULT_IDLE_MINUTES,
     DEFAULT_POLL_MINUTES,
@@ -62,6 +64,7 @@ from .const import (
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
 )
+from .links import is_own, main_device
 from .models import guests_allowed
 from .preview import async_texts, async_values
 from .states import (
@@ -135,14 +138,17 @@ def _unset(field: str) -> FieldCondition:
     return {"field": field, "operator": "not_exists"}
 
 
+SOURCE_DEVICE = {OptionalField(CONF_SOURCE_DEVICE): selector.DeviceSelector()}
 PHASES = _choice(["1", "2", "3"], "phases")
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
 CAR_SETTINGS: dict[Any, Any] = {
+    **SOURCE_DEVICE,
     vol.Optional("battery_capacity_kwh"): _number(0, 250, 0.1, "kWh"),
     vol.Required("phases", default="3"): PHASES,
     RESPONSE: _number(10, 1800, 1, "s"),
 }
 CHARGER_SETTINGS: dict[Any, Any] = {
+    **SOURCE_DEVICE,
     vol.Required("phases", default="3"): PHASES,
     RequiredField("max_current", default=16, visible=_unset("current_limit")): _number(6, 80, 1, "A"),
     vol.Required(GUEST_SETTING, default=True): selector.BooleanSelector(),
@@ -288,10 +294,41 @@ class DeviceFlow(ConfigSubentryFlow):
             **subentry.data.get(CONF_SETTINGS, {}),
         }
         current["phases"] = str(current.get("phases", 3))
+        chosen = current.get(CONF_SOURCE_DEVICE)
+        # An empty value means that the user does not want any.
+        if chosen is None or (chosen and main_device(self.hass, chosen) is None):
+            current[CONF_SOURCE_DEVICE] = self._device_of(subentry.data.get(CONF_ENTITIES, {}))
+        if not current[CONF_SOURCE_DEVICE]:
+            del current[CONF_SOURCE_DEVICE]
         return await self._step_entities("reconfigure", user_input, current)
 
     def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
         return {}
+
+    def _device_of(self, selected: Mapping[str, str]) -> str | None:
+        """Return the device that most of the entities belong to, the first one of equals."""
+        entities = er.async_get(self.hass)
+        devices = [
+            entity.device_id
+            for entity_id in selected.values()
+            if (entity := entities.async_get(entity_id)) and entity.device_id and entity.platform != DOMAIN
+        ]
+        return max(devices, key=devices.count, default=None)
+
+    def _check_source(self, device_id: str | None) -> dict[str, str]:
+        """Refuse a device that cannot be connected."""
+        if (device := main_device(self.hass, device_id)) is None:
+            return {}
+        if is_own(device):
+            return {CONF_SOURCE_DEVICE: "own_device"}
+        own_id = self._reconfigure_subentry_id if self.source == SOURCE_RECONFIGURE else None
+        used = {
+            other.id
+            for sub in self._get_entry().subentries.values()
+            if sub.subentry_id != own_id
+            and (other := main_device(self.hass, sub.data.get(CONF_SETTINGS, {}).get(CONF_SOURCE_DEVICE)))
+        }
+        return {CONF_SOURCE_DEVICE: "device_used"} if device.id in used else {}
 
     async def _step_entities(
         self, step_id: str, user_input: dict[str, Any] | None, current: dict[str, Any]
@@ -310,7 +347,7 @@ class DeviceFlow(ConfigSubentryFlow):
             ):
                 errors[CONF_NAME] = "name_exists"
             else:
-                errors = self._check(user_input)
+                errors = self._check(user_input) or self._check_source(user_input.get(CONF_SOURCE_DEVICE))
             if not errors:
                 self._name = name
                 self._entities = {k: user_input[k] for k in self.entity_domains if user_input.get(k)}
@@ -322,6 +359,8 @@ class DeviceFlow(ConfigSubentryFlow):
                 self._settings = {
                     str(key): user_input[str(key)] for key in self.settings if str(key) in user_input
                 }
+                if self.source == SOURCE_RECONFIGURE:
+                    self._settings.setdefault(CONF_SOURCE_DEVICE, "")
                 if self.source == SOURCE_RECONFIGURE and not guests_allowed(self._get_entry()):
                     # The field is hidden, but the choice comes back together with guests.
                     old = self._get_reconfigure_subentry().data.get(CONF_SETTINGS, {})

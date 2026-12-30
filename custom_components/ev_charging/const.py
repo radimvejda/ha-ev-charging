@@ -35,6 +35,9 @@ GUEST_ID: Final = "guest"
 # Place of the guest on the page of the integration, created by the integration itself
 SUBENTRY_GUEST: Final = "guest"
 
+# Device of the integration that the car or charger comes from
+CONF_SOURCE_DEVICE: Final = "source_device"
+
 # Whose devices show the running session
 CONF_SESSION_AT: Final = "session_at"
 SESSION_AT_CAR: Final = "car"

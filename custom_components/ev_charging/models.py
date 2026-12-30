@@ -18,6 +18,7 @@ from .const import (
     CONF_ALLOW_GUEST,
     CONF_ENTITIES,
     CONF_SETTINGS,
+    CONF_SOURCE_DEVICE,
     CONF_STATES,
     DEFAULT_RESPONSE_SECONDS,
     HOME_ZONE,
@@ -47,6 +48,11 @@ class Device:
             states=data.get(CONF_STATES, {}),
             settings=data.get(CONF_SETTINGS, {}),
         )
+
+    @property
+    def source_device(self) -> str | None:
+        """Return ID of the device in the integration that the entities come from."""
+        return self.settings.get(CONF_SOURCE_DEVICE) or None
 
     @property
     def response(self) -> timedelta:

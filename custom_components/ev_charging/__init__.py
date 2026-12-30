@@ -31,7 +31,7 @@ from .const import (
     SUBENTRY_SESSIONS,
 )
 from .holders import SESSION_ENTITIES
-from .links import SessionLinks
+from .links import Links
 from .manager import SIGNAL_UPDATE, ChargingManager
 from .preview import async_texts
 from .services import async_setup_services
@@ -59,7 +59,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EVChargingConfigEntry) -
     manager.guest_subentry_id = await _async_group_guest(hass, manager)
     _place_sessions(hass, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    links = SessionLinks(hass, manager)
+    links = Links(hass, manager)
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_UPDATE, links.update))
     links.attach()
     links.update()

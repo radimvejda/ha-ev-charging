@@ -34,6 +34,7 @@
             "tracker": "Location",
             "start_button": "Start charging",
             "stop_button": "Stop charging",
+            "source_device": "Device that the entities come from",
             "battery_capacity_kwh": "Usable battery capacity",
             "phases": "Phases of the on-board charger",
             "response_seconds": "Longest response time"
@@ -51,7 +52,8 @@
             "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
             "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
             "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}"
+            "telemetry": "{telemetry_value}",
+            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
         "reconfigure": {
@@ -70,6 +72,7 @@
             "tracker": "Location",
             "start_button": "Start charging",
             "stop_button": "Stop charging",
+            "source_device": "Device that the entities come from",
             "battery_capacity_kwh": "Usable battery capacity",
             "phases": "Phases of the on-board charger",
             "response_seconds": "Longest response time"
@@ -87,7 +90,8 @@
             "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
             "fault": "{fault_value}Optional. Fill in only if the car reports charging faults by a separate entity. Faults of the cable and charging entities are selected in the next step. General faults of the car do not belong here.",
             "soc": "{soc_value}",
-            "telemetry": "{telemetry_value}"
+            "telemetry": "{telemetry_value}",
+            "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
         "states": {
@@ -128,7 +132,9 @@
         "name_required": "Enter a name.",
         "name_exists": "This name is already used.",
         "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
-        "charger_signal_required": "Select at least a switch, charging detection, power or current."
+        "charger_signal_required": "Select at least a switch, charging detection, power or current.",
+        "own_device": "Select a device of another integration, not of this one.",
+        "device_used": "This device is already selected for another car or charger."
       }
     },
     "charger": {
@@ -154,6 +160,7 @@
             "current": "Current",
             "voltage": "Voltage",
             "current_limit": "Charging current control",
+            "source_device": "Device that the entities come from",
             "phases": "Connected phases",
             "max_current": "Current when it cannot be controlled",
             "allow_unknown": "Allow a guest at this charger",
@@ -180,7 +187,8 @@
             "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step.",
             "switch": "{switch_value}",
             "current": "{current_value}",
-            "voltage": "{voltage_value}"
+            "voltage": "{voltage_value}",
+            "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
         "reconfigure": {
@@ -199,6 +207,7 @@
             "current": "Current",
             "voltage": "Voltage",
             "current_limit": "Charging current control",
+            "source_device": "Device that the entities come from",
             "phases": "Connected phases",
             "max_current": "Current when it cannot be controlled",
             "allow_unknown": "Allow a guest at this charger",
@@ -225,7 +234,8 @@
             "fault": "{fault_value}Optional. Fill in only if the charger reports faults by a separate entity. Faults of the cable and charging entities are selected in the next step.",
             "switch": "{switch_value}",
             "current": "{current_value}",
-            "voltage": "{voltage_value}"
+            "voltage": "{voltage_value}",
+            "source_device": "Optional. The device from the integration of the charger. The pages of both devices then link to each other, and the manufacturer and model are taken over."
           }
         },
         "states": {
@@ -270,7 +280,9 @@
         "name_required": "Enter a name.",
         "name_exists": "This name is already used.",
         "state_overlap": "The same state is in two fields of one entity that exclude each other. Keep it in one only.",
-        "charger_signal_required": "Select at least a switch, charging detection, power or current."
+        "charger_signal_required": "Select at least a switch, charging detection, power or current.",
+        "own_device": "Select a device of another integration, not of this one.",
+        "device_used": "This device is already selected for another car or charger."
       }
     },
     "guest": {

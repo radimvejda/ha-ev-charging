@@ -37,7 +37,8 @@ def _manager(hass: HomeAssistant) -> ChargingManager:
 def _find(hass: HomeAssistant, devices: dict[str, Any], value: str) -> str:
     """Resolve a device ID or a name given in YAML."""
     if device := dr.async_get(hass).async_get(value):
-        for domain, identifier in device.identifiers:
+        # Identifiers shared with another integration may have more parts.
+        for domain, identifier, *_ in device.identifiers:
             if domain == DOMAIN and (key := identifier.removesuffix("_session")) in devices:
                 return key
     matches = [key for key, item in devices.items() if item.name.casefold() == value.strip().casefold()]
