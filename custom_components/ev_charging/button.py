@@ -48,6 +48,12 @@ async def async_setup_entry(
 class StartButton(EVEntity, ButtonEntity):
     """Start charging."""
 
+    @property
+    def available(self) -> bool:
+        """Return whether there is something to charge; without a known car it cannot be told."""
+        car_id = self.manager.assigned_car(self.device_id_key)
+        return super().available and self.manager.target_met(car_id) is None
+
     async def async_press(self) -> None:
         """Start a session."""
         await self.manager.async_start_charging(self.device_id_key)
@@ -98,6 +104,11 @@ class EndSessionButton(SessionEntity, ButtonEntity):
 
 class StartCarButton(EVEntity, ButtonEntity):
     """Start charging of a car."""
+
+    @property
+    def available(self) -> bool:
+        """Return whether the car is below its target."""
+        return super().available and self.manager.target_met(self.device_id_key) is None
 
     async def async_press(self) -> None:
         """Start a session on the charger of the car."""

@@ -1113,6 +1113,44 @@ class ChargingManager:
             target = self.store.targets.get(session.car_id)
         return target
 
+    def _verified_soc(self, car_id: str) -> float | None:
+        """Return the state of charge of a car when it can be trusted, None otherwise.
+
+        Old data may come from before a drive. Data sent since the car was connected are good at any age,
+        a parked car often sends nothing.
+        """
+        car = self.cars[car_id]
+        soc = readings.number(self.hass, car.entities.get("soc"))
+        updated = readings.telemetry_time(self.hass, car)
+        if soc is None or updated is None:
+            return None
+        if dt_util.utcnow() - updated < TELEMETRY_STALE:
+            return soc
+        rt = self.charger_rt.get(self.car_charger(car_id) or "")
+        return soc if rt and rt.connected and rt.connected_at and updated >= rt.connected_at else None
+
+    def target_met(self, car_id: str | None, target_soc: float | None = None) -> tuple[float, float] | None:
+        """Return the state of charge and the target when there is nothing to charge.
+
+        None also when the state of charge cannot be verified. Without another target, the one of the car applies.
+        """
+        if car_id is None or (soc := self._verified_soc(car_id)) is None:
+            return None
+        target = target_soc or self.store.targets.get(car_id) or 100
+        return (soc, target) if soc >= target else None
+
+    def _check_target(self, car_id: str, target_soc: float | None = None) -> None:
+        if met := self.target_met(car_id, target_soc):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="target_met",
+                translation_placeholders={
+                    "car": self.cars[car_id].name,
+                    "soc": f"{met[0]:g}",
+                    "target": f"{met[1]:g}",
+                },
+            )
+
     def _stop_reason(self, session: Session, now: datetime) -> str | None:
         """Return a reason why charging has to be stopped."""
         charger = self.chargers[session.charger_id]
@@ -1297,6 +1335,9 @@ class ChargingManager:
         self._check_fault(charger_id, starting)
         if readings.charger_connected(self.hass, charger) is False:
             raise self._error("not_connected", charger)
+        if starting:
+            # A requested amount of energy applies also above the target of the car.
+            self._check_target(starting, target_soc or (100 if target_energy else None))
         if car_id:
             self._free_car(charger_id, car_id)
             self._assign(charger_id, car_id, AssignMode.MANUAL)
@@ -1321,6 +1362,15 @@ class ChargingManager:
         # Stop, unplugging or a reload may have come while waiting.
         if self._stopped or self.sessions.get(charger_id) is not session:
             return
+        if session.car_id:
+            if session.target_energy and session.target_soc is None and self.target_met(session.car_id):
+                session.target_soc = 100
+            try:
+                self._check_target(session.car_id, session.target_soc)
+            except ServiceValidationError:
+                # Only the data that came after the request have shown it.
+                self.async_stop_charging(charger_id, "target_reached")
+                raise
         now = dt_util.utcnow()
         # The limiter releases the charger, now or once there is enough power.
         session.state = SessionState.LIMITED
@@ -1334,6 +1384,7 @@ class ChargingManager:
             await self.async_start_charging(charger_id, by_car=True)
             return
         car = self.cars[car_id]
+        self._check_target(car_id)
         free = [key for key in self.chargers if key not in self.store.assignments]
         if len(self.chargers) > 1:
             free = [

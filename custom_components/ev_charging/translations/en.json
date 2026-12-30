@@ -927,6 +927,9 @@
     "car_not_assigned": {
       "message": "{car} is not assigned to a charger. Choose it in the Charger selection entity."
     },
+    "target_met": {
+      "message": "{car} already has {soc} % and the target is {target} %. Raise the target charge, or enter a higher target for this session only."
+    },
     "target_too_low": {
       "message": "The car already has {soc} %. Enter a higher target, or stop charging."
     },

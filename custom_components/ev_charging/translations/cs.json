@@ -927,6 +927,9 @@
     "car_not_assigned": {
       "message": "Vozidlo {car} není přiřazené k nabíječce. Vyber ji v entitě Výběr nabíječky."
     },
+    "target_met": {
+      "message": "Vozidlo {car} má už {soc} % a cíl je {target} %. Zvyš cílové SOC, nebo zadej vyšší cíl jen pro toto nabíjení."
+    },
     "target_too_low": {
       "message": "Vozidlo má už {soc} %. Zadej vyšší cíl, nebo nabíjení zastav."
     },

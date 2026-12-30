@@ -20,6 +20,7 @@ So far the versions have only passed simulated tests, not operation with real de
 - The capacity of the battery is one field for a value or an entity. For the health of the battery in percent, a field for the capacity of the new battery appears.
 - Start and stop at the car use the buttons of the car, if it has them, and the charger only helps. A charger that is turned off is turned on first. So far the buttons of the car were only a fallback.
 - The last known capacity from an entity applies also after a restart.
+- **Start charging** is not available when the car has reached its target. At the charger this applies only with a matched car whose state of charge can be verified. The action `start_charging` reports an error in that case, unless a higher target or an amount of energy is entered in it.
 
 ### Fixed
 
