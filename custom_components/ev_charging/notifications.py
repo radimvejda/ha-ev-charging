@@ -109,6 +109,8 @@ class Notifier:
             session = self._manager.sessions.get(charger_id)
             if self._update_session(charger_id, session, now):
                 valid.add(f"{DOMAIN}_session_{charger_id}")
+            if session is None:
+                session = next(iter(self._manager.stopping_at(charger_id)), None)
             if session and session.stop_announced and NOTIFY_STOP_REQUIRED in self._events:
                 tag = f"{DOMAIN}_stop_{charger_id}"
                 self._show(tag, session.id, *self._stop_text(session))

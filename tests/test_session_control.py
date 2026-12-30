@@ -128,7 +128,7 @@ async def test_end_session(hass, world):
     assert button.available
     await button.async_press()
     await world.pause()
-    await world.wait(200)
+    await world.finish()
     assert not world.session() and hass.states.get("switch.a").state == "off"
     assert m.store.history[-1]["end_reason"] == "stopped"
     assert _state(hass, world, "button", "end_session") == "unavailable"

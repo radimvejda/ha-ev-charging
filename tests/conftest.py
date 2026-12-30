@@ -197,6 +197,10 @@ class World:
             async_fire_time_changed(self.hass)
             await self.settle()
 
+    async def finish(self):
+        """Wait until an ended session is in the history even when no more data come."""
+        await self.wait(620)
+
     async def act(self, action, **data):
         """Call an action of the integration."""
         await self.hass.services.async_call(

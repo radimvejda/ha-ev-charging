@@ -37,6 +37,8 @@ async def async_get_config_entry_diagnostics(
         ],
         "assignments": manager.store.assignments,
         "sessions": [session.as_dict() for session in manager.sessions.values()],
+        "finishing": [session.as_dict() for session in manager.finishing],
+        "idle_counters": {key: idle.as_dict() for key, idle in manager.store.idle.items()},
         "requested_current": manager.store.requested,
         "phase_change": manager.store.phase_change,
         "last_known": manager.store.known,

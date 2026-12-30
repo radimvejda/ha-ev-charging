@@ -55,6 +55,18 @@ def energy_kwh(hass: HomeAssistant, entity_id: str | None) -> float | None:
     return _converted(hass, entity_id, EnergyConverter, UnitOfEnergy.KILO_WATT_HOUR)
 
 
+def recorded_energy_kwh(state: State) -> float | None:
+    """Return energy in kWh from a state in the history."""
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    if unit in EnergyConverter.VALID_UNITS:
+        value = EnergyConverter.convert(value, unit, UnitOfEnergy.KILO_WATT_HOUR)
+    return value if math.isfinite(value) else None
+
+
 def capacity_kwh(hass: HomeAssistant, car: Car) -> float | None:
     """Return the present usable capacity of the battery reported by an entity.
 

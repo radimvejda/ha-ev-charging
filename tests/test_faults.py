@@ -31,7 +31,7 @@ async def test_charger_fault_ends_session(hass, world):
     await world.wait(30)
     assert not world.session()
     world.set("sensor.a_power", 0, unit_of_measurement="W")
-    await world.wait(200)
+    await world.finish()
     assert m.store.history[-1]["end_reason"] == "fault"
     await world.pause(state="insert")
     await world.act("start_charging", charger="A")
@@ -76,7 +76,7 @@ async def test_car_fault(hass, world):
     await world.pause()
     with pytest.raises(ServiceValidationError, match="ONE reports a fault"):
         await world.act("start_charging", charger="A")
-    await world.wait(200)
+    await world.finish()
     assert world.manager.store.history[-1]["end_reason"] == "car_fault"
     world.set("binary_sensor.one_fault", "off")
     await world.act("start_charging", charger="A")
@@ -172,7 +172,7 @@ async def test_short_fault_is_retained(hass, world):
     m = world.manager
     assert m.status(a) == "fault"
     m.async_clear_fault(a)
-    await world.settle()
+    await world.finish()
     assert m.status(a) == "connected"
     await world.act("start_charging", charger="A")
     assert world.session()

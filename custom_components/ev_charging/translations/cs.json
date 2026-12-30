@@ -784,7 +784,7 @@
           "charging": "Nabíjí",
           "paused": "Vozidlo nenabíjí",
           "limited": "Čeká na výkon nebo povolení",
-          "stopping": "Zastavuje se",
+          "stopping": "Ukončuje se",
           "fault": "Chyba"
         }
       },
@@ -801,7 +801,7 @@
           "charging": "Nabíjí se",
           "paused": "Nabíjení přerušilo vozidlo",
           "limited": "Čeká na výkon nebo povolení",
-          "stopping": "Zastavuje se",
+          "stopping": "Ukončuje se",
           "fault": "Chyba"
         }
       },
@@ -1088,6 +1088,7 @@
     "reason_target_energy": "Dodána požadovaná energie.",
     "reason_complete": "Nabíječka ohlásila konec.",
     "reason_idle": "Vozidlo přestalo nabíjet.",
+    "reason_connection_lost": "Nabíječka byla delší dobu nedostupná.",
     "reason_disconnected": "Kabel byl odpojen.",
     "reason_car_changed": "Kabel byl odpojen od vozidla.",
     "reason_switched_off": "Nabíječka byla vypnuta.",

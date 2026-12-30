@@ -332,7 +332,7 @@ async def test_history_action_and_entities(hass, world):
         world.set("sensor.a_energy", energy, unit_of_measurement="kWh")
         await world.act("stop_charging", charger="A")
         await world.pause()
-        await world.wait(200)
+        await world.finish()
     result = await hass.services.async_call(
         "ev_charging", "get_history", {"car": "one", "limit": 1}, blocking=True, return_response=True
     )

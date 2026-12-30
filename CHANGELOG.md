@@ -11,12 +11,28 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Added
 
 - The action `start_charging` works without a charger, only with a car and optionally a target. It starts at the charger the car is matched with, otherwise at the only one where it can be, so an automation does not depend on which charger is used. When more chargers are possible, it reports an error and nothing starts. Calls with a charger work as before.
+- The status **Finishing** lasts from the command to stop until the last data come. Energy is counted until the charger or the car reports that charging has stopped, and the session is closed after both of them have sent new data, or 10 minutes after charging stopped.
+- `energy_provided_verified` in a record says whether the charger reported its counter after the end of charging.
+- A new reason for the end: the charger was not available for a long time.
 
 ### Changed
+
+- **Total delivered** of a charger, a car and the guest grows during charging, not only at its end. A car recognized later gets the whole amount from the start. Energy outside sessions is still not added.
+- The record in the history, the event and the notification about the end can come up to 10 minutes after charging stopped, instead of 3. New charging closes the previous session at once.
+- The values of a session stay visible while it is finishing.
 
 - When a car is not matched yet and just one free charger reports a connected cable, a start of the car uses it, even if other chargers cannot tell whether a cable is connected. This also applies to the button of the car.
 - The fields of a charger with the current have clearer names: **Measured current** for what flows now and **Set current** for what is set and controlled. Stored settings are kept.
 - When a car cannot be started because its charger is not known, the message says whether no charger or more of them are possible.
+
+### Fixed
+
+- Energy was missing in a session when the charger reported its counter only after the session was closed.
+- Energy delivered before the charger reported charging started from outside is counted, and the start of the session is moved accordingly.
+- Energy a charger delivered elsewhere while it was not available to Home Assistant is not added to a session, unless it is still charging or the car confirms that it stayed connected.
+- A charger that became unavailable while charging could open another session when the car was disconnected.
+
+Sessions already stored in the history and the totals are not recalculated.
 
 ## 0.15.0 (2026-12-30)
 

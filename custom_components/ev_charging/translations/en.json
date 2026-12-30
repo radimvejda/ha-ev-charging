@@ -784,7 +784,7 @@
           "charging": "Charging",
           "paused": "Paused by the car",
           "limited": "Waiting for power or permission",
-          "stopping": "Stopping",
+          "stopping": "Finishing",
           "fault": "Fault"
         }
       },
@@ -801,7 +801,7 @@
           "charging": "Charging",
           "paused": "Paused by the car",
           "limited": "Waiting for power or permission",
-          "stopping": "Stopping",
+          "stopping": "Finishing",
           "fault": "Fault"
         }
       },
@@ -1088,6 +1088,7 @@
     "reason_target_energy": "Requested energy provided.",
     "reason_complete": "The charger reported the end.",
     "reason_idle": "The car stopped charging.",
+    "reason_connection_lost": "The charger was not available for a long time.",
     "reason_disconnected": "The cable was disconnected.",
     "reason_car_changed": "The cable was disconnected from the car.",
     "reason_switched_off": "The charger was turned off.",

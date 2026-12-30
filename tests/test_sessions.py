@@ -33,7 +33,7 @@ async def test_whole_charge(hass, world):
     await world.settle()
     assert world.session() is None and hass.states.get("switch.a").state == "off"
     await world.pause()
-    await world.wait(120)
+    await world.finish()
     record = m.store.history[-1]
     assert record["end_reason"] == "target_reached"
     assert (record["car"], record["charger"]) == ("ONE", "A")
@@ -175,7 +175,7 @@ async def test_late_power_after_stop_is_not_new_session(world):
     await world.wait(30)
     assert world.session() is None
     await world.pause()
-    await world.wait(200)
+    await world.finish()
     assert len(m.store.history) == 1
 
 
@@ -193,7 +193,8 @@ async def test_frozen_telemetry_stops_by_energy(world):
     world.set("sensor.a_energy", 104.6, unit_of_measurement="kWh")
     await world.wait(10)
     assert world.session() is None
-    await world.wait(200)
+    await world.pause()
+    await world.finish()
     assert m.store.history[-1]["end_reason"] == "target_estimated"
     assert not m.store.history[-1]["end_soc_verified"]
 
@@ -329,7 +330,7 @@ async def test_stop_of_paused_session_is_recorded_once(world):
     await world.wait(60)
     await world.pause()
     await world.act("stop_charging", charger="A")
-    await world.wait(200)
+    await world.finish()
     assert [record["end_reason"] for record in m.store.history] == ["stopped"]
     assert m.store.totals[world.id("A")]["sessions"] == 1
 

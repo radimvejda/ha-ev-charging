@@ -133,12 +133,33 @@ def session_of(manager: ChargingManager, holder_id: str) -> Session | None:
     if holder_id != GUEST_ID:
         return manager.sessions.get(holder_id)
     # Of more guests, the one that came first is shown until it ends, so that the values do not jump.
-    return min(guest_sessions(manager), key=lambda session: session.created, default=None)
+    return min(
+        (session for session in manager.sessions.values() if manager.is_guest(session)),
+        key=lambda session: session.created,
+        default=None,
+    )
+
+
+def shown_session_of(manager: ChargingManager, holder_id: str) -> Session | None:
+    """Return the running session, or the one that has ended and waits for its last data."""
+    return session_of(manager, holder_id) or next(
+        (
+            session
+            for session in reversed(manager.finishing)
+            if holder_id in (session.charger_id, session.car_id)
+            or (holder_id == GUEST_ID and manager.is_guest(session))
+        ),
+        None,
+    )
 
 
 def guest_sessions(manager: ChargingManager) -> list[Session]:
     """Return sessions of guests: every car that is not recognized, where guests are allowed."""
-    return [session for session in manager.sessions.values() if manager.is_guest(session)]
+    return [
+        session
+        for session in (*manager.sessions.values(), *manager.finishing)
+        if manager.is_guest(session) and manager.active(session.charger_id)
+    ]
 
 
 def guest_chargers(manager: ChargingManager) -> list[str]:
@@ -154,6 +175,6 @@ def guest_chargers(manager: ChargingManager) -> list[str]:
 def holder_of(manager: ChargingManager, session: Session) -> Holder | None:
     """Return the holder that now shows a session, the car or the guest first."""
     for holder_id in (session.car_id or GUEST_ID, session.charger_id):
-        if (holder := manager.holders.get(holder_id)) and session_of(manager, holder_id) is session:
+        if (holder := manager.holders.get(holder_id)) and shown_session_of(manager, holder_id) is session:
             return holder
     return None

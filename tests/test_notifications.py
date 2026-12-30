@@ -127,7 +127,7 @@ async def test_ended_by_fault(hass, world, phone):
     assert [m[:2] for m in phone()] == [
         ("A: fault", "Reported state: fault. Charging was ended: ONE. Provided 0.0 kWh in 0 min.")
     ]
-    await world.wait(200)
+    await world.finish()
     ((title, text, _),) = phone()
     assert title == "Charging finished" and "The charger reported a fault." in text
 
@@ -150,7 +150,7 @@ async def test_session(hass, world, phone):
     world.set("sensor.one_soc", 70)
     await world.act("stop_charging", charger="A")
     await world.pause()
-    await world.wait(200)
+    await world.finish()
     ((title, text, data),) = phone()
     assert (title, data) == ("Charging finished", {"tag": tag}) and panel(hass) == {tag}
     assert text == "ONE, A. Stopped by hand. Provided 7.5 kWh in 10 min. Battery 50 → 70 %."

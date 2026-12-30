@@ -35,7 +35,7 @@ async def test_guest_device(hass, world):
     assert _guest(hass, "car_status").state == "charging"
     await world.act("stop_charging", charger="A")
     await world.pause(None)
-    await world.wait(200)
+    await world.finish()
     assert _guest(hass, "car_status").state == "connected"
     assert _guest(hass, "total_sessions").state == "1"
     assert float(_guest(hass, "total_energy_provided").state) == 1.5

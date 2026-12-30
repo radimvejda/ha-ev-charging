@@ -247,7 +247,7 @@ async def test_start_at_each_side(hass, world):
     assert ("press", "button.one_stop") in world.calls and not world.session()
     assert world.manager.status(world.id("A")) == "stopping"
     await world.pause()
-    await world.wait(60)
+    await world.finish()
     assert ("turn_off", "switch.a") not in world.calls
     assert world.manager.status(world.id("A")) == "connected"
 

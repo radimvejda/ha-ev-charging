@@ -40,6 +40,9 @@ async def test_started_from_integration(hass, world):
     await world.pause(None)
     await world.wait(30)
     # The car still reports charging, the charger knows better.
+    assert _car(hass, world, "car_status").state == "stopping"
+    assert float(_car(hass, world, "session_power_provided").state) == 0
+    await world.finish()
     assert _car(hass, world, "car_status").state == "connected"
     assert _car(hass, world, "session_power_provided").state == "unknown"
     assert _car(hass, world, "session_start").state == "unknown"
@@ -133,6 +136,9 @@ async def test_car_charger_and_session_are_linked(hass, world, session_at):
     assert world.session() and _linked(hass, world) == circle
 
     await world.act("stop_charging", charger="A")
+    await world.pause()
+    assert _linked(hass, world) == circle
+    await world.finish()
     assert _linked(hass, world) == own | _pairs("ONE-A")
     world.set("sensor.a_state", "free")
     world.set("binary_sensor.one_plug", "off")
@@ -201,6 +207,7 @@ async def test_integration_leads_to_running_session(hass, world):
     await world.act("start_charging", charger="B", guest=True)
     assert link() == "homeassistant://config/integrations/integration/ev_charging"
     await world.act("stop_charging", charger="A")
+    await world.pause()
     assert link() == page + _device(hass, world, "guest_session").id
     assert _device(hass, world, hub).via_device_id is None
 

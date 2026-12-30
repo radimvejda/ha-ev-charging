@@ -12,7 +12,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN, GUEST_ID
-from .holders import Holder, session_of
+from .holders import Holder, session_of, shown_session_of
 from .manager import SIGNAL_UPDATE, ChargingManager
 from .models import Car, Charger, Session
 
@@ -86,3 +86,8 @@ class SessionEntity(EVEntity):
     def session(self) -> Session | None:
         """Return the running session of the owner."""
         return session_of(self.manager, self.device_id_key)
+
+    @property
+    def shown_session(self) -> Session | None:
+        """Return the session whose values are shown, also while it is being closed."""
+        return shown_session_of(self.manager, self.device_id_key)

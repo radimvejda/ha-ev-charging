@@ -118,7 +118,9 @@ SESSION_SENSORS = (
     SessionSensorDescription(
         key="session_start",
         device_class=SensorDeviceClass.TIMESTAMP,
-        value=lambda manager, session: session.charging_started,
+        value=lambda manager, session: (
+            session.charging_started and (session.began or session.charging_started)
+        ),
     ),
     SessionSensorDescription(
         key="session_duration",
@@ -398,7 +400,7 @@ class SessionPowerSensor(SessionEntity, PowerSensor):
     @property
     def native_value(self) -> int | None:
         """Return power, unknown when no session is running."""
-        if (session := self.session) is None:
+        if (session := self.shown_session) is None:
             return None
         power = self.manager.useful_power if self._useful else self.manager.provided_power
         return _watts(power(session.charger_id))
@@ -406,7 +408,7 @@ class SessionPowerSensor(SessionEntity, PowerSensor):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Tell whether the value is measured or calculated."""
-        if (session := self.session) is None:
+        if (session := self.shown_session) is None:
             return None
         return {"source": self.manager.power_source(session.charger_id, self._useful)}
 
@@ -430,20 +432,20 @@ class SessionSensor(SessionEntity, SensorEntity):
     @property
     def native_value(self) -> Any:
         """Return the value."""
-        session = self.session
+        session = self.shown_session
         return self.entity_description.value(self.manager, session) if session else None
 
     @property
     def last_reset(self) -> datetime | None:
         """Return start of the session for energy sensors."""
-        if self.entity_description.state_class is SensorStateClass.TOTAL and self.session:
-            return self.session.created
+        if self.entity_description.state_class is SensorStateClass.TOTAL and self.shown_session:
+            return self.shown_session.created
         return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Tell how reliable the value is."""
-        if (session := self.session) is None:
+        if (session := self.shown_session) is None:
             return None
         if self.entity_description.key == "start_soc":
             return {"verified": session.start_soc_verified}
@@ -470,6 +472,9 @@ class TotalSensor(EVEntity, SensorEntity):
     def native_value(self) -> float:
         """Return the total."""
         value = self.manager.store.totals.get(self.device_id_key, {}).get(self.entity_description.key, 0)
+        if self.entity_description.key == "energy_provided":
+            # Grows during a session; the same amount is stored once the session is closed.
+            value += self.manager.open_energy(self.device_id_key)
         return round(value, 2)
 
 
@@ -506,7 +511,7 @@ class RecentSessionsSensor(EVEntity, SensorEntity):
     @property
     def native_value(self) -> int:
         """Return number of running sessions."""
-        return len(self.manager.sessions)
+        return sum(self.manager.active(charger_id) for charger_id in self.manager.chargers)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

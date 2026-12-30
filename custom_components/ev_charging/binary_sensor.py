@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import EVChargingConfigEntry
 from .const import GUEST_ID
 from .entity import EVEntity
-from .holders import guest_chargers
+from .holders import guest_chargers, shown_session_of
 
 
 async def async_setup_entry(
@@ -43,5 +43,6 @@ class ActiveSession(EVEntity, BinarySensorEntity):
         elif self.device_id_key in manager.chargers:
             chargers = [self.device_id_key]
         else:
-            chargers = [manager.car_charger(self.device_id_key)]
-        return any(key in manager.sessions or key in manager.store.stopping for key in chargers)
+            session = shown_session_of(manager, self.device_id_key)
+            chargers = [session.charger_id if session else manager.car_charger(self.device_id_key)]
+        return any(manager.active(key) or key in manager.store.stopping for key in chargers)

@@ -81,7 +81,7 @@ async def test_counter_only_charger(hass, world, start):
     await world.pause()
     assert m.provided_power(a) == 0
     await world.act("stop_charging", charger="A")
-    await world.wait(200)
+    await world.finish()
     assert m.store.totals[a]["energy_provided"] == pytest.approx(0.8)
 
 

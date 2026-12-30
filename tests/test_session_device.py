@@ -291,12 +291,12 @@ async def test_no_values_without_session(hass, world):
     assert world.session()
     for owner in owners[:2]:
         assert float(_value(hass, world, owner, "session_power_provided")) == 0
-    # The values go with the end, before the record in the history is complete.
+    # The values stay while the session is finishing, also after a restart, and go with the record.
     await world.act("stop_charging", charger="A")
-    assert not world.session() and not values()
+    assert not world.session() and values() and not world.manager.store.history
     await reload()
-    assert not values()
-    await world.wait(300)
+    assert values()
+    await world.finish()
     assert not values() and len(world.manager.store.history) == 1
     power = er.async_get(hass).async_get_entity_id("sensor", "ev_charging", f"{owners[1]}_power_provided")
     assert float(hass.states.get(power).state) == 0

@@ -20,7 +20,7 @@ async def test_switch_only_and_soc_only(hass, world):
     world.set("sensor.one_soc", 60)
     await world.settle()
     assert world.session() is None
-    await world.wait(200)
+    await world.finish()
     record = m.store.history[-1]
     assert record["energy_provided"] is None and record["energy_useful"] == 4
     assert record["start_soc"] == 50 and record["end_soc"] == 60
@@ -57,6 +57,8 @@ async def test_buttons_instead_of_switch(world):
     await world.act("stop_charging", charger="A")
     assert ("press", "button.a_off") in world.calls
     await world.pause()
+    assert world.manager.status(world.id("A")) == "stopping"
+    await world.finish()
     assert world.manager.status(world.id("A")) == "connected"
 
 
@@ -79,7 +81,8 @@ async def test_guest(world):
     world.set("sensor.a_energy", 105, unit_of_measurement="kWh")
     await world.settle()
     assert world.session() is None
-    await world.wait(60)
+    await world.pause(None)
+    await world.finish()
     assert m.store.history[-1]["guest"] and m.store.history[-1]["car"] is None
 
 

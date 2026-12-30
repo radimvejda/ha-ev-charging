@@ -72,7 +72,9 @@ async def test_two_cars_two_chargers(world):
     await world.act("stop_charging", charger="A")
     assert world.session("B").car_id == world.id("ONE")
     await world.act("stop_charging", charger="B")
-    await world.wait(200)
+    await world.pause("two", "a")
+    await world.pause("one", "b")
+    await world.finish()
     assert {(r["car"], r["charger"], r["energy_provided"]) for r in m.store.history} == {
         ("Two", "A", 1),
         ("ONE", "B", 2),
@@ -120,7 +122,8 @@ async def test_guest_next_to_home_car(world):
     await world.wait(900)
     assert m.assigned_car(world.id("A")) is None and world.session().state == "charging"
     await world.act("stop_charging", charger="A")
-    await world.wait(60)
+    await world.pause(None)
+    await world.finish()
     assert m.store.history[-1]["guest"] and m.store.history[-1]["car"] is None
 
 

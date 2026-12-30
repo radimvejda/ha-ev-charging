@@ -295,7 +295,19 @@ class Session:
     charging_seconds: float = 0.0
     idle_since: datetime | None = None
     accounted_at: datetime | None = None
+    # Start of the growth of the counter, when it came before charging was noticed
+    began: datetime | None = None
+    # When charging was asked to stop, and when it was repeated in the car
+    stopping_at: datetime | None = None
+    stop_repeated: datetime | None = None
     ended: datetime | None = None
+    # The last charging before the end; data sent since then are final.
+    quiet_since: datetime | None = None
+    # The counter of the charger was not available, and it is back but its growth is not judged yet
+    lost_at: datetime | None = None
+    returned_at: datetime | None = None
+    # The charger was away and what its counter shows may belong to charging elsewhere.
+    energy_doubtful: bool = False
     end_reason: str | None = None
     snapshots: dict[str, float] = field(default_factory=dict)
     # Energy counters of cars, for a car recognized later.
@@ -351,6 +363,12 @@ _DATETIMES = {
     "idle_since",
     "accounted_at",
     "ended",
+    "began",
+    "stopping_at",
+    "stop_repeated",
+    "quiet_since",
+    "lost_at",
+    "returned_at",
     "restart_since",
     "last_change",
     "last_power_at",

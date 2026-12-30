@@ -3,7 +3,8 @@
   "name": "EV Charging Session Manager",
   "after_dependencies": [
     "mobile_app",
-    "notify"
+    "notify",
+    "recorder"
   ],
   "categories": [
     "energy.ev_charging"

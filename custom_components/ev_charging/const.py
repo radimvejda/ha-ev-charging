@@ -99,6 +99,10 @@ PLAUSIBLE_EFFICIENCY: Final = (0.7, 1.0)
 # Energy added up from the power of the car is not used when its share is outside this range.
 CREDIBLE_POWER_SHARE: Final = (0.5, 1.05)
 CHARGING_POWER_KW: Final = 0.3
+# No charger for alternating current delivers more.
+HIGHEST_POWER_KW: Final = 50
+# How much the state of charge can rise before charging is noticed
+LATE_SOC: Final = 2
 CHARGING_CURRENT_A: Final = 3.0
 
 # A shorter fault neither ends charging nor is reported.
@@ -122,7 +126,18 @@ IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
 TELEMETRY_START_WAIT: Final = 5
 RECENT_TELEMETRY: Final = timedelta(minutes=2)
 TELEMETRY_STALE: Final = timedelta(minutes=30)
-SETTLE_TIMEOUT: Final = timedelta(minutes=3)
+# After charging has ended, wait this long for the last data of the car and of the charger.
+SETTLE_TIMEOUT: Final = timedelta(minutes=10)
+SETTLE_SHORTEST: Final = timedelta(seconds=30)
+# The counter of a charger is final when it moved after the end and then stayed for this long.
+COUNTER_SETTLED: Final = timedelta(minutes=2)
+# Growth of the counter belongs to charging that is noticed at most this much later.
+GROWTH_WINDOW: Final = timedelta(minutes=10)
+# In the history, a counter that did not move for this long was at rest.
+QUIET_COUNTER: Final = timedelta(minutes=15)
+HISTORY_SEARCH: Final = timedelta(hours=24)
+# During a shorter outage a charger cannot be used elsewhere.
+SHORT_OUTAGE: Final = timedelta(minutes=5)
 SWITCH_CONFIRM: Final = timedelta(seconds=60)
 COMMAND_RETRY: Final = timedelta(seconds=30)
 CAR_START_DELAY: Final = timedelta(seconds=45)
@@ -159,6 +174,9 @@ class SessionState(StrEnum):
     CHARGING = "charging"
     PAUSED = "paused"
     LIMITED = "limited"
+    # Charging was asked to stop and nobody has confirmed it yet.
+    STOPPING = "stopping"
+    # Charging has ended, the last data are on the way.
     SETTLING = "settling"
 
 

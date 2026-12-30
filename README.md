@@ -166,7 +166,7 @@ Both sides offer the same values, their own or those of the session. The differe
 - The session at the car leaves out what the car already reports by itself: the current state of charge and, when it is selected for the car, the power to the battery.
 - The guest has no state of charge, target or energy to the battery.
 - The status is at the car, the charger and the guest themselves, not in the session.
-- So is the diagnostic sensor **Active session**. It is on from the start of a session until the charger confirms that it is off, that is for the statuses preparing, starting, charging, paused, limited and stopping. A car that charges elsewhere, without a session, has it off.
+- So is the diagnostic sensor **Active session**. It is on from the start of a session until charging really stops and the charger confirms that it is off, also in breaks. While the session only waits for the last data, the status is still **Finishing**, but the sensor is off. A car that charges elsewhere, without a session, has it off.
 
 **Entity IDs.** Home Assistant makes them from the name of the device and the entity, for example `sensor.my_car_session_delivered`, and puts the area first when the device has one. It never changes them by itself, not even after a new version brings other names. To have them made again, open the device, choose **Recreate entity IDs** in its menu and then correct dashboards and automations.
 
@@ -187,7 +187,7 @@ The **Charging status** of the car changes right after the start, and it says **
 
 What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging.
 
-**End session** stops charging and writes the session to the history, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
+**End session** stops charging and closes the session, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
 
 While charging, a car can be selected only until the session has one; the state of charge at the start and the target are then taken from it. Once the session has its car, or a guest started on purpose, it cannot be changed until charging ends.
 
@@ -247,6 +247,21 @@ A start from the integration waits at most 5 s for fresh data from the car befor
 
 **End.** Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all. A charger that reports the end while the integration itself suspends charging, for example to change phases, does not end the session.
 
+The end has steps, and the status is **Finishing** until the last one:
+
+1. The target is reached or somebody presses stop. The integration turns charging off, energy is still counted.
+2. The charger or the car reports that charging has stopped, whichever comes first. This is the end time of the session. When neither confirms it, turning off is repeated and the session stays open.
+3. The session is closed once both the car and the charger have sent new data, 10 minutes after charging stopped at the latest. Only then it goes to the history and the notification is sent. Many chargers report their counter only once in several minutes, so energy that comes late is not lost.
+
+When the data do not come in time, the last known ones are used and `energy_provided_verified` in the record is `false`. New charging closes the previous session at once and is always a new session, except for breaks made by the integration itself, for example to change phases.
+
+**Start from outside.** The integration remembers the counter of every charger at rest. When the counter grew before the charger reported charging, that energy and time belong to the session, if charging follows within 10 minutes and the charger could deliver that much. When there is no value of its own, for example right after the charger was added, it looks into the history of Home Assistant, if *Recorder* is in use, up to 24 hours back and never before the end of the previous session.
+
+**A charger that disappears.** A charger can be disconnected and used elsewhere, beyond the reach of Home Assistant:
+
+- Without a session the remembered counter is dropped and the present value applies after the return. What the charger delivered elsewhere is not counted.
+- During a session, energy from an outage longer than 5 minutes is counted only when the charger is still charging after the return, or when the car confirms that it has stayed connected. Otherwise the session ends with the energy known before the outage and is marked as not verified. Nobody can confirm it for a guest.
+
 **Target charge** is set at the car and applies to each of its sessions, including those started directly at the charger. The value 100 % means that the car controls the end.
 
 **Start charging** is not available while the car has reached its target, at 100 % too. At the charger this applies only when a car is matched. The button stays available when the state of charge is not known, or when it is older than 30 minutes and from before the car was connected. If fresh data show after pressing it that the target is reached, charging does not start. The action `start_charging` reports an error instead; a target entered in it applies instead of the target of the car, and an amount of energy can be charged up to 100 %. A running session and its continuation after a break are not affected.
@@ -282,7 +297,7 @@ They are turned on in the settings of the integration. A fault, the start and en
 - **Recipients** are `notify` entities, one or more. The Notifications panel in Home Assistant can be turned on as well.
 - **Mobile app and Notifications panel:** every notification has a stable ID, so a new one replaces the old one. A fault disappears when it clears. The start of charging is replaced by its end, and if you do not have the end reported, the notification disappears. The end stays until the next session.
 - **Other recipients**, such as Telegram, get an ordinary message. `notify` entities in Home Assistant do not support replacing or removing.
-- The end is reported after the final data of the car are read, within 3 minutes at most.
+- The end is reported after the final data of the car and the charger are read, within 10 minutes after charging stopped.
 
 The IDs have the form `ev_charging_fault_…`, `ev_charging_session_…` and `ev_charging_stop_…`, ending with the ID of the car or charger.
 
@@ -299,11 +314,11 @@ The limiter does not replace a circuit breaker or the protection in the charger.
 
 ## History and statistics
 
-- The device of every car and charger has the total number of sessions, energy and time. Home Assistant keeps long-term statistics of them, so the *Statistics graph* card shows days, months and years.
+- The device of every car and charger has the total number of sessions, energy and time. Home Assistant keeps long-term statistics of them, so the *Statistics graph* card shows days, months and years. **Total delivered** grows during charging; a car that is recognized later gets the whole amount from the start of the session. Other totals change at the end of a session. Energy outside sessions is not added.
 - **Last charging** has the whole record in its attributes: car, charger, state of charge, energy, duration, efficiency and the reason for the end.
 - The action `ev_charging.get_history` returns records and summaries by car and charger for the selected period. The values are rounded in the same way, sums are made from the precise ones. Events carry precise values. The last 2000 sessions are stored, totals are never deleted.
 
-After the end, a record waits at most 3 minutes for the final data of the car.
+After charging stops, a record waits at most 10 minutes for the final data of the car and the charger. In a record, `energy_provided_verified` says whether the charger reported its counter after the end.
 
 Progress of a car with [interval-slider-card](https://github.com/radimvejda/interval-slider-card), whichever charger the car is on:
 

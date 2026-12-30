@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .baseline import IdleCounter
 from .const import CONF_LEGACY_ID, GUEST_ID, HISTORY_LIMIT, STORAGE_KEY, STORAGE_VERSION
 from .models import Session
 
@@ -46,6 +47,8 @@ class SessionStore:
         self.phase_restore: set[str] = set()
         # Last known values of entities that only inform, by charger
         self.known: dict[str, dict[str, float]] = {}
+        # Counters of chargers without a session
+        self.idle: dict[str, IdleCounter] = {}
         self.paused: set[str] = set()
         self.owned: set[str] = set()
         self.stopping: set[str] = set()
@@ -77,6 +80,7 @@ class SessionStore:
         self.phase_change = data.get("phase_change", {})
         self.phase_restore = set(data.get("phase_restore", []))
         self.known = data.get("known", {})
+        self.idle = {key: IdleCounter.from_dict(value) for key, value in data.get("idle", {}).items()}
         self.paused = set(data.get("paused", []))
         self.owned = set(data.get("owned", []))
         self.stopping = set(data.get("stopping", []))
@@ -148,6 +152,7 @@ class SessionStore:
         self.phase_change = {k: v for k, v in self.phase_change.items() if k in chargers}
         self.phase_restore &= chargers
         self.known = {k: v for k, v in self.known.items() if k in chargers | cars}
+        self.idle = {k: v for k, v in self.idle.items() if k in chargers}
         self.car_stop = {k: v for k, v in self.car_stop.items() if k in chargers}
         self.past_faults = {k: v for k, v in self.past_faults.items() if k in chargers | cars}
         self.held_faults = {k: v for k, v in self.held_faults.items() if k in chargers | cars}
@@ -227,6 +232,7 @@ class SessionStore:
             "phase_change": self.phase_change,
             "phase_restore": sorted(self.phase_restore),
             "known": self.known,
+            "idle": {key: value.as_dict() for key, value in self.idle.items()},
             "paused": sorted(self.paused),
             "owned": sorted(self.owned),
             "stopping": sorted(self.stopping),

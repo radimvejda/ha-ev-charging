@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, GUEST_ID
-from .holders import guest_chargers, holder_of, session_of
+from .holders import guest_chargers, holder_of, shown_session_of
 from .manager import ChargingManager
 
 DEVICE = "homeassistant://config/devices/device/"
@@ -79,7 +79,7 @@ class Links:
                 links[car_id] = self._session_elsewhere(car_id)
             else:
                 chargers = [charger for car, charger in pairs if car == car_id]
-                running = session_of(manager, car_id)
+                running = shown_session_of(manager, car_id)
                 if running and running.charger_id in chargers:
                     chargers = [running.charger_id]
                 # Without a session it is not known which of more guests to choose.
@@ -98,7 +98,10 @@ class Links:
 
     def _session_elsewhere(self, owner_id: str) -> str | None:
         """Return the device with the running session of an owner that has none of its own."""
-        if owner_id in self._manager.holders or (session := session_of(self._manager, owner_id)) is None:
+        if (
+            owner_id in self._manager.holders
+            or (session := shown_session_of(self._manager, owner_id)) is None
+        ):
             return None
         holder = holder_of(self._manager, session)
         return holder.identifier[1] if holder else None
@@ -108,7 +111,7 @@ class Links:
         if (device := self._device(self._manager.entry.entry_id)) is None:
             return
         url = None
-        running = list(self._manager.sessions.values())
+        running = list(self._manager.sessions.values()) or self._manager.finishing
         if len(running) > 1:
             url = SEVERAL
         elif running and (holder := holder_of(self._manager, running[0])):
