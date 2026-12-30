@@ -6,6 +6,16 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.10.0 (2026-12-30)
+
+### Changed
+
+- The car, its charger and the running session are linked with each other: the page of each leads to the other two, under connected devices or by the link **Connected via**. The car and the charger are linked for as long as they are paired, even without charging, and the session joins them while it runs. The same holds for a guest.
+
+### Removed
+
+- The **Visit** button of cars, chargers and the guest, which the links replace. It stays at the **EV Charging** device.
+
 ## 0.9.0 (2026-12-30)
 
 ### Changed

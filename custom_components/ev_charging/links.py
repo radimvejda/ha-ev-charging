@@ -1,8 +1,8 @@
 # Copyright (C) 2026 radimvejda
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Links between devices: to the running session and to devices of other integrations.
+"""Links between devices: a car, its charger, the running session and devices of other integrations.
 
-Home Assistant shows them on the pages of the devices, as connected and linked devices and as a button.
+Home Assistant shows them on the pages of the devices, as connected and linked devices.
 """
 
 from __future__ import annotations
@@ -11,9 +11,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN, GUEST_ID
-from .holders import holder_of, session_of
+from .holders import guest_chargers, holder_of, session_of
 from .manager import ChargingManager
-from .models import Session
 
 DEVICE = "homeassistant://config/devices/device/"
 SEVERAL = f"homeassistant://config/integrations/integration/{DOMAIN}"
@@ -43,31 +42,80 @@ class Links:
         self._manager = manager
 
     @callback
-    def attach(self) -> None:
-        """Connect devices with sessions to their owners; both pages then show the other device."""
-        registry = dr.async_get(self._hass)
-        for holder in self._manager.holders.values():
-            owner, session = self._device(holder.id), self._device(holder.identifier[1])
-            if owner and session and session.via_device_id != owner.id:
-                registry.async_update_device(session.id, via_device_id=owner.id)
-
-    @callback
     def update(self) -> None:
         """Write links that are not right."""
-        registry = dr.async_get(self._hass)
-        entry_id = self._manager.entry.entry_id
         self._link_sources()
-        for identifier, session_id in self._sessions().items():
+        self._link_integration()
+        for identifier, target in self._connections().items():
             if (device := self._device(identifier)) is None:
                 continue
-            url = f"{DEVICE}{session_id}" if session_id and session_id != SEVERAL else session_id
-            if device.configuration_url != url:
-                registry.async_update_device(device.id, configuration_url=url)
-            # A device can be connected to only one other. The session already is to its owner, so the
-            # other side is connected to the session. The integration itself belongs to neither.
-            via = None if identifier == entry_id else session_id
-            if device.via_device_id != via:
-                registry.async_update_device(device.id, via_device_id=via)
+            via = self._device(target) if target else None
+            # Older versions led to the session by a button here.
+            wanted = {"via_device_id": via.id if via else None, "configuration_url": None}
+            changes = {key: value for key, value in wanted.items() if getattr(device, key) != value}
+            if changes:
+                dr.async_get(self._hass).async_update_device(device.id, **changes)
+
+    def _connections(self) -> dict[str, str | None]:
+        """Return what every device is connected to, so that a car, its charger and the session are all linked.
+
+        A device can be connected to only one other, but its page shows links of both directions. Three
+        devices in a circle therefore each show the other two. Only one step is ever followed.
+        """
+        manager = self._manager
+        links: dict[str, str | None] = {}
+        for holder in manager.holders.values():
+            links[holder.identifier[1]] = holder.id
+        at_charger = any(holder.charger for holder in manager.holders.values())
+        at_car = any(holder.at_car for holder in manager.holders.values())
+        pairs = self._pairs()
+        for charger_id in manager.chargers:
+            if at_charger and not at_car:
+                links[charger_id] = next((car for car, charger in pairs if charger == charger_id), None)
+            else:
+                links[charger_id] = self._session_elsewhere(charger_id)
+        for car_id in (*manager.cars, *([GUEST_ID] if manager.guests else [])):
+            if at_charger and not at_car:
+                links[car_id] = self._session_elsewhere(car_id)
+            else:
+                chargers = [charger for car, charger in pairs if car == car_id]
+                running = session_of(manager, car_id)
+                if running and running.charger_id in chargers:
+                    chargers = [running.charger_id]
+                # Without a session it is not known which of more guests to choose.
+                links[car_id] = chargers[0] if len(chargers) == 1 else None
+        return links
+
+    def _pairs(self) -> list[tuple[str, str]]:
+        """Return cars and the guest with their chargers."""
+        manager = self._manager
+        guests = guest_chargers(manager)
+        return [
+            (car_id, charger_id)
+            for charger_id in manager.chargers
+            if (car_id := GUEST_ID if charger_id in guests else manager.assigned_car(charger_id))
+        ]
+
+    def _session_elsewhere(self, owner_id: str) -> str | None:
+        """Return the device with the running session of an owner that has none of its own."""
+        if owner_id in self._manager.holders or (session := session_of(self._manager, owner_id)) is None:
+            return None
+        holder = holder_of(self._manager, session)
+        return holder.identifier[1] if holder else None
+
+    def _link_integration(self) -> None:
+        """Lead from the device of the integration to the running session."""
+        if (device := self._device(self._manager.entry.entry_id)) is None:
+            return
+        url = None
+        running = list(self._manager.sessions.values())
+        if len(running) > 1:
+            url = SEVERAL
+        elif running and (holder := holder_of(self._manager, running[0])):
+            session = self._device(holder.identifier[1])
+            url = f"{DEVICE}{session.id}" if session else None
+        if device.configuration_url != url:
+            dr.async_get(self._hass).async_update_device(device.id, configuration_url=url)
 
     def _link_sources(self) -> None:
         """Link cars and chargers with the devices that their entities come from.
@@ -106,23 +154,3 @@ class Links:
         return dr.async_get(self._hass).async_get_device_by_identifier(
             (DOMAIN, identifier), self._manager.entry.entry_id
         )
-
-    def _sessions(self) -> dict[str, str | None]:
-        """Return the device with the running session for every device that should lead to it."""
-        manager = self._manager
-        owners = [*manager.cars, *manager.chargers, *([GUEST_ID] if manager.guests else [])]
-        sessions: dict[str, str | None] = {}
-        for owner_id in owners:
-            session = session_of(manager, owner_id)
-            # A device with a session of its own is connected to it permanently.
-            own = owner_id in manager.holders
-            sessions[owner_id] = self._shown_at(session) if session and not own else None
-        running = list(manager.sessions.values())
-        sessions[manager.entry.entry_id] = SEVERAL if len(running) > 1 else self._shown_at(*running)
-        return sessions
-
-    def _shown_at(self, session: Session | None = None) -> str | None:
-        if session is None or (holder := holder_of(self._manager, session)) is None:
-            return None
-        device = self._device(holder.identifier[1])
-        return device.id if device else None

@@ -5,6 +5,7 @@
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+import pytest
 
 from .conftest import car, charger
 
@@ -72,67 +73,133 @@ async def test_unknown_charger(hass, world):
     assert _car(hass, world, "car_status").state == "fault"
 
 
-def _links(hass, world):
-    """Return functions that find a device and its link."""
-
-    def device(identifier):
-        return dr.async_get(hass).async_get_device_by_identifier(
-            ("ev_charging", identifier), world.entry.entry_id
-        )
-
-    def page(owner):
-        return f"homeassistant://config/devices/device/{device(f'{owner}_session').id}"
-
-    return device, page, lambda identifier: device(identifier).configuration_url
+def _device(hass, world, identifier):
+    return dr.async_get(hass).async_get_device_by_identifier(
+        ("ev_charging", identifier), world.entry.entry_id
+    )
 
 
-async def test_links_to_running_session(hass, world):
-    await world.setup(car(), car("Two"), charger(), charger("B"))
-    device, page, link = _links(hass, world)
-    a, b, one, hub = world.id("A"), world.id("B"), world.id("ONE"), world.entry.entry_id
-    for owner in (one, "guest"):
-        assert device(f"{owner}_session").via_device_id == device(owner).id
-    assert link(a) is link(b) is link(hub) is None
+def _linked(hass, world):
+    """Return pairs of devices that lead to each other, as connected or as "Connected via"."""
+    names = {world.id(name): name for name in ("A", "B", "ONE")} | {"guest": "guest"}
+    names |= {f"{key}_session": f"{name} session" for key, name in names.items()}
+    devices = {name: device for key, name in names.items() if (device := _device(hass, world, key))}
+    ids = {device.id: name for name, device in devices.items()}
+    assert not any(device.configuration_url for device in devices.values())
+    return {
+        frozenset((name, ids[device.via_device_id]))
+        for name, device in devices.items()
+        if device.via_device_id
+    }
 
+
+def _pairs(*texts):
+    return {frozenset(text.split("-")) for text in texts}
+
+
+OWN = {
+    "car": _pairs("ONE-ONE session", "guest-guest session"),
+    "charger": _pairs("A-A session", "B-B session"),
+}
+OWN["both"] = OWN["car"] | OWN["charger"]
+
+
+@pytest.mark.parametrize("session_at", ["car", "charger", "both"])
+async def test_car_charger_and_session_are_linked(hass, world, session_at):
+    """Each of the three leads to the other two."""
+    await world.setup(car(), charger(), charger("B"), session_at=session_at)
+    own = OWN[session_at]
+    assert _linked(hass, world) == own
+
+    # The car is linked with its charger even without charging.
     await world.plug()
-    await world.act("start_charging", charger="A", car="ONE")
+    await world.act("assign_car", charger="A", car="ONE")
+    assert not world.manager.sessions and _linked(hass, world) == own | _pairs("ONE-A")
+
+    await world.act("start_charging", charger="A")
     await world.charge()
-    assert link(a) == link(hub) == page(one) and link(b) is link(one) is None
-    # The charger is connected to the session, the session to the car.
-    assert device(a).via_device_id == device(f"{one}_session").id
-    assert device(one).via_device_id is device(hub).via_device_id is None
+    circle = own | _pairs(
+        "ONE-A", *{"car": ["A-ONE session"], "charger": ["ONE-A session"]}.get(session_at, [])
+    )
+    assert _linked(hass, world) == circle
     changes = []
     hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, changes.append)
     await world.wait(120)
     assert not changes
 
-    await world.plug(None, "b")
-    await world.act("start_charging", charger="B", guest=True)
-    assert link(b) == page("guest")
-    assert link(hub) == "homeassistant://config/integrations/integration/ev_charging"
-    await world.act("stop_charging", charger="A")
-    assert link(a) is None and link(hub) == page("guest")
-    assert device(a).via_device_id is None
-    assert device(b).via_device_id == device("guest_session").id
-
-    # Another choice leaves no link behind.
-    options = {**world.entry.options, "session_at": "both"}
-    hass.config_entries.async_update_entry(world.entry, options=options)
+    # The same after a restart.
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
     await world.settle()
-    assert world.session("B") and link(b) is device(b).via_device_id is None
-    for owner in (one, "guest", a, b):
-        assert device(f"{owner}_session").via_device_id == device(owner).id
+    assert world.session() and _linked(hass, world) == circle
+
+    await world.act("stop_charging", charger="A")
+    assert _linked(hass, world) == own | _pairs("ONE-A")
+    world.set("sensor.a_state", "free")
+    world.set("binary_sensor.one_plug", "off")
+    await world.wait(300)
+    assert world.manager.car_charger(world.id("ONE")) is None and _linked(hass, world) == own
+
+    # Another charger
+    await world.plug(name="b")
+    await world.act("assign_car", charger="B", car="ONE")
+    assert _linked(hass, world) == own | _pairs("ONE-B")
 
 
-async def test_links_to_session_at_charger(hass, world):
-    await world.setup(car(), charger(), session_at="charger")
-    device, page, link = _links(hass, world)
-    a, one = world.id("A"), world.id("ONE")
-    assert device(f"{a}_session").via_device_id == device(a).id and device(f"{one}_session") is None
+@pytest.mark.parametrize("session_at", ["car", "charger", "both"])
+async def test_guest_is_linked_too(hass, world, session_at):
+    await world.setup(car(), charger(), charger("B"), session_at=session_at)
+    own = OWN[session_at]
+    await world.plug(None, "a")
+    await world.act("start_charging", charger="A", guest=True)
+    first = {"car": ["A-guest session"], "charger": ["guest-A session"]}.get(session_at, [])
+    assert _linked(hass, world) == own | _pairs("guest-A", *first)
+    # The guest can be connected to one charger only; more chargers can be connected to it.
+    await world.plug(None, "b")
+    await world.act("assign_car", charger="B", mode="guest")
+    second = ["guest-B"] if session_at == "charger" else []
+    assert _linked(hass, world) == own | _pairs("guest-A", *first, *second)
+
+
+async def test_change_of_the_choice_and_removal(hass, world):
+    """A circle of links prevents neither another choice nor removal of its devices."""
+    await world.setup(car(), charger(), charger("B"), session_at="car")
     await world.plug()
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
-    assert link(one) == link(world.entry.entry_id) == page(a) and link(a) is None
-    assert device(one).via_device_id == device(f"{a}_session").id and device(a).via_device_id is None
+    for choice, more in (("charger", ["ONE-A session"]), ("both", []), ("car", ["A-ONE session"])):
+        options = {**world.entry.options, "session_at": choice}
+        hass.config_entries.async_update_entry(world.entry, options=options)
+        await world.settle()
+        assert _linked(hass, world) == OWN[choice] | _pairs("ONE-A", *more)
+    hass.config_entries.async_remove_subentry(world.entry, world.id("ONE"))
+    await world.settle()
+    left = dr.async_entries_for_config_entry(dr.async_get(hass), world.entry.entry_id)
+    ids = {device.id for device in left}
+    assert len(left) == 5 and all(device.via_device_id in {None, *ids} for device in left)
+
+
+async def test_integration_leads_to_running_session(hass, world):
+    """Its device is connected to nothing, so a button remains there."""
+    await world.setup(car(), charger(), charger("B"))
+    hub = world.entry.entry_id
+
+    def link():
+        return _device(hass, world, hub).configuration_url
+
+    # A button of an older version is removed.
+    dr.async_get(hass).async_update_device(
+        _device(hass, world, world.id("A")).id, configuration_url="http://x"
+    )
+    assert link() is None
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    page = "homeassistant://config/devices/device/"
+    assert link() == page + _device(hass, world, f"{world.id('ONE')}_session").id
+    assert _device(hass, world, world.id("A")).configuration_url is None
+    await world.plug(None, "b")
+    await world.act("start_charging", charger="B", guest=True)
+    assert link() == "homeassistant://config/integrations/integration/ev_charging"
     await world.act("stop_charging", charger="A")
-    assert link(one) is device(one).via_device_id is None
+    assert link() == page + _device(hass, world, "guest_session").id
+    assert _device(hass, world, hub).via_device_id is None

@@ -21,10 +21,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EVChargingConfigEntry, readings
-from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, AssignMode, SessionState
+from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, SessionState
 from .display import rounded, shown
 from .entity import EVEntity, SessionEntity
-from .holders import Holder, guest_sessions
+from .holders import Holder, guest_chargers
 from .manager import ChargingManager, efficiency
 from .models import Car, Charger, Session
 
@@ -366,13 +366,7 @@ class CarChargerSensor(EVEntity, SensorEntity):
         """Return the name."""
         if self.device_id_key == GUEST_ID:
             # More guests may charge at once.
-            charging = {session.charger_id for session in guest_sessions(self.manager)}
-            names = [
-                charger.name
-                for charger_id, charger in self.manager.chargers.items()
-                if charger_id in charging or self.manager.assign_mode(charger_id) == AssignMode.GUEST
-            ]
-            return ", ".join(names) or None
+            return ", ".join(self.manager.chargers[key].name for key in guest_chargers(self.manager)) or None
         charger_id = self.manager.car_charger(self.device_id_key)
         return self.manager.chargers[charger_id].name if charger_id else None
 

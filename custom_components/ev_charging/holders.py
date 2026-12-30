@@ -7,7 +7,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from .const import CONF_SESSION_AT, DOMAIN, GUEST_ID, SESSION_AT_BOTH, SESSION_AT_CAR, SESSION_AT_CHARGER
+from .const import (
+    CONF_SESSION_AT,
+    DOMAIN,
+    GUEST_ID,
+    SESSION_AT_BOTH,
+    SESSION_AT_CAR,
+    SESSION_AT_CHARGER,
+    AssignMode,
+)
 from .models import Session
 
 if TYPE_CHECKING:
@@ -125,6 +133,16 @@ def guest_sessions(manager: ChargingManager) -> list[Session]:
         session
         for charger_id, session in manager.sessions.items()
         if session.car_id is None and manager.chargers[charger_id].guest_allowed
+    ]
+
+
+def guest_chargers(manager: ChargingManager) -> list[str]:
+    """Return chargers with a guest."""
+    charging = {session.charger_id for session in guest_sessions(manager)}
+    return [
+        charger_id
+        for charger_id in manager.chargers
+        if charger_id in charging or manager.assign_mode(charger_id) == AssignMode.GUEST
     ]
 
 
