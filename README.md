@@ -77,7 +77,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Device that the entities come from | optional; links the pages of both devices | the device of the charger in its own integration |
 | Connected phases | converting current to power | 3 |
 
-W and Wh are converted to kW and kWh. An entity without a unit is read as kW or kWh.
+Power can be in W or kW, energy in Wh, kWh or other units known to Home Assistant. An entity without a unit is read as kW or kWh. Whatever the units of the source are, the integration shows power in whole watts, energy in kWh with one decimal, and state of charge and efficiency in whole percent. Only what is shown is rounded; calculations, totals and the stored history stay precise.
 
 ### Power and energy
 
@@ -276,7 +276,7 @@ The limiter does not replace a circuit breaker or the protection in the charger.
 
 - The device of every car and charger has the total number of sessions, energy and time. Home Assistant keeps long-term statistics of them, so the *Statistics graph* card shows days, months and years.
 - **Last charging** has the whole record in its attributes: car, charger, state of charge, energy, duration, efficiency and the reason for the end.
-- The action `ev_charging.get_history` returns records and summaries by car and charger for the selected period. The last 2000 sessions are stored, totals are never deleted.
+- The action `ev_charging.get_history` returns records and summaries by car and charger for the selected period. The values are rounded in the same way, sums are made from the precise ones. Events carry precise values. The last 2000 sessions are stored, totals are never deleted.
 
 After the end, a record waits at most 3 minutes for the final data of the car.
 

@@ -78,7 +78,7 @@ async def test_counter_only_charger(hass, world, start):
     state = next(
         s for s in hass.states.async_all("sensor") if s.entity_id.endswith("a_power_from_the_charger")
     )
-    assert state.state == "6.0" and state.attributes["source"] == "counter"
+    assert state.state == "6000" and state.attributes["source"] == "counter"
     await world.pause()
     assert m.provided_power(a) == 0
     await world.act("stop_charging", charger="A")

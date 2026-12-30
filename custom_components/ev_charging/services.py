@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import DOMAIN, AssignMode
+from .display import shown
 from .manager import ChargingManager, efficiency
 
 PERCENT = vol.All(vol.Coerce(float), vol.Range(min=1, max=100))
@@ -101,7 +102,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             "summary": _summary(records),
             "by_car": _grouped(records, "car"),
             "by_charger": _grouped(records, "charger"),
-            "sessions": records[: call.data["limit"]],
+            "sessions": [shown(record) for record in records[: call.data["limit"]]],
         }
 
     register = hass.services.async_register
@@ -166,19 +167,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
 def _summary(records: list[dict[str, Any]]) -> dict[str, Any]:
     def total(key: str) -> float:
-        return round(sum(record[key] or 0 for record in records), 2)
+        return sum(record[key] or 0 for record in records)
 
     # Efficiency only from sessions where both amounts are known.
     both = [r for r in records if r["energy_provided"] and r["energy_useful"] is not None]
-    return {
+    summary = {
         "sessions": len(records),
         "energy_provided": total("energy_provided"),
         "energy_useful": total("energy_useful"),
-        "charging_hours": round(total("charging_minutes") / 60, 2),
+        "charging_hours": total("charging_minutes") / 60,
         "efficiency": efficiency(
             sum(r["energy_provided"] for r in both), sum(r["energy_useful"] for r in both)
         ),
     }
+    return shown(summary)
 
 
 def _grouped(records: list[dict[str, Any]], key: str) -> dict[str, Any]:

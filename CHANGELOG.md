@@ -6,6 +6,13 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.9.0 (2026-12-30)
+
+### Changed
+
+- The same units and decimals everywhere, whatever the units of the source entities are: power in whole watts, energy in kWh with one decimal, state of charge and efficiency in whole percent, times in whole minutes and total charging time in hours with one decimal. This also applies to the attributes with records, the action `get_history` and the present values in the forms. Only what is shown is rounded; charging stops by the precise state of charge, and totals, the stored history and events stay precise.
+- **Power sensors and Power available for charging are in W instead of kW.** Entity IDs do not change, Home Assistant converts long-term statistics by itself, and a unit you have chosen at the entity stays. Check your own automations, templates and helpers that compare or integrate the power, and multiply their limits by 1000. The history graph shows the older values in kW separately until they are deleted.
+
 ## 0.8.0 (2026-12-30)
 
 ### Added

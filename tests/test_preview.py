@@ -20,7 +20,7 @@ async def _open(hass, world, kind, name=None):
 async def test_values_below_fields(hass, world, language):
     await world.setup(car(), charger())
     await hass.config.async_update(language=language)
-    world.set("sensor.one_soc", 64.5, unit_of_measurement="%")
+    world.set("sensor.one_soc", 64.4, unit_of_measurement="%")
     world.set("sensor.one_time", "2026-12-29T18:05:00+00:00", device_class="timestamp")
     world.set("binary_sensor.one_charging", "unavailable")
     world.set("binary_sensor.one_fault", "unknown")
@@ -29,7 +29,7 @@ async def test_values_below_fields(hass, world, language):
     values = (await _open(hass, world, "car", "ONE"))["description_placeholders"]
     assert set(values) == {f"{key}_value" for key in CAR_ENTITIES}
     czech = language == "cs"
-    assert values["soc_value"] == ("Aktuální hodnota: 64,5 %\n\n" if czech else "Current value: 64.5%\n\n")
+    assert values["soc_value"] == ("Aktuální hodnota: 64 %\n\n" if czech else "Current value: 64%\n\n")
     assert ("29. 12. 2026" if czech else "2026-12-29") in values["telemetry_value"]
     assert ("nedostupná" if czech else "unavailable") in values["charging_value"]
     assert ("není známá" if czech else "not known") in values["fault_value"]
@@ -38,8 +38,13 @@ async def test_values_below_fields(hass, world, language):
     assert values["tracker_value"] == values["force_poll_value"] == ""
 
     world.set("sensor.a_state", "not_*_known")
+    # Units are the same as at the sensors of the integration.
+    world.set("sensor.a_power", 7.1234, unit_of_measurement="kW", device_class="power")
+    world.set("sensor.a_energy", 12345, unit_of_measurement="Wh", device_class="energy")
     values = (await _open(hass, world, "charger", "A"))["description_placeholders"]
     assert set(values) == {f"{key}_value" for key in CHARGER_ENTITIES}
+    assert values["power_value"].strip().endswith(": 7123 W")
+    assert values["energy_total_value"].strip().endswith("12,3 kWh" if czech else "12.3 kWh")
     assert values["current_limit_value"].strip().endswith(": 16")
     assert r"not\_\*\_known" in values["connection_value"]
 

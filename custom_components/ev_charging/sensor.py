@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from . import EVChargingConfigEntry, readings
 from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, AssignMode, SessionState
+from .display import rounded, shown
 from .entity import EVEntity, SessionEntity
 from .holders import Holder, guest_sessions
 from .manager import ChargingManager, efficiency
@@ -60,8 +61,8 @@ class SessionSensorDescription(SensorEntityDescription):
     value: Callable[[ChargingManager, Session], Any]
 
 
-def _rounded(value: float | None, digits: int = 2) -> float | None:
-    return None if value is None else round(value, digits)
+def _watts(kilowatts: float | None) -> int | None:
+    return None if kilowatts is None else round(kilowatts * 1000)
 
 
 def _expected_end(manager: ChargingManager, session: Session) -> datetime | None:
@@ -123,17 +124,20 @@ SESSION_SENSORS = (
         key="session_duration",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
         value=lambda manager, session: int(session.charging_seconds // 60),
     ),
     SessionSensorDescription(
         key="start_soc",
         native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
         value=lambda manager, session: session.start_soc,
     ),
     SessionSensorDescription(
         key="current_soc",
         device_class=SensorDeviceClass.BATTERY,
         native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
         value=lambda manager, session: manager.soc(session),
     ),
     SessionSensorDescription(
@@ -141,46 +145,54 @@ SESSION_SENSORS = (
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        value=lambda manager, session: _rounded(session.provided.kwh),
+        suggested_display_precision=1,
+        value=lambda manager, session: rounded(session.provided.kwh, 2),
     ),
     SessionSensorDescription(
         key="energy_useful",
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        value=lambda manager, session: _rounded(manager.useful_energy(session)[0]),
+        suggested_display_precision=1,
+        value=lambda manager, session: rounded(manager.useful_energy(session)[0], 2),
     ),
     SessionSensorDescription(
         key="efficiency",
         native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
         value=lambda manager, session: efficiency(session.provided.kwh, manager.useful_energy(session)[0]),
     ),
     SessionSensorDescription(
         key="energy_needed",
         device_class=SensorDeviceClass.ENERGY_STORAGE,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        value=lambda manager, session: _rounded(manager.forecast(session)[0], 1),
+        suggested_display_precision=1,
+        value=lambda manager, session: rounded(manager.forecast(session)[0], 1),
     ),
     SessionSensorDescription(
         key="energy_needed_useful",
         device_class=SensorDeviceClass.ENERGY_STORAGE,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=1,
         value=_needed_useful,
     ),
     SessionSensorDescription(
         key="charged_soc",
         native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
         value=_charged_soc,
     ),
     SessionSensorDescription(
         key="remaining_soc",
         native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
         value=_remaining_soc,
     ),
     SessionSensorDescription(
         key="remaining_time",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=0,
         value=_remaining_time,
     ),
     SessionSensorDescription(
@@ -308,8 +320,8 @@ class StatusSensor(EVEntity, SensorEntity):
         charger = self.manager.chargers[self.device_id_key]
         session = self.session
         attributes = {
-            key: readings.number(self.hass, charger.entities[key])
-            for key in ("current", "voltage", "current_limit")
+            key: rounded(readings.number(self.hass, charger.entities[key]), digits)
+            for key, digits in (("current", 1), ("voltage", 0), ("current_limit", 1))
             if charger.has(key)
         }
         attributes["origin"] = session.origin if session else None
@@ -370,13 +382,13 @@ class PowerSensor(EVEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.POWER
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
-    _attr_suggested_display_precision = 2
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_suggested_display_precision = 0
 
     @property
-    def native_value(self) -> float | None:
+    def native_value(self) -> int | None:
         """Return power."""
-        return _rounded(self.manager.provided_power(self.device_id_key), 3)
+        return _watts(self.manager.provided_power(self.device_id_key))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -388,12 +400,12 @@ class SessionPowerSensor(SessionEntity, PowerSensor):
     """Power given by the charger or taken by the battery in the running session."""
 
     @property
-    def native_value(self) -> float | None:
+    def native_value(self) -> int | None:
         """Return power, unknown when no session is running."""
         if (session := self.session) is None:
             return None
         power = self.manager.useful_power if self._useful else self.manager.provided_power
-        return _rounded(power(session.charger_id), 3)
+        return _watts(power(session.charger_id))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -486,7 +498,7 @@ class LastSessionSensor(EVEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the whole record."""
-        return self._record
+        return shown(record) if (record := self._record) else None
 
 
 class RecentSessionsSensor(EVEntity, SensorEntity):
@@ -503,7 +515,7 @@ class RecentSessionsSensor(EVEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the last ten sessions."""
-        return {"sessions": self.manager.store.history[:-11:-1]}
+        return {"sessions": [shown(record) for record in self.manager.store.history[:-11:-1]]}
 
 
 class BudgetSensor(EVEntity, SensorEntity):
@@ -511,10 +523,10 @@ class BudgetSensor(EVEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.POWER
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
-    _attr_suggested_display_precision = 1
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_suggested_display_precision = 0
 
     @property
-    def native_value(self) -> float | None:
+    def native_value(self) -> int | None:
         """Return the budget."""
-        return _rounded(self.manager.limit_budget, 1)
+        return _watts(self.manager.limit_budget)

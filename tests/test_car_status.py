@@ -29,7 +29,7 @@ async def test_started_from_integration(hass, world):
     world.set("sensor.a_energy", 100.9, unit_of_measurement="kWh")
     await world.wait(60)
     # Numbers of the charger, not of the battery
-    assert float(_car(hass, world, "session_power_provided").state) == 11
+    assert float(_car(hass, world, "session_power_provided").state) == 11000
     assert float(_car(hass, world, "energy_provided").state) == 0.9
     assert float(_car(hass, world, "start_soc").state) == 50
     assert dt_util.parse_datetime(_car(hass, world, "session_start").state)

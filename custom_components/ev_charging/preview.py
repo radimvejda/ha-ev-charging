@@ -18,11 +18,14 @@ from homeassistant.const import (
     PERCENTAGE,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    UnitOfEnergy,
+    UnitOfPower,
 )
 from homeassistant.core import HomeAssistant, State, split_entity_id
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations, async_translate_state
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
 
 from .const import DOMAIN
 
@@ -72,7 +75,7 @@ def _value(hass: HomeAssistant, state: State) -> str:
         at = dt_util.as_local(at)
         return f"{at.day}. {at.month}. {at:%Y %H:%M}" if czech else f"{at:%Y-%m-%d %H:%M}"
     try:
-        float(state.state)
+        number = float(state.state)
     except ValueError:
         entry = er.async_get(hass).async_get(state.entity_id)
         return async_translate_state(
@@ -83,11 +86,22 @@ def _value(hass: HomeAssistant, state: State) -> str:
             entry.translation_key if entry else None,
             device_class,
         )
-    value = (
-        async_rounded_state(hass, state.entity_id, state) if state.domain == SENSOR_DOMAIN else state.state
-    )
+    unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    # Entities have various units; these are shown in the ones used by the sensors of the integration.
+    if unit in PowerConverter.VALID_UNITS:
+        number, unit = PowerConverter.convert(number, unit, UnitOfPower.WATT), UnitOfPower.WATT
+        value = f"{number:.0f}"
+    elif unit in EnergyConverter.VALID_UNITS:
+        number = EnergyConverter.convert(number, unit, UnitOfEnergy.KILO_WATT_HOUR)
+        value, unit = f"{number:.1f}", UnitOfEnergy.KILO_WATT_HOUR
+    elif unit == PERCENTAGE:
+        value = f"{number:.0f}"
+    elif state.domain == SENSOR_DOMAIN:
+        value = async_rounded_state(hass, state.entity_id, state)
+    else:
+        value = state.state
     if czech:
         value = value.replace(".", ",")
-    if not (unit := state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)):
+    if not unit:
         return value
     return f"{value}{unit}" if unit == PERCENTAGE and not czech else f"{value} {unit}"
