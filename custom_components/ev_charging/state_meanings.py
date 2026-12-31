@@ -111,7 +111,8 @@ class StateMeanings:
         if keys == ["phases"]:
             if is_binary(entity_id):
                 return {"off": "1", "on": "3"}.get(value, neutral)
-            return str(guess_phases(value) or neutral)
+            count = str(guess_phases(value))
+            return count if count in meanings else neutral
         if is_binary(entity_id):
             if value == "off":
                 return DISCONNECTED if DISCONNECTED in meanings else neutral

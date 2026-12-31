@@ -26,6 +26,9 @@ from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
 
+# What a charger can be switched to
+CHARGER_PHASES = (1, 3)
+
 
 class Phases(Part):
     """Know the phases, fit them to the car and change them."""
@@ -50,13 +53,13 @@ class Phases(Part):
         if not charger.controls_phases:
             return []
         if charger.entities["phases"].split(".", 1)[0] not in ("number", "input_number"):
-            return [count for count in (1, 2, 3) if charger.states.get(f"phases_{count}")]
+            return [count for count in CHARGER_PHASES if charger.states.get(f"phases_{count}")]
         state = readings.state_of(self.hass, charger.entities["phases"])
         if state is None:
-            return [1, 2, 3]
+            return list(CHARGER_PHASES)
         low, high = float(state.attributes.get("min", 1)), float(state.attributes.get("max", 3))
         step = float(state.attributes.get("step") or 1)
-        return [n for n in (1, 2, 3) if low <= n <= high and abs((n - low) / step % 1) < 1e-6]
+        return [n for n in CHARGER_PHASES if low <= n <= high and abs((n - low) / step % 1) < 1e-6]
 
     def allowed(self, charger_id: str) -> list[int]:
         """Return numbers of phases that can be set and suit the car in the session."""
@@ -64,7 +67,8 @@ class Phases(Part):
         session = self.sessions.get(charger_id)
         if not choices or (car := self.cars.get(session.car_id or "") if session else None) is None:
             return choices
-        suitable = [count for count in choices if count <= car.phases] or choices[:1]
+        # More phases than the car has are useful only when fewer would limit it: two need three.
+        suitable = [count for count in choices if not any(car.phases <= fewer < count for fewer in choices)]
         if not car.settings.get("max_power_kw"):
             return suitable
         # Fewer phases are needed when even the lowest current is too much.
@@ -74,7 +78,7 @@ class Phases(Part):
             else self.manager.current.present_or_entered(charger_id)
         )
         power = float(car.settings["max_power_kw"]) * POWER_TOLERANCE
-        return [n for n in suitable if lowest * VOLTAGE * n / 1000 <= power] or suitable[:1]
+        return [n for n in suitable if lowest * VOLTAGE * min(n, car.phases) / 1000 <= power] or suitable[:1]
 
     def chosen(self, charger_id: str) -> int | None:
         """Return phases that are being set, otherwise the present ones."""

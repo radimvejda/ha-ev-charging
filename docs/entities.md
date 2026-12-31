@@ -44,7 +44,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Set current | an entity with the current that is set, or a fixed value; the range is read from the entity | `number.wallbox_current_limit` |
 | Allow control of the current | the limiter and the **Requested current** change the entity | on when a change really works |
 | Device that the entities come from | optional; links the pages of both devices | the device of the charger in its own integration |
-| Phases | an entity with the number of phases, or how the charger is wired; converting current to power | 3 |
+| Phases | an entity with the number of phases, or how the charger is wired, one phase or three; converting current to power | 3 |
 | Allow control of phases | the **Phases** selection changes the entity | off when phases cannot be switched |
 | Suspend charging when phases change | see [external control](automation.md#interface-for-external-control) | on |
 

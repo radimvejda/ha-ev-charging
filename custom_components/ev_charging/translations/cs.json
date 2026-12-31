@@ -700,7 +700,6 @@
         "not_charging": "Nenabíjí",
         "no_fault": "Bez chyby",
         "1": "1 fáze",
-        "2": "2 fáze",
         "3": "3 fáze"
       }
     }
@@ -760,7 +759,6 @@
         "name": "Fáze",
         "state": {
           "1": "1 fáze",
-          "2": "2 fáze",
           "3": "3 fáze"
         }
       },
@@ -768,7 +766,6 @@
         "name": "Fáze",
         "state": {
           "1": "1 fáze",
-          "2": "2 fáze",
           "3": "3 fáze"
         }
       }

@@ -134,6 +134,8 @@ def when_unset(field: str) -> FieldCondition:
 
 DEFAULT_CURRENT = 16
 PHASE_COUNTS = ["1", "2", "3"]
+# A charger is wired to one phase or to three; only some cars charge from two.
+CHARGER_PHASE_COUNTS = ["1", "3"]
 # Domains that Home Assistant can change
 CONTROLS = {
     CONF_CURRENT_CONTROL: ("current_limit", ["number", "input_number"]),
@@ -168,7 +170,9 @@ CHARGER_SETTINGS: dict[Any, Any] = {
         CHARGER_ENTITIES["current_limit"], number_field(6, 80, 1, "A")
     ),
     vol.Required(CONF_CURRENT_CONTROL, default=False): selector.BooleanSelector(),
-    vol.Required("phases", default="3"): _entity_or(CHARGER_ENTITIES["phases"], PHASES),
+    vol.Required("phases", default="3"): _entity_or(
+        CHARGER_ENTITIES["phases"], choice_field(CHARGER_PHASE_COUNTS, "phases")
+    ),
     vol.Required(CONF_PHASES_CONTROL, default=False): selector.BooleanSelector(),
     vol.Required(CONF_PAUSE_FOR_PHASES, default=True): selector.BooleanSelector(),
     **SOURCE_DEVICE,

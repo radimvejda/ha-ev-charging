@@ -118,7 +118,10 @@ class Charger(Device):
     @property
     def fixed_phases(self) -> int | None:
         """Return the entered number of phases, None when an entity reports it."""
-        return None if self.has("phases") else int(self.settings.get("phases") or 3)
+        if self.has("phases"):
+            return None
+        # Two phases could be entered before 0.20.0; no charger is wired that way.
+        return 1 if int(self.settings.get("phases") or 3) == 1 else 3
 
     @property
     def controls_current(self) -> bool:

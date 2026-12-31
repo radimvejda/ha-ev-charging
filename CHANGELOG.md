@@ -6,6 +6,16 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.20.0 (unreleased)
+
+### Changed
+
+- Two phases can no longer be chosen for a charger, neither as a value nor as the meaning of a state, because chargers use one phase or three. A charger with two phases entered before is counted as three-phase. Cars keep the choice, some of them charge from two phases.
+
+### Fixed
+
+- A car that charges from two phases switched a charger with control of phases to one phase, which halved the power. The charger now stays on three phases for such a car.
+
 ## 0.19.0 (2026-12-31)
 
 ### Added

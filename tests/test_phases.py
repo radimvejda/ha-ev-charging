@@ -9,9 +9,9 @@ import pytest
 
 from custom_components.ev_charging.states import guess_phases
 
-from .conftest import car, charger, filled, offered
+from .conftest import car, charger, fields_of, filled, offered
 
-STATES = {"phases_1": ["1P"], "phases_2": [], "phases_3": ["3P"]}
+STATES = {"phases_1": ["1P"], "phases_3": ["3P"]}
 
 
 def _box(entity="select.a_phases", *, name="A", only=None, phases_control=True, **settings):
@@ -569,3 +569,48 @@ async def test_changes_during_charging_do_not_reload(hass, world, phases):
     hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "poll_minutes": 7})
     await world.settle()
     assert lost and world.manager is not m and world.session().id == session.id
+
+
+async def test_two_phase_car(world, phases):
+    """A car with two phases needs three at the charger, one would halve its power."""
+    m = await world.setup(car(phases=2), _box())
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    assert m.phases.allowed(world.id("A")) == [1, 3] and m.phases.kw_per_amp(world.id("A")) == 0.46
+    assert not [call for call in world.calls if call[0] == "phases"]
+
+
+async def test_lowest_current_of_two_phase_car(world, phases):
+    """The highest power is compared with the phases the car uses: 8 A on two of them is 3.7 kW."""
+    m = await world.setup(car(phases=2, max_power_kw=3.7), _box())
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    assert m.phases.allowed(world.id("A")) == [1, 3]
+
+
+async def test_number_of_phases(world):
+    """A number entity from 1 to 3 is never set to two phases."""
+    world.set("number.a_phases", "3", min=1, max=3, step=1)
+    m = await world.setup(car(), _box("number.a_phases"))
+    assert m.phases.choices(world.id("A")) == [1, 3]
+
+
+async def test_two_phases_stored_before(hass, world, phases):
+    """A charger with two phases from an older version counts as three-phase and its form can be saved."""
+    old = _box(name="B")
+    old["data"]["states"] = old["data"]["states"] | {"phases_1": ["1P"], "phases_2": ["auto"]}
+    m = await world.setup(car(), charger(phases="2"), old)
+    assert m.phases.present(world.id("A")) == 3 and m.phases.choices(world.id("B")) == [1, 3]
+    manager = hass.config_entries.subentries
+
+    async def form(name):
+        context = {"source": "reconfigure", "subentry_id": world.id(name)}
+        return await manager.async_init((world.entry.entry_id, "charger"), context=context)
+
+    phases_field = fields_of((await form("A"))["data_schema"])["phases"]
+    assert phases_field[0].description["suggested_value"] == "3"
+    flow = await form("B")
+    data = filled("charger", name="B", switch="switch.b", phases="select.a_phases", phases_control=True)
+    flow = await manager.async_configure(flow["flow_id"], data)
+    assert offered(flow["data_schema"])["phases"] == {"1P": "1", "3P": "3", "auto": "ignored"}

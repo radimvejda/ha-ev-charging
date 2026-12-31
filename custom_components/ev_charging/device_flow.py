@@ -31,12 +31,12 @@ from .form_fields import (
     CAR_ENTITIES,
     CAR_SETTINGS,
     CHARGER_ENTITIES,
+    CHARGER_PHASE_COUNTS,
     CHARGER_SETTINGS,
     CONF_NAME,
     CONTROLS,
     DEFAULT_CURRENT,
     GUEST_SETTING,
-    PHASE_COUNTS,
     REFRESH,
     is_entity,
     when_unset,
@@ -90,6 +90,8 @@ class DeviceFlow(ConfigSubentryFlow):
             current.setdefault("current_limit", DEFAULT_CURRENT)
         if not is_entity(current.get("phases")):
             current["phases"] = str(current.get("phases", 3))
+            if "phases" in self.entity_or_value and current["phases"] not in CHARGER_PHASE_COUNTS:
+                current["phases"] = "3"  # two phases could be entered before
         chosen = current.get(CONF_SOURCE_DEVICE)
         # An empty value means that the user does not want any.
         if chosen is None or (chosen and main_device(self.hass, chosen) is None):
@@ -349,7 +351,7 @@ class ChargerFlow(DeviceFlow):
         "connection": [CONNECTED, DISCONNECTED, FAULT],
         "state": [CHARGING, COMPLETE, FAULT],
         "fault": [FAULT],
-        "phases": PHASE_COUNTS,
+        "phases": CHARGER_PHASE_COUNTS,
     }
     entity_or_value = {"current_limit": "max_current", "phases": "phases"}
 
@@ -371,6 +373,6 @@ class ChargerFlow(DeviceFlow):
 
     def _check_states(self, states: Mapping[str, list[str]]) -> str | None:
         if self._settings.get(CONF_PHASES_CONTROL) and "phases" in self._state_meanings().explained():
-            if sum(bool(states[f"phases_{count}"]) for count in PHASE_COUNTS) < 2:
+            if sum(bool(states[f"phases_{count}"]) for count in CHARGER_PHASE_COUNTS) < 2:
                 return "phases_required"
         return super()._check_states(states)

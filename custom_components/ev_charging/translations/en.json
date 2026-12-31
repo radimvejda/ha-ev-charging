@@ -700,7 +700,6 @@
         "not_charging": "Not charging",
         "no_fault": "No fault",
         "1": "1 phase",
-        "2": "2 phases",
         "3": "3 phases"
       }
     }
@@ -760,7 +759,6 @@
         "name": "Phases",
         "state": {
           "1": "1 phase",
-          "2": "2 phases",
           "3": "3 phases"
         }
       },
@@ -768,7 +766,6 @@
         "name": "Phases",
         "state": {
           "1": "1 phase",
-          "2": "2 phases",
           "3": "3 phases"
         }
       }
