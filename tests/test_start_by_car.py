@@ -75,7 +75,7 @@ async def test_no_charger_and_missing_data(world):
 
 async def test_target_already_met(world):
     m = await world.setup(car(), charger(), charger("B"))
-    m.async_set_car_target(world.id("ONE"), 40)
+    m.targets.async_set_for_car(world.id("ONE"), 40)
     await world.plug(name="b")
     await _refused(world, "target_met", car="ONE")
     await _refused(world, "target_met", car="ONE", target_soc=50)

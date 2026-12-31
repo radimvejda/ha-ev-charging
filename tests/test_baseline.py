@@ -119,7 +119,7 @@ async def test_car_stayed_connected(world):
     await world.wait(60)
     world.fresh("one")
     await world.wait(60)
-    session = world.session() or m.finishing[0]
+    session = world.session() or m.closing.finishing[0]
     assert session.provided.kwh == pytest.approx(12) and not session.energy_doubtful
 
 

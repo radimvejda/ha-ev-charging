@@ -32,7 +32,7 @@ async def _select(hass, world, option):
 
 async def test_target_of_session(hass, world):
     m = await world.setup(car(), car("Two"), charger())
-    m.async_set_car_target(world.id("ONE"), 90)
+    m.targets.async_set_for_car(world.id("ONE"), 90)
     target = _entity(hass, world, "number", "session_target_soc")
     assert _state(hass, world, "number", "session_target_soc") == "unavailable"
     await world.plug()
@@ -41,7 +41,7 @@ async def test_target_of_session(hass, world):
     assert float(_state(hass, world, "number", "session_target_soc")) == 90
     await target.async_set_native_value(70)
     await world.settle()
-    assert m.session_target(world.session()) == 70 and m.store.targets[world.id("ONE")] == 90
+    assert m.targets.of_session(world.session()) == 70 and m.store.targets[world.id("ONE")] == 90
     # The car shows the target that applies and keeps its own.
     entity_id = er.async_get(hass).async_get_entity_id(
         "number", "ev_charging", f"{world.id('ONE')}_target_soc"
@@ -50,7 +50,7 @@ async def test_target_of_session(hass, world):
     assert hass.states.get(entity_id).attributes["car_target"] == 90
     with pytest.raises(ServiceValidationError):
         await target.async_set_native_value(50)
-    assert world.session() and m.session_target(world.session()) == 70
+    assert world.session() and m.targets.of_session(world.session()) == 70
     world.set("sensor.one_soc", 70)
     world.fresh("one")
     await world.settle()
@@ -62,7 +62,7 @@ async def test_target_of_session(hass, world):
 async def test_only_missing_car_can_be_selected(hass, world):
     m = await world.setup(car(), car("Two", capacity=60), charger(), session_at="charger")
     world.set("sensor.two_soc", 30)
-    m.async_set_car_target(world.id("Two"), 60)
+    m.targets.async_set_for_car(world.id("Two"), 60)
     # Free choice before the start
     await world.plug(None)
     await _select(hass, world, "ONE")
@@ -79,15 +79,15 @@ async def test_only_missing_car_can_be_selected(hass, world):
     session = world.session()
     assert session.car_id == world.id("Two") and session.start_soc == 30
     assert _state(hass, world, "sensor", "session_car") == "Two"
-    assert m.session_target(session) == 60 and session.provided.kwh == 2
-    assert m.useful_energy(session) == (pytest.approx(1.8), "soc")
+    assert m.targets.of_session(session) == 60 and session.provided.kwh == 2
+    assert m.results.useful_energy(session) == (pytest.approx(1.8), "soc")
     for option in ("ONE", "guest"):
         with pytest.raises(ServiceValidationError):
             await _select(hass, world, option)
     with pytest.raises(ServiceValidationError):
-        m.async_assign_charger(world.id("ONE"), world.id("A"))
+        m.matcher.async_assign_charger(world.id("ONE"), world.id("A"))
     # The choice can be cancelled, the car stays.
-    m.async_assign_charger(world.id("Two"), None)
+    m.matcher.async_assign_charger(world.id("Two"), None)
     assert m.assign_mode(world.id("A")) == "auto" and world.session().car_id == world.id("Two")
     await _select(hass, world, "Two")
     assert world.session().car_id == world.id("Two")
@@ -151,7 +151,7 @@ async def test_done_and_remaining(hass, world):
     def values():
         return [_state(hass, world, "sensor", key) for key in keys]
 
-    m.async_set_car_target(world.id("ONE"), 80)
+    m.targets.async_set_for_car(world.id("ONE"), 80)
     await world.plug()
     assert values() == ["unknown"] * 4
     world.set("switch.a", "on")
@@ -179,5 +179,5 @@ async def test_done_and_remaining(hass, world):
     session = world.session()
     for shares, expected in (((80, 80), 0.9), ((80, 80, 82), 0.8), ((30, 30, 30), 0.9)):
         m.store.history[:] = [record | {"efficiency": share} for share in shares]
-        assert m.expected_share(session) == expected
-        assert m.forecast(session)[0] == pytest.approx(7.2 / expected)
+        assert m.results.expected_share(session) == expected
+        assert m.results.forecast(session)[0] == pytest.approx(7.2 / expected)

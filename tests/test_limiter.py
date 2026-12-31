@@ -53,7 +53,7 @@ async def test_limit_too_low_waits_and_resumes(world):
     await world.wait(300)
     await world.plug("two", "b")
     await world.act("start_charging", charger="B")
-    assert m.status(world.id("B")) == "limited" and ("turn_on", "switch.b") not in world.calls
+    assert m.status.of_charger(world.id("B")) == "limited" and ("turn_on", "switch.b") not in world.calls
     await world.act("stop_charging", charger="A")
     assert ("turn_on", "switch.b") in world.calls
 
@@ -108,17 +108,17 @@ async def test_outside_control(hass, world):
     await world.plug()
     await world.act("start_charging", charger="A")
     await world.charge()
-    m.async_set_requested_current(world.id("A"), 10)
+    m.current.async_request(world.id("A"), 10)
     await world.settle()
     assert ("set", 10) in world.calls
-    m.async_set_allowed(world.id("A"), False)
+    m.actions.async_set_allowed(world.id("A"), False)
     await world.settle()
     assert hass.states.get(permission).state == "off"
     assert world.session().state == "limited" and world.session().waiting_for == "permission"
     await world.pause()
     await world.wait(4000)
     assert world.session()
-    m.async_set_allowed(world.id("A"), True)
+    m.actions.async_set_allowed(world.id("A"), True)
     await world.settle()
     assert hass.states.get("switch.a").state == "on"
 
@@ -131,7 +131,7 @@ async def test_requested_current_is_written_without_session(hass, world):
     world.set("number.a_limit", 8, min=8, max=16, step=1)
     m = await world.setup(car(), charger())
     assert float(_requested(hass).state) == 8
-    m.async_set_requested_current(world.id("A"), 12)
+    m.current.async_request(world.id("A"), 12)
     await world.settle()
     assert hass.states.get("number.a_limit").state == "12" and float(_requested(hass).state) == 12
     # Changed in the application of the charger, at rest and while charging.
@@ -156,7 +156,7 @@ async def test_refused_current_shows_reality(hass, world):
         return
 
     hass.services.async_register("number", "set_value", ignore)
-    m.async_set_requested_current(world.id("A"), 12)
+    m.current.async_request(world.id("A"), 12)
     await world.wait(30)
     assert float(_requested(hass).state) == 12
     await world.wait(60)
@@ -196,7 +196,7 @@ async def test_current_changed_elsewhere(hass, world):
     await world.setup(car(), charger())
     entity_id, _ = _number(hass, world)
     await hass.services.async_call("number", "set_value", {"entity_id": entity_id, "value": 8})
-    world.manager.async_set_requested_current(world.id("A"), 10)
+    world.manager.current.async_request(world.id("A"), 10)
     await world.settle()
     for value in (13, 10, 16):
         world.set("number.a_limit", value, min=8, max=16, step=1)

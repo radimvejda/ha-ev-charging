@@ -33,16 +33,17 @@ async def async_get_config_entry_diagnostics(
         "options": dict(entry.options),
         "cars": [device(car) for car in manager.cars.values()],
         "chargers": [
-            device(charger) | {"status": manager.status(charger.id)} for charger in manager.chargers.values()
+            device(charger) | {"status": manager.status.of_charger(charger.id)}
+            for charger in manager.chargers.values()
         ],
         "assignments": manager.store.assignments,
         "sessions": [session.as_dict() for session in manager.sessions.values()],
-        "finishing": [session.as_dict() for session in manager.finishing],
+        "finishing": [session.as_dict() for session in manager.closing.finishing],
         "idle_counters": {key: idle.as_dict() for key, idle in manager.store.idle.items()},
         "requested_current": manager.store.requested,
         "phase_change": manager.store.phase_change,
         "last_known": manager.store.known,
         "paused": sorted(manager.store.paused),
-        "limit_budget": manager.limit_budget,
+        "limit_budget": manager.power_limit.budget,
         "history_count": len(manager.store.history),
     }

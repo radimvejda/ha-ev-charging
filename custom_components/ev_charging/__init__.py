@@ -28,6 +28,7 @@ from .const import (
     DOMAIN,
     GUEST_ID,
     PLATFORMS,
+    SIGNAL_UPDATE,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
     SUBENTRY_GUEST,
@@ -35,7 +36,7 @@ from .const import (
 )
 from .holders import SESSION_ENTITIES
 from .links import Links
-from .manager import SIGNAL_UPDATE, ChargingManager
+from .manager import ChargingManager
 from .preview import async_texts
 from .services import async_setup_services
 from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, single_meanings
@@ -104,7 +105,7 @@ def _remove_unused(hass: HomeAssistant, manager: ChargingManager) -> None:
         ):
             entities.async_remove(entity_id)
     devices = dr.async_get(hass)
-    if not manager.guests and (
+    if not manager.guests_allowed and (
         device := devices.async_get_device_by_identifier((DOMAIN, GUEST_ID), manager.entry.entry_id)
     ):
         devices.async_remove_device(device.id)
@@ -114,7 +115,7 @@ async def _async_group_guest(hass: HomeAssistant, manager: ChargingManager) -> s
     """Show the guest among cars. It is not a car subentry, so it is never matched, edited or counted as one."""
     entry = manager.entry
     group = next((s for s in entry.subentries.values() if s.subentry_type == SUBENTRY_GUEST), None)
-    if not manager.guests:
+    if not manager.guests_allowed:
         if group:
             hass.config_entries.async_remove_subentry(entry, group.subentry_id)
         return None

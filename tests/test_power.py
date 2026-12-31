@@ -7,7 +7,7 @@ from datetime import timedelta
 from homeassistant.util import dt as dt_util
 import pytest
 
-from custom_components.ev_charging.manager import efficiency
+from custom_components.ev_charging.engine.results import efficiency
 from custom_components.ev_charging.models import CounterPower
 
 from .conftest import car, charger
@@ -67,19 +67,19 @@ async def test_counter_only_charger(hass, world, start):
     await world.plug()
     await world.act("start_charging", charger="A", target_energy=20)
     await world.charge()
-    assert m.provided_power(a) is None
+    assert m.results.provided_power(a) is None
     for step in range(1, 9):
         await world.wait(60)
         world.set("sensor.a_energy", round(start + step * 0.1, 1), unit_of_measurement="kWh")
         await world.settle()
-    assert m.provided_power(a) == 6
+    assert m.results.provided_power(a) == 6
     assert world.session().provided.kwh == pytest.approx(0.8)
-    needed, end = m.forecast(world.session())
+    needed, end = m.results.forecast(world.session())
     assert needed == pytest.approx(19.2) and end is not None
     state = next(s for s in hass.states.async_all("sensor") if s.entity_id.endswith("a_charger_power"))
     assert state.state == "6000" and state.attributes["source"] == "counter"
     await world.pause()
-    assert m.provided_power(a) == 0
+    assert m.results.provided_power(a) == 0
     await world.act("stop_charging", charger="A")
     await world.finish()
     assert m.store.totals[a]["energy_provided"] == pytest.approx(0.8)
@@ -94,7 +94,10 @@ async def test_measured_power_wins(world):
         await world.wait(60)
         world.set("sensor.a_energy", 100 + step, unit_of_measurement="kWh")
     await world.settle()
-    assert m.provided_power(world.id("A")) == 7 and m.power_source(world.id("A"), False) == "power"
+    assert (
+        m.results.provided_power(world.id("A")) == 7
+        and m.results.power_source(world.id("A"), False) == "power"
+    )
 
 
 async def test_car_counter(world):
@@ -110,7 +113,7 @@ async def test_car_counter(world):
         await world.wait(60)
         world.set("sensor.one_energy", 500 + step * 0.15, unit_of_measurement="kWh")
         await world.settle()
-    assert m.useful_power(a) == 9 and m.power_source(a, True) == "counter"
+    assert m.results.useful_power(a) == 9 and m.results.power_source(a, True) == "counter"
 
 
 async def _drive(world, minutes, *, provided, stored, total):
@@ -141,7 +144,7 @@ async def test_stored_energy_comes_from_power_not_from_whole_percents(world):
     world.set("sensor.one_soc", 58, unit_of_measurement="%")
     await _drive(world, 10, provided=10, stored=9, total=total)
     session = world.session()
-    useful, source = m.useful_energy(session)
+    useful, source = m.results.useful_energy(session)
     assert source == "power" and useful / session.provided.kwh == pytest.approx(0.9, abs=0.02)
 
 
@@ -160,7 +163,7 @@ async def test_late_and_missing_power_is_filled_in(hass, world):
     m = world.entry.runtime_data
     await _drive(world, 20, provided=10, stored=9, total=total + 10 / 6)
     session = world.session()
-    useful, source = m.useful_energy(session)
+    useful, source = m.results.useful_energy(session)
     assert session.provided.kwh == pytest.approx(10, abs=0.1)
     assert source == "power" and useful == pytest.approx(9, abs=0.3)
 
@@ -171,7 +174,7 @@ async def test_soc_when_power_is_not_usable(world, stored):
     await _drive(world, 30, provided=10, stored=stored, total=100)
     world.set("sensor.one_soc", 57, unit_of_measurement="%")
     await world.settle()
-    assert m.useful_energy(world.session())[1] == "soc"
+    assert m.results.useful_energy(world.session())[1] == "soc"
 
 
 @pytest.mark.parametrize(("useful", "shown"), [(9.0, 90.0), (10.0, 100.0), (10.1, None), (12.0, None)])

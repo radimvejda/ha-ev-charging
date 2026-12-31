@@ -72,7 +72,7 @@ async def test_switched_during_charging(hass, world, phases):
     assert order == [("turn_off", "switch.a"), ("phases", "1P"), ("turn_on", "switch.a")]
     await world.charge()
     assert world.session() is session and session.state == "charging" and not m.store.phase_change
-    assert m.phases(world.id("A")) == 1 and m._kw_per_amp(world.id("A")) == 0.23
+    assert m.phases.present(world.id("A")) == 1 and m.phases.kw_per_amp(world.id("A")) == 0.23
 
 
 async def test_refused_change(hass, world, phases):
@@ -82,7 +82,7 @@ async def test_refused_change(hass, world, phases):
     await world.plug()
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.pause()
     await world.wait(120)
@@ -109,7 +109,7 @@ async def test_cannot_be_suspended(hass, world, phases):
     await world.charge()
     await world.wait(20)
     session = world.session()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.wait(10)
     assert [call for call in world.calls if call[0] == "phases"] == [("phases", "1P")]
@@ -122,17 +122,17 @@ async def test_outage(hass, world, phases):
     box = world.id("A")
     world.set("select.a_phases", "1P", options=["1P", "3P"])
     await world.settle()
-    assert m.phases(box) == 1
+    assert m.phases.present(box) == 1
     for value in ("unavailable", "auto"):
         world.set("select.a_phases", value)
         await world.settle()
-        assert m.phases(box) == 1
+        assert m.phases.present(box) == 1
     assert await hass.config_entries.async_reload(world.entry.entry_id)
     m = world.manager
-    assert m.phases(box) == 1
+    assert m.phases.present(box) == 1
     m.store.known.clear()
-    assert m.phases(box) is None
-    assert m._kw_per_amp(box) == 0.69 and m._kw_per_amp(box, unknown=1) == 0.23
+    assert m.phases.present(box) is None
+    assert m.phases.kw_per_amp(box) == 0.69 and m.phases.kw_per_amp(box, unknown=1) == 0.23
 
 
 async def test_only_read(hass, world, phases):
@@ -151,10 +151,10 @@ async def test_only_read(hass, world, phases):
         ("select", "ONE", "session_phases"),
     ):
         assert _find(hass, world, platform, owner, key) is None
-    load = m._load(box)
+    load = m.power_limit._load(box)
     assert (load.adjustable, load.max_current, load.kw_per_amp) == (False, 10, 0.23)
-    m.async_set_requested_current(box, 8)
-    m.async_set_phases(box, 3)
+    m.current.async_request(box, 8)
+    m.phases.async_set(box, 3)
     await world.plug()
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
@@ -254,7 +254,7 @@ async def test_either_side_asks_for_pause(world, phases, at_car, at_charger, pau
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
     world.calls.clear()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.wait(20)
     assert _commands(world)[0] == (("turn_off", "switch.a") if paused else ("phases", "1P"))
@@ -276,7 +276,7 @@ async def test_phases_of_guest(world, phases, option, paused, known):
     await world.charge(None)
     assert world.session().guest is known
     world.calls.clear()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     expected = ("turn_off", "switch.a") if paused else ("phases", "1P")
     assert _commands(world)[0] == expected
@@ -291,7 +291,7 @@ async def test_pause_at_side_that_asks(world, phases, at_charger, side):
     await world.charge()
     session = world.session()
     world.calls.clear()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.pause()
     await world.wait(40)
@@ -312,7 +312,7 @@ async def test_charger_helps_car_that_does_not_stop(world, phases):
     await world.charge()
     session = world.session()
     world.calls.clear()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.wait(170)
     assert ("turn_off", "switch.a") not in world.calls and ("phases", "1P") not in world.calls
@@ -333,7 +333,7 @@ async def test_interrupted_by_car(hass, world, phases):
     session = world.session()
     assert session.started_by == "car"
     world.calls.clear()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     assert _commands(world) == [("press", "button.one_stop")]
     # The car is slow, so it is asked again.
@@ -357,7 +357,7 @@ async def test_car_does_not_stop(world, phases):
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
     session = world.session()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.wait(160)
     assert not [call for call in world.calls if call[0] == "phases"]
@@ -381,7 +381,7 @@ async def test_start_returns_to_its_side(hass, world, phases, origin):
     session = world.session()
     assert session.started_by == origin
     world.calls.clear()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.pause()
     await world.wait(100)
@@ -402,7 +402,7 @@ async def test_failed_restart(hass, world, phases):
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
     session, issue = world.session(), ("ev_charging", f"restart_failed_{world.id('A')}")
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     await world.settle()
     await world.pause()
     world.silent.add("switch.a")
@@ -463,7 +463,7 @@ async def test_current_for_car(hass, world, limits, current):
     await world.wait(90)
     assert value() == current
     await world.charge()
-    m.async_set_requested_current(world.id("A"), 16)
+    m.current.async_request(world.id("A"), 16)
     await world.wait(90)
     assert value() == current
     await world.act("stop_charging", charger="A")
@@ -487,7 +487,7 @@ async def test_phases_for_car(hass, world, phases):
     await world.pause()
     await world.wait(20)
     assert _commands(world)[-1] == ("phases", "3P") and not m.store.phase_change
-    assert m.phases(world.id("A")) == 3
+    assert m.phases.present(world.id("A")) == 3
 
 
 async def test_running_single_phase_car_is_left(world, phases):
@@ -498,7 +498,7 @@ async def test_running_single_phase_car_is_left(world, phases):
     await world.charge()
     await world.wait(60)
     assert world.session().car_id and not _commands(world)
-    assert m._kw_per_amp(world.id("A")) == 0.23
+    assert m.phases.kw_per_amp(world.id("A")) == 0.23
 
 
 async def test_lowest_current_is_too_much(world, phases):
@@ -507,8 +507,8 @@ async def test_lowest_current_is_too_much(world, phases):
     await world.plug()
     await world.act("start_charging", charger="A", car="ONE")
     await world.wait(30)
-    assert ("phases", "1P") in world.calls and m.phases(world.id("A")) == 1
-    assert m.current_range(world.id("A"))[1] == 16 and ("turn_on", "switch.a") in world.calls
+    assert ("phases", "1P") in world.calls and m.phases.present(world.id("A")) == 1
+    assert m.current.allowed_range(world.id("A"))[1] == 16 and ("turn_on", "switch.a") in world.calls
 
 
 async def test_limits_only_in_calculations(world):
@@ -518,6 +518,6 @@ async def test_limits_only_in_calculations(world):
     )
     await world.plug()
     await world.act("start_charging", charger="A", car="ONE")
-    load = m._load(world.id("A"))
+    load = m.power_limit._load(world.id("A"))
     assert round(load.max_current * load.kw_per_amp, 1) == 7.5 and ("turn_on", "switch.a") in world.calls
     assert not [call for call in world.calls if call[0] == "set"]

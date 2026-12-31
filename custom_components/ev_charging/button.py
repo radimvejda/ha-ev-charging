@@ -52,11 +52,11 @@ class StartButton(EVEntity, ButtonEntity):
     def available(self) -> bool:
         """Return whether there is something to charge; without a known car it cannot be told."""
         car_id = self.manager.assigned_car(self.device_id_key)
-        return super().available and self.manager.target_met(car_id) is None
+        return super().available and self.manager.targets.met(car_id) is None
 
     async def async_press(self) -> None:
         """Start a session."""
-        await self.manager.async_start_charging(self.device_id_key)
+        await self.manager.actions.async_start(self.device_id_key)
 
 
 class StartGuestButton(EVEntity, ButtonEntity):
@@ -64,7 +64,7 @@ class StartGuestButton(EVEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Start a session of a guest."""
-        await self.manager.async_start_charging(self.device_id_key, guest=True)
+        await self.manager.actions.async_start(self.device_id_key, guest=True)
 
 
 class ClearFaultButton(EVEntity, ButtonEntity):
@@ -77,7 +77,7 @@ class ClearFaultButton(EVEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Clear the fault."""
-        self.manager.async_clear_fault(self.device_id_key)
+        self.manager.faults.async_clear(self.device_id_key)
 
 
 class StopButton(EVEntity, ButtonEntity):
@@ -85,7 +85,7 @@ class StopButton(EVEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Stop the session."""
-        self.manager.async_stop_charging(self.device_id_key)
+        self.manager.actions.async_stop(self.device_id_key)
 
 
 class EndSessionButton(SessionEntity, ButtonEntity):
@@ -99,7 +99,7 @@ class EndSessionButton(SessionEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Stop the session that is shown."""
         if session := self.session:
-            self.manager.async_stop_charging(session.charger_id)
+            self.manager.actions.async_stop(session.charger_id)
 
 
 class StartCarButton(EVEntity, ButtonEntity):
@@ -108,11 +108,11 @@ class StartCarButton(EVEntity, ButtonEntity):
     @property
     def available(self) -> bool:
         """Return whether the car is below its target."""
-        return super().available and self.manager.target_met(self.device_id_key) is None
+        return super().available and self.manager.targets.met(self.device_id_key) is None
 
     async def async_press(self) -> None:
         """Start a session on the charger of the car."""
-        await self.manager.async_start_car(self.device_id_key)
+        await self.manager.actions.async_start_by_car(self.device_id_key)
 
 
 class StopCarButton(EVEntity, ButtonEntity):
@@ -120,4 +120,4 @@ class StopCarButton(EVEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Stop the session of the car."""
-        self.manager.async_stop_car(self.device_id_key)
+        self.manager.actions.async_stop_by_car(self.device_id_key)

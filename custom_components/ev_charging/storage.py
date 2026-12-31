@@ -45,7 +45,7 @@ class SessionStore:
         self.phase_change: dict[str, int] = {}
         # Chargers where the change only returns phases after a session
         self.phase_restore: set[str] = set()
-        # Last known values of entities that only inform, by charger
+        # Last known values of entities that only inform, by car or charger
         self.known: dict[str, dict[str, float]] = {}
         # Counters of chargers without a session
         self.idle: dict[str, IdleCounter] = {}
@@ -160,6 +160,15 @@ class SessionStore:
         self.owned &= chargers
         self.stopping &= chargers
         self.refused = {k: v for k, v in self.refused.items() if k in chargers}
+
+    def last_known(self, device_id: str, key: str, value: float | None) -> float | None:
+        """Remember a value of an entity; return it, or the last one while it is not available."""
+        last = self.known.get(device_id, {}).get(key)
+        if value is None or value == last:
+            return last
+        self.known.setdefault(device_id, {})[key] = value
+        self.save()
+        return value
 
     def add_history(self, record: dict[str, Any]) -> None:
         """Store a finished session and add it to lifetime totals."""

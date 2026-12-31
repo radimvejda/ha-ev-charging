@@ -74,7 +74,7 @@ class Links:
                 links[charger_id] = next((car for car, charger in pairs if charger == charger_id), None)
             else:
                 links[charger_id] = self._session_elsewhere(charger_id)
-        for car_id in (*manager.cars, *([GUEST_ID] if manager.guests else [])):
+        for car_id in (*manager.cars, *([GUEST_ID] if manager.guests_allowed else [])):
             if at_charger and not at_car:
                 links[car_id] = self._session_elsewhere(car_id)
             else:
@@ -111,7 +111,7 @@ class Links:
         if (device := self._device(self._manager.entry.entry_id)) is None:
             return
         url = None
-        running = list(self._manager.sessions.values()) or self._manager.finishing
+        running = list(self._manager.sessions.values()) or self._manager.closing.finishing
         if len(running) > 1:
             url = SEVERAL
         elif running and (holder := holder_of(self._manager, running[0])):

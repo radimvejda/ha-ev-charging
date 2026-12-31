@@ -207,7 +207,7 @@ async def test_charging_did_not_continue(hass, world, phone):
     await world.plug()
     await world.act("start_charging", charger="A")
     await world.charge()
-    m.async_set_phases(world.id("A"), 1)
+    m.phases.async_set(world.id("A"), 1)
     world.silent.add("switch.a")
     await world.pause()
     await world.wait(240)

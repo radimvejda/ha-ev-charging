@@ -23,7 +23,7 @@ async def test_charger_fault_ends_session(hass, world):
     await world.wait(20)
     m = world.manager
     assert not world.session() and world.calls[-1] == ("turn_off", "switch.a")
-    assert m.status(world.id("A")) == "fault"
+    assert m.status.of_charger(world.id("A")) == "fault"
     with pytest.raises(ServiceValidationError, match="A reports a fault"):
         await world.act("start_charging", charger="A")
     # Power flowing during the fault does not start a session either.
@@ -58,7 +58,7 @@ async def test_unavailable_entity_keeps_fault(hass, world):
     await world.settle()
     world.set("sensor.a_state", "unavailable")
     await world.wait(30)
-    assert world.manager.status(world.id("A")) == "fault"
+    assert world.manager.status.of_charger(world.id("A")) == "fault"
 
 
 async def test_car_fault(hass, world):
@@ -158,7 +158,11 @@ async def test_short_fault_is_retained(hass, world):
     assert _button(hass, world) == "unavailable"
     await _pulse(world)
     await world.wait(20)
-    assert not world.session() and m.status(a) == "fault" and world.calls[-1] == ("turn_off", "switch.a")
+    assert (
+        not world.session()
+        and m.status.of_charger(a) == "fault"
+        and world.calls[-1] == ("turn_off", "switch.a")
+    )
     assert _button(hass, world) == "unknown"
     await world.pause()
     with pytest.raises(ServiceValidationError, match="A reports a fault"):
@@ -170,10 +174,10 @@ async def test_short_fault_is_retained(hass, world):
     world.set("sensor.a_error", "ok")
     await world.wait(30)
     m = world.manager
-    assert m.status(a) == "fault"
-    m.async_clear_fault(a)
+    assert m.status.of_charger(a) == "fault"
+    m.faults.async_clear(a)
     await world.finish()
-    assert m.status(a) == "connected"
+    assert m.status.of_charger(a) == "connected"
     await world.act("start_charging", charger="A")
     assert world.session()
 
@@ -188,12 +192,12 @@ async def test_restart_of_device_ends_retained_fault(world, back):
         world.set(entity, "unavailable")
     await world.wait(60)
     # An outage is not a disconnected cable.
-    assert m.status(world.id("A")) == "fault" and m.assigned_car(world.id("A"))
+    assert m.status.of_charger(world.id("A")) == "fault" and m.assigned_car(world.id("A"))
     world.set("sensor.a_state", "insert")
     world.set("switch.a", "off")
     world.set("sensor.a_error", back)
     await world.settle()
-    assert m.status(world.id("A")) == ("connected" if back == "ok" else "fault")
+    assert m.status.of_charger(world.id("A")) == ("connected" if back == "ok" else "fault")
 
 
 async def test_cable_ends_retained_fault(world):
@@ -204,16 +208,16 @@ async def test_cable_ends_retained_fault(world):
     await world.wait(60)
     world.set("sensor.a_state", "free")
     await world.wait(30)
-    assert m.status(world.id("A")) == "idle"
+    assert m.status.of_charger(world.id("A")) == "idle"
     # One that comes without a cable stays.
     await world.wait(30)
     await _pulse(world)
     await world.wait(60)
-    assert m.status(world.id("A")) == "fault"
+    assert m.status.of_charger(world.id("A")) == "fault"
 
 
 async def test_fault_that_lasts_is_not_cleared(world):
     world.set("sensor.a_error", "overheat")
     m = await world.setup(car(), _retaining())
-    m.async_clear_fault(world.id("A"))
-    assert m.status(world.id("A")) == "fault"
+    m.faults.async_clear(world.id("A"))
+    assert m.status.of_charger(world.id("A")) == "fault"

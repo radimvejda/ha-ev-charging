@@ -11,9 +11,9 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
-from .const import DOMAIN, GUEST_ID
+from .const import DOMAIN, GUEST_ID, SIGNAL_UPDATE
 from .holders import Holder, session_of, shown_session_of
-from .manager import SIGNAL_UPDATE, ChargingManager
+from .manager import ChargingManager
 from .models import Car, Charger, Session
 
 

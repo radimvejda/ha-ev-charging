@@ -32,7 +32,7 @@ async def test_buttons_follow_charge_target_and_car(hass, world):
         return _available(hass, world, "ONE"), _available(hass, world, "A")
 
     await _soc(world, 80)
-    m.async_set_car_target(one, 80)
+    m.targets.async_set_for_car(one, 80)
     await world.settle()
     # The charger does not know the car yet.
     assert both() == (False, True)
@@ -40,10 +40,10 @@ async def test_buttons_follow_charge_target_and_car(hass, world):
     assert both() == (False, False) and _available(hass, world, "A", "start_guest")
     await _soc(world, 79)
     assert both() == (True, True)
-    m.async_set_car_target(one, 70)
+    m.targets.async_set_for_car(one, 70)
     await world.settle()
     assert both() == (False, False)
-    m.async_set_car_target(one, 100)
+    m.targets.async_set_for_car(one, 100)
     await world.settle()
     assert both() == (True, True)
     await _soc(world, 100)
@@ -57,7 +57,7 @@ async def test_old_data(hass, world):
     """Data from before the car was connected do not count when they are old, newer ones do."""
     m = await world.setup(car(), charger())
     await _soc(world, 80)
-    m.async_set_car_target(world.id("ONE"), 80)
+    m.targets.async_set_for_car(world.id("ONE"), 80)
     world.silent.add("button.one_poll")
     await world.wait(1900)
     await world.plug()
@@ -72,7 +72,7 @@ async def test_old_data(hass, world):
 async def test_action(hass, world):
     m = await world.setup(car(), charger())
     await _soc(world, 80)
-    m.async_set_car_target(world.id("ONE"), 80)
+    m.targets.async_set_for_car(world.id("ONE"), 80)
     await world.plug()
     for target in ({}, {"target_soc": 75}, {"target_soc": 80}):
         with pytest.raises(ServiceValidationError) as error:
@@ -88,7 +88,7 @@ async def test_action(hass, world):
 async def test_amount_of_energy_above_the_target(world):
     m = await world.setup(car(), charger())
     await _soc(world, 80)
-    m.async_set_car_target(world.id("ONE"), 80)
+    m.targets.async_set_for_car(world.id("ONE"), 80)
     await world.plug()
     await world.act("start_charging", charger="A", target_energy=5)
     await world.charge()
@@ -99,7 +99,7 @@ async def test_amount_of_energy_above_the_target(world):
 
 async def test_fresh_data_after_the_request(hass, world):
     m = await world.setup(car(), charger())
-    m.async_set_car_target(world.id("ONE"), 80)
+    m.targets.async_set_for_car(world.id("ONE"), 80)
     await world.plug()
     await world.wait(20)
     world.set("sensor.one_time", "2020-01-01T00:00:00+00:00")
@@ -115,14 +115,14 @@ async def test_fresh_data_after_the_request(hass, world):
 async def test_running_session_continues(world):
     """Its own higher target applies, also after a break."""
     m = await world.setup(car(), charger())
-    m.async_set_car_target(world.id("ONE"), 60)
+    m.targets.async_set_for_car(world.id("ONE"), 60)
     await world.plug()
     await world.act("start_charging", charger="A", target_soc=90)
     await world.charge()
     await _soc(world, 70)
-    m.async_set_allowed(world.id("A"), False)
+    m.actions.async_set_allowed(world.id("A"), False)
     await world.pause()
     await world.wait(60)
-    m.async_set_allowed(world.id("A"), True)
+    m.actions.async_set_allowed(world.id("A"), True)
     await world.wait(180)
     assert world.session() and world.calls[-1] == ("turn_on", "switch.a")

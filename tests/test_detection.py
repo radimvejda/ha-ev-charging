@@ -62,7 +62,7 @@ async def test_whole_session_with_separate_entities(world):
     world.set("binary_sensor.one_plug", "on")
     await world.settle()
     assert m.assigned_car(world.id("A")) == world.id("ONE")
-    assert m.status(world.id("A")) == "connected"
+    assert m.status.of_charger(world.id("A")) == "connected"
     await world.act("start_charging", charger="A")
     world.set(BOTH["state"], "active")
     world.set("binary_sensor.one_charging", "on")

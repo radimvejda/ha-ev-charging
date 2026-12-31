@@ -1,0 +1,189 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Values calculated from a session for entities, events and the history."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.util import dt as dt_util
+
+from .. import readings
+from ..const import (
+    ASSUMED_EFFICIENCY,
+    CHARGING_POWER_KW,
+    CREDIBLE_POWER_SHARE,
+    GUEST_ID,
+    PLAUSIBLE_EFFICIENCY,
+)
+from ..holders import shown_session_of
+from ..models import Car, CounterPower, Session
+from .part import Part
+
+
+class Results(Part):
+    """Calculate power, energy, forecasts and records of sessions."""
+
+    def provided_power(self, charger_id: str) -> float | None:
+        """Return power delivered by the charger in kW, measured or calculated from its counter."""
+        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        power = readings.power_kw(self.hass, charger.entities.get("power"))
+        if power is not None or not charger.has("energy_total") or rt.charging is None:
+            return power
+        return self._calculated(rt.provided_meter) if rt.charging else 0.0
+
+    @staticmethod
+    def _calculated(meter: CounterPower) -> float | None:
+        power = meter.kw(dt_util.utcnow())
+        return None if power is None else round(power, 1)
+
+    def useful_power(self, charger_id: str) -> float | None:
+        """Return power stored to the battery in kW."""
+        session = shown_session_of(self.manager, charger_id)
+        if session is None or (car := self.cars.get(session.car_id or "")) is None:
+            return None
+        power = readings.power_kw(self.hass, car.entities.get("battery_power"))
+        if power is None and not car.has("energy_total"):
+            return None
+        if not (rt := self.charger_rt[charger_id]).charging:
+            return 0.0
+        return self._calculated(rt.useful_meter) if power is None else abs(power)
+
+    def power_source(self, charger_id: str, useful: bool) -> str:
+        """Return whether power is measured or calculated from a counter."""
+        session = shown_session_of(self.manager, charger_id)
+        car = self.cars.get(session.car_id or "") if session else None
+        device, key = (car, "battery_power") if useful else (self.chargers[charger_id], "power")
+        if device is None or readings.power_kw(self.hass, device.entities.get(key)) is not None:
+            return "power"
+        return "counter" if device.has("energy_total") else "power"
+
+    def soc(self, session: Session) -> float | None:
+        """Return state of charge of the session's car."""
+        car = self.cars.get(session.car_id or "")
+        return readings.number(self.hass, car.entities.get("soc")) if car else None
+
+    def capacity(self, car: Car) -> float:
+        """Return usable battery capacity in kWh, 0 when not known.
+
+        While the entity is not available, its last value applies, then the entered number.
+        """
+        value = readings.capacity_kwh(self.hass, car) if car.has("battery_capacity") else None
+        if value is None and not car.has("battery_capacity"):
+            return car.entered_capacity
+        return self.store.last_known(car.id, "capacity", value) or car.entered_capacity
+
+    def useful_energy(self, session: Session) -> tuple[float | None, str | None]:
+        """Return energy stored in the battery and the way it was determined."""
+        if (car := self.cars.get(session.car_id or "")) is None:
+            return None, None
+        if session.useful.last_value is not None:
+            return session.useful.counter, "counter"
+        measured = self._measured_by_power(session)
+        if measured is not None:
+            return measured, "power"
+        soc = session.end_soc if session.end_soc is not None else self.soc(session)
+        if soc is not None and session.start_soc is not None and (capacity := self.capacity(car)) > 0:
+            return max(0.0, (soc - session.start_soc) * capacity / 100), "soc"
+        if session.useful.integral > 0:
+            return session.useful.integral, "power"
+        return None, None
+
+    def _measured_by_power(self, session: Session) -> float | None:
+        """Return energy from the power to the battery, None when too much of it is missing or it is wrong.
+
+        A state of charge in whole percents is much less precise. What was provided while the power was not
+        known is added with the share measured in the rest of the session.
+        """
+        stored, provided = session.useful.integral, session.provided.kwh
+        if stored <= 0 or provided is None or session.unmeasured > provided / 2:
+            return None
+        covered = provided - session.unmeasured
+        share = self.expected_share(session)
+        if covered >= 1:
+            low, high = CREDIBLE_POWER_SHARE
+            if not low <= stored / covered <= high:
+                return None
+            share = min(1.0, stored / covered)
+        return stored + session.unmeasured * share
+
+    def expected_share(self, session: Session) -> float:
+        """Return the share of energy expected to reach the battery, from history when there is enough of it."""
+        share = self.store.usual_share(session.car_id, session.charger_id) if session.car_id else None
+        low, high = PLAUSIBLE_EFFICIENCY
+        return share if share is not None and low <= share <= high else ASSUMED_EFFICIENCY
+
+    def forecast(self, session: Session) -> tuple[float | None, datetime | None]:
+        """Return energy still needed from the charger and the expected end."""
+        car, soc = self.cars.get(session.car_id or ""), self.soc(session)
+        needed: float | None = None
+        if car and soc is not None and (capacity := self.capacity(car)) > 0:
+            target = self.manager.targets.of_session(session) or 100
+            needed = max(0.0, target - soc) * capacity / 100 / self.expected_share(session)
+        if session.target_energy:
+            left = max(0.0, session.target_energy - (session.provided.kwh or 0))
+            needed = left if needed is None else min(needed, left)
+        if needed is None:
+            return None, None
+        power = self.provided_power(session.charger_id)
+        if power is None and (useful := self.useful_power(session.charger_id)):
+            power = useful / self.expected_share(session)
+        if not power or power < CHARGING_POWER_KW:
+            return needed, None
+        return needed, dt_util.utcnow() + timedelta(hours=needed / power)
+
+    def describe(self, session: Session) -> dict[str, Any]:
+        """Return a self-contained record for events and history."""
+        car = self.cars.get(session.car_id or "")
+        charger = self.chargers.get(session.charger_id)
+        useful, source = self.useful_energy(session)
+        provided = session.provided.kwh
+        return {
+            "session_id": session.id,
+            "charger_id": session.charger_id,
+            "charger": charger.name if charger else None,
+            "car_id": session.car_id,
+            "car": car.name if car else None,
+            "guest": session.guest or bool(charger and self.manager.guests.is_guest(session)),
+            "origin": session.origin,
+            "start": (session.began or session.charging_started or session.created).isoformat(),
+            "end": session.ended.isoformat() if session.ended else None,
+            "end_reason": session.end_reason,
+            "charging_minutes": round(session.charging_seconds / 60, 1),
+            "start_soc": session.start_soc,
+            "start_soc_verified": session.start_soc_verified,
+            "end_soc": session.end_soc,
+            "end_soc_verified": session.end_soc_verified,
+            "target_soc": self.manager.targets.of_session(session),
+            "energy_provided": None if provided is None else round(provided, 3),
+            "energy_provided_verified": self.manager.accounting.energy_verified(session),
+            "energy_useful": None if useful is None else round(useful, 3),
+            "energy_useful_source": source,
+            "efficiency": efficiency(provided, useful),
+        }
+
+    def open_energy(self, device_id: str) -> float:
+        """Return energy from the charger in sessions that are not in the totals yet.
+
+        A guest gets it at once only when chosen; a car that is not recognized may still be a known one.
+        """
+        return sum(
+            round(session.provided.kwh or 0, 3)
+            for session in (*self.sessions.values(), *self.store.settling)
+            if session.charging_started
+            and (
+                device_id in (session.charger_id, session.car_id)
+                or (device_id == GUEST_ID and session.guest and session.car_id is None)
+            )
+        )
+
+
+def efficiency(provided: float | None, useful: float | None) -> float | None:
+    """Return charging efficiency in percent once there is enough energy to tell."""
+    if provided is None or useful is None or provided < 1:
+        return None
+    if useful > provided:
+        # Impossible, so the energy to the battery is only a rough estimate.
+        return None
+    return round(useful / provided * 100, 1)

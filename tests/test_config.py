@@ -487,7 +487,7 @@ async def test_separate_entity_with_faults(hass, world):
     for state, fault in (("0", False), ("None", True), ("E17", True), ("0", False)):
         world.set("sensor.a_error", state)
         await world.settle()
-        assert bool(m.fault_since(a)) is fault
+        assert bool(m.faults.since(a)) is fault
 
 
 async def test_battery_capacity_in_one_field(hass, world):

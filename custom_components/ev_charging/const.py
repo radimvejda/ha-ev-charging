@@ -26,6 +26,9 @@ STORAGE_VERSION: Final = 2
 SUBENTRY_CAR: Final = "car"
 SUBENTRY_CHARGER: Final = "charger"
 
+# Sent inside Home Assistant after every pass, so that entities show new values
+SIGNAL_UPDATE: Final = "ev_charging_update"
+
 EVENT_SESSION_STARTED: Final = "ev_charging_session_started"
 EVENT_SESSION_FINISHED: Final = "ev_charging_session_finished"
 EVENT_STOP_REQUIRED: Final = "ev_charging_stop_required"
@@ -147,9 +150,9 @@ LIMIT_SUSPEND_AFTER: Final = timedelta(seconds=30)
 LIMIT_RESUME_AFTER: Final = timedelta(seconds=120)
 LIMIT_RAISE_AFTER: Final = timedelta(seconds=60)
 LIMIT_LOWER_HOLDOFF: Final = timedelta(seconds=15)
-# The charger has this long to accept a new current; then its own value counts.
 # A charger may show its old current for a moment after it accepted a new one.
 CURRENT_SETTLE: Final = timedelta(seconds=15)
+# The charger has this long to accept a new current; then its own value counts.
 CURRENT_CONFIRM: Final = timedelta(seconds=60)
 # Phases are switched only without load: a pause before the change, and another one before charging continues.
 PHASE_PAUSE: Final = timedelta(seconds=10)
@@ -178,6 +181,14 @@ class SessionState(StrEnum):
     STOPPING = "stopping"
     # Charging has ended, the last data are on the way.
     SETTLING = "settling"
+
+
+# Sessions in which the charger is turned on
+RUNNING: Final = (SessionState.STARTING, SessionState.CHARGING, SessionState.PAUSED)
+
+# How a session began: noticed from the entities, or started by this integration
+ORIGIN_EXTERNAL: Final = "external"
+ORIGIN_MANUAL: Final = "manual"
 
 
 class AssignMode(StrEnum):

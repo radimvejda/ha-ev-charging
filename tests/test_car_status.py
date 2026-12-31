@@ -226,7 +226,7 @@ async def test_active_session(hass, world):
     world.set("binary_sensor.one_plug", "on")
     world.set("binary_sensor.one_charging", "on")
     await world.settle()
-    assert m.car_status(world.id("ONE")) == "charging" and active() == ["off"] * 4
+    assert m.status.of_car(world.id("ONE")) == "charging" and active() == ["off"] * 4
     world.set("binary_sensor.one_charging", "off")
     world.set("binary_sensor.one_plug", "off")
     await world.settle()
@@ -236,15 +236,15 @@ async def test_active_session(hass, world):
     await world.act("start_charging", charger="A", car="ONE")
     assert active() == ["on", "on", "off", "off"]
     await world.charge()
-    m.async_set_allowed(world.id("A"), False)
+    m.actions.async_set_allowed(world.id("A"), False)
     await world.settle()
     assert world.session().state == "limited" and active() == ["on", "on", "off", "off"]
-    m.async_set_allowed(world.id("A"), True)
+    m.actions.async_set_allowed(world.id("A"), True)
     await world.settle()
     # The switch does not answer, so the charger is still being stopped after the session.
     world.silent.add("switch.a")
     await world.act("stop_charging", charger="A")
-    assert not world.session() and m.car_status(world.id("ONE")) == "stopping"
+    assert not world.session() and m.status.of_car(world.id("ONE")) == "stopping"
     assert active() == ["on", "on", "off", "off"]
     await world.pause()
     world.set("switch.a", "off")

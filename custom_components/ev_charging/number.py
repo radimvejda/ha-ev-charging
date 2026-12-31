@@ -48,31 +48,31 @@ class RequestedCurrent(EVEntity, NumberEntity):
     @property
     def native_min_value(self) -> float:
         """Return the minimum of the control entity."""
-        return self.manager.current_range(self.device_id_key)[0]
+        return self.manager.current.allowed_range(self.device_id_key)[0]
 
     @property
     def native_max_value(self) -> float:
         """Return the maximum of the control entity."""
-        return self.manager.current_range(self.device_id_key)[1]
+        return self.manager.current.allowed_range(self.device_id_key)[1]
 
     @property
     def native_step(self) -> float:
         """Return the step of the control entity."""
-        return self.manager.current_range(self.device_id_key)[2]
+        return self.manager.current.allowed_range(self.device_id_key)[2]
 
     @property
     def native_value(self) -> float | None:
         """Return the requested current, None until the charger tells its own."""
-        return self.manager.requested_current(self.device_id_key)
+        return self.manager.current.requested(self.device_id_key)
 
     @property
     def extra_state_attributes(self) -> dict[str, float | None]:
         """Return the current now set in the charger, lower when the total limit applies."""
-        return {"charger_current": self.manager.charger_current(self.device_id_key)}
+        return {"charger_current": self.manager.current.present(self.device_id_key)}
 
     async def async_set_native_value(self, value: float) -> None:
         """Set the current."""
-        self.manager.async_set_requested_current(self.device_id_key, value)
+        self.manager.current.async_request(self.device_id_key, value)
 
 
 class TargetSoc(EVEntity, NumberEntity):
@@ -88,7 +88,7 @@ class TargetSoc(EVEntity, NumberEntity):
     def native_value(self) -> float:
         """Return the target that applies now: of the running session, otherwise of the car."""
         if session := self.manager.car_session(self.device_id_key):
-            return self.manager.session_target(session) or 100
+            return self.manager.targets.of_session(session) or 100
         return self._stored
 
     @property
@@ -102,7 +102,7 @@ class TargetSoc(EVEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Store the target."""
-        self.manager.async_set_car_target(self.device_id_key, value)
+        self.manager.targets.async_set_for_car(self.device_id_key, value)
 
 
 class SessionTargetSoc(SessionEntity, NumberEntity):
@@ -117,17 +117,17 @@ class SessionTargetSoc(SessionEntity, NumberEntity):
     @property
     def available(self) -> bool:
         """Return whether a car with a known state of charge is being charged."""
-        return (session := self.session) is not None and self.manager.soc(session) is not None
+        return (session := self.session) is not None and self.manager.results.soc(session) is not None
 
     @property
     def native_value(self) -> float | None:
         """Return the target that applies."""
-        return (self.manager.session_target(session) or 100) if (session := self.session) else None
+        return (self.manager.targets.of_session(session) or 100) if (session := self.session) else None
 
     async def async_set_native_value(self, value: float) -> None:
         """Change the target."""
         if session := self.session:
-            self.manager.async_set_session_target(session.charger_id, value)
+            self.manager.targets.async_set_for_session(session.charger_id, value)
 
 
 class SessionCurrent(SessionEntity, NumberEntity):
@@ -146,24 +146,24 @@ class SessionCurrent(SessionEntity, NumberEntity):
     @property
     def native_min_value(self) -> float:
         """Return the minimum of the control entity."""
-        return self.manager.current_range(self.session.charger_id)[0] if self.available else 6
+        return self.manager.current.allowed_range(self.session.charger_id)[0] if self.available else 6
 
     @property
     def native_max_value(self) -> float:
         """Return the maximum of the control entity."""
-        return self.manager.current_range(self.session.charger_id)[1] if self.available else 32
+        return self.manager.current.allowed_range(self.session.charger_id)[1] if self.available else 32
 
     @property
     def native_step(self) -> float:
         """Return the step of the control entity."""
-        return self.manager.current_range(self.session.charger_id)[2] if self.available else 1
+        return self.manager.current.allowed_range(self.session.charger_id)[2] if self.available else 1
 
     @property
     def native_value(self) -> float | None:
         """Return the requested current."""
-        return self.manager.requested_current(self.session.charger_id) if self.available else None
+        return self.manager.current.requested(self.session.charger_id) if self.available else None
 
     async def async_set_native_value(self, value: float) -> None:
         """Set the current."""
         if self.available:
-            self.manager.async_set_requested_current(self.session.charger_id, value)
+            self.manager.current.async_request(self.session.charger_id, value)

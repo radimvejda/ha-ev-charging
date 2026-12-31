@@ -245,11 +245,11 @@ async def test_start_at_each_side(hass, world):
     world.calls.clear()
     await _press(hass, world, "ONE", "stop")
     assert ("press", "button.one_stop") in world.calls and not world.session()
-    assert world.manager.status(world.id("A")) == "stopping"
+    assert world.manager.status.of_charger(world.id("A")) == "stopping"
     await world.pause()
     await world.finish()
     assert ("turn_off", "switch.a") not in world.calls
-    assert world.manager.status(world.id("A")) == "connected"
+    assert world.manager.status.of_charger(world.id("A")) == "connected"
 
     world.set("switch.a", "off")
     await world.settle()

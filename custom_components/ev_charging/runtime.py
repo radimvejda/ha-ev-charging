@@ -1,0 +1,98 @@
+# Copyright (C) 2026 radimvejda
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Facts about cars and chargers kept only in memory. After a restart they are found out again."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from .models import CounterPower
+from .power import PowerTrace
+
+
+@dataclass(kw_only=True)
+class ChargerRuntime:
+    """Volatile facts about a charger."""
+
+    connected: bool | None = None
+    charging: bool | None = None
+    enabled: bool | None = None
+    # When the charger was turned on
+    enabled_at: datetime | None = None
+    # The counter of energy was read, it was not available since, it is back
+    counter_seen: bool = False
+    counter_lost: bool = False
+    counter_back: datetime | None = None
+    # The counter is watched only now, its earlier values are in the history of Home Assistant.
+    counter_new: bool = False
+    # False while the entities are not available and the last fact is kept
+    charging_reported: bool = False
+    connected_at: datetime | None = None
+    charging_at: datetime | None = None
+    charging_since: datetime | None = None
+    disconnected_since: datetime | None = None
+    # Start of the present fault; an unavailable entity keeps the last fact.
+    fault_since: datetime | None = None
+    # The entity with faults was available, and then it was not
+    fault_seen: bool = False
+    fault_lost: bool = False
+    # After a session the charger may report charging for a while; do not start another one.
+    clear_until: datetime | None = None
+    command_at: datetime | None = None
+    failed_stops: int = 0
+    limit_sent: float | None = None
+    limit_changed: datetime | None = None
+    # The charger has shown the current that was sent last.
+    limit_accepted: bool = False
+    # Last known current of the charger; another one means that somebody changed it.
+    current_seen: float | None = None
+    # Change of phases: how long nothing is charging, when it was sent first and last, when it was done.
+    phase_idle: datetime | None = None
+    phase_first_sent: datetime | None = None
+    phase_sent: datetime | None = None
+    phase_done: datetime | None = None
+    # When charging was asked to stop for it, first and last
+    phase_stop_first: datetime | None = None
+    phase_stop: datetime | None = None
+    # Current left by the limiter after a session, until the requested one is back, and when to give up.
+    restoring: tuple[float, datetime] | None = None
+    blocked_since: datetime | None = None
+    allowed_since: datetime | None = None
+    command_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # Power calculated from energy counters while charging.
+    provided_meter: CounterPower = field(default_factory=CounterPower)
+    useful_meter: CounterPower = field(default_factory=CounterPower)
+    # For recognizing the car by power.
+    trace: PowerTrace = field(default_factory=PowerTrace)
+    comparing: bool = False
+    # A car that may be the one has sent nothing since charging started.
+    awaiting: bool = False
+    awaited_at: datetime | None = None
+    # Starts from outside stopped after a guest was refused
+    refused_starts: int = 0
+    refused_at: datetime | None = None
+
+
+@dataclass(kw_only=True)
+class CarRuntime:
+    """Volatile facts about a car."""
+
+    plugged: bool | None = None
+    charging: bool | None = None
+    plugged_at: datetime | None = None
+    unplugged_at: datetime | None = None
+    charging_at: datetime | None = None
+    charging_since: datetime | None = None
+    fault_since: datetime | None = None
+    # The entity with faults was available, and then it was not
+    fault_seen: bool = False
+    fault_lost: bool = False
+    last_poll: datetime | None = None
+    polling: bool = False
+    # The car was asked to start before its charger was known.
+    start_sent: datetime | None = None
+    # The same, kept to tell charging started by this integration from the one started elsewhere
+    start_requested: datetime | None = None
+    trace: PowerTrace = field(default_factory=PowerTrace)

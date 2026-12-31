@@ -36,8 +36,8 @@ class ChargingAllowed(EVEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Allow charging."""
-        self.manager.async_set_allowed(self.device_id_key, True)
+        self.manager.actions.async_set_allowed(self.device_id_key, True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Pause charging."""
-        self.manager.async_set_allowed(self.device_id_key, False)
+        self.manager.actions.async_set_allowed(self.device_id_key, False)

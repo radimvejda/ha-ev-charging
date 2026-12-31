@@ -17,15 +17,15 @@ async def test_whole_charge(hass, world):
     await world.plug()
     a, one = world.id("A"), world.id("ONE")
     assert m.assigned_car(a) == one
-    m.async_set_car_target(one, 80)
+    m.targets.async_set_for_car(one, 80)
     await world.act("start_charging", charger="A")
     assert world.calls[-1] == ("turn_on", "switch.a")
     await world.charge()
-    assert m.status(a) == "charging"
+    assert m.status.of_charger(a) == "charging"
     assert world.session().start_soc == 50 and world.session().start_soc_verified
     world.set("sensor.one_power", -12000, unit_of_measurement="W")
     await world.wait(600)
-    assert m.useful_power(a) == 12
+    assert m.results.useful_power(a) == 12
     await world.wait(3000)
     world.set("sensor.a_energy", 113.5, unit_of_measurement="kWh")
     world.set("sensor.one_soc", 80)
@@ -59,12 +59,12 @@ async def test_stop_while_preparing(hass, world):
     )
     for _ in range(5):
         await asyncio.sleep(0)
-    assert m.status(world.id("A")) == "preparing"
+    assert m.status.of_charger(world.id("A")) == "preparing"
     await hass.services.async_call("ev_charging", "stop_charging", {"charger": "A"}, blocking=True)
     await task
     await world.wait(60)
     assert ("turn_on", "switch.a") not in world.calls
-    assert world.session() is None and m.status(world.id("A")) == "connected"
+    assert world.session() is None and m.status.of_charger(world.id("A")) == "connected"
     world.silent.clear()
     await world.wait(20)
     await world.act("start_charging", charger="A")
@@ -223,7 +223,7 @@ async def test_stop_is_retried_and_reported(hass, world):
     await world.charge()
     world.silent.add("switch.a")
     await world.act("stop_charging", charger="A")
-    assert m.status(world.id("A")) == "stopping"
+    assert m.status.of_charger(world.id("A")) == "stopping"
     await world.wait(120)
     issue = f"stop_failed_{world.id('A')}"
     assert world.calls.count(("turn_off", "switch.a")) >= 4
@@ -294,12 +294,12 @@ async def test_unplug_during_preparation(hass, world):
     world.set("sensor.a_state", "free")
     for _ in range(4):
         world.freezer.tick(10)
-        world.manager._evaluate(dt_util.utcnow())
+        world.manager.evaluate(dt_util.utcnow())
         await asyncio.sleep(0)
     await task
     await world.settle()
     assert ("turn_on", "switch.a") not in world.calls and world.session() is None
-    assert world.manager.status(world.id("A")) == "idle"
+    assert world.manager.status.of_charger(world.id("A")) == "idle"
 
 
 async def test_outage_of_everything_keeps_session(world):
@@ -348,16 +348,16 @@ async def test_reported_end_during_own_break(world, cause):
     await world.charge()
     session = world.session()
     if cause == "phases":
-        m.async_set_phases(world.id("A"), 1)
+        m.phases.async_set(world.id("A"), 1)
     else:
-        m.async_set_allowed(world.id("A"), False)
+        m.actions.async_set_allowed(world.id("A"), False)
     await world.wait(10)
     await world.pause(state="end")
     await world.wait(50)
     if cause == "phases":
         world.set("select.a_phases", "1P", options=["1P", "3P"])
     else:
-        m.async_set_allowed(world.id("A"), True)
+        m.actions.async_set_allowed(world.id("A"), True)
     # The charger still reports the end for a moment after it is turned on.
     await world.wait(40)
     assert world.session() is session and world.hass.states.get("switch.a").state == "on"

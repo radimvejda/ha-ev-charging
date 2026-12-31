@@ -16,7 +16,8 @@ import voluptuous as vol
 
 from .const import DOMAIN, AssignMode
 from .display import shown
-from .manager import ChargingManager, efficiency
+from .engine.results import efficiency
+from .manager import ChargingManager
 
 PERCENT = vol.All(vol.Coerce(float), vol.Range(min=1, max=100))
 ENERGY = vol.All(vol.Coerce(float), vol.Range(min=0, max=300))
@@ -60,11 +61,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         if (charger := call.data.get("charger")) is None:
             if not car:
                 raise _error("charger_or_car")
-            await manager.async_start_at_charger_of(
+            await manager.actions.async_start_at_charger_of(
                 _find(hass, manager.cars, car), call.data.get("target_soc"), call.data.get("target_energy")
             )
             return
-        await manager.async_start_charging(
+        await manager.actions.async_start(
             _find(hass, manager.chargers, charger),
             _find(hass, manager.cars, car) if car else None,
             call.data.get("target_soc"),
@@ -74,11 +75,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def stop(call: ServiceCall) -> None:
         manager = _manager(hass)
-        manager.async_stop_charging(_find(hass, manager.chargers, call.data["charger"]))
+        manager.actions.async_stop(_find(hass, manager.chargers, call.data["charger"]))
 
     async def set_target(call: ServiceCall) -> None:
         manager = _manager(hass)
-        manager.async_set_target(
+        manager.targets.async_set(
             _find(hass, manager.chargers, call.data["charger"]),
             call.data.get("target_soc"),
             call.data.get("target_energy"),
@@ -93,7 +94,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             if not call.data.get("car"):
                 raise _error("car_required")
             car_id = _find(hass, manager.cars, call.data["car"])
-        manager.async_assign(charger_id, mode, car_id)
+        manager.matcher.async_assign(charger_id, mode, car_id)
 
     async def history(call: ServiceCall) -> ServiceResponse:
         manager = _manager(hass)

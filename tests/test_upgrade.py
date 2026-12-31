@@ -69,7 +69,7 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
         )
         for sub in old["subentries"]
     ]
-    assert m.guests and m.limit_budget == 22
+    assert m.guests_allowed and m.power_limit.budget == 22
 
     # Every entity lives on under the ID it had.
     for entity_id, unique_id, *_ in OLD["entities"]:

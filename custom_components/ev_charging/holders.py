@@ -106,7 +106,7 @@ def session_holders(manager: ChargingManager) -> dict[str, Holder]:
             )
             for car in cars
         )
-        if manager.guests:
+        if manager.guests_allowed:
             holders.append(Holder(id=GUEST_ID, name=None, provided=provided, current=current, phases=phases))
     if choice in (SESSION_AT_CHARGER, SESSION_AT_BOTH):
         holders.extend(
@@ -134,7 +134,7 @@ def session_of(manager: ChargingManager, holder_id: str) -> Session | None:
         return manager.sessions.get(holder_id)
     # Of more guests, the one that came first is shown until it ends, so that the values do not jump.
     return min(
-        (session for session in manager.sessions.values() if manager.is_guest(session)),
+        (session for session in manager.sessions.values() if manager.guests.is_guest(session)),
         key=lambda session: session.created,
         default=None,
     )
@@ -145,9 +145,9 @@ def shown_session_of(manager: ChargingManager, holder_id: str) -> Session | None
     return session_of(manager, holder_id) or next(
         (
             session
-            for session in reversed(manager.finishing)
+            for session in reversed(manager.closing.finishing)
             if holder_id in (session.charger_id, session.car_id)
-            or (holder_id == GUEST_ID and manager.is_guest(session))
+            or (holder_id == GUEST_ID and manager.guests.is_guest(session))
         ),
         None,
     )
@@ -157,8 +157,8 @@ def guest_sessions(manager: ChargingManager) -> list[Session]:
     """Return sessions of guests: every car that is not recognized, where guests are allowed."""
     return [
         session
-        for session in (*manager.sessions.values(), *manager.finishing)
-        if manager.is_guest(session) and manager.active(session.charger_id)
+        for session in (*manager.sessions.values(), *manager.closing.finishing)
+        if manager.guests.is_guest(session) and manager.closing.active(session.charger_id)
     ]
 
 
@@ -168,7 +168,7 @@ def guest_chargers(manager: ChargingManager) -> list[str]:
     return [
         charger_id
         for charger_id in manager.chargers
-        if charger_id in charging or manager.guest_connected(charger_id)
+        if charger_id in charging or manager.guests.connected_to(charger_id)
     ]
 
 

@@ -110,7 +110,7 @@ class Notifier:
             if self._update_session(charger_id, session, now):
                 valid.add(f"{DOMAIN}_session_{charger_id}")
             if session is None:
-                session = next(iter(self._manager.stopping_at(charger_id)), None)
+                session = next(iter(self._manager.closing.stopping_at(charger_id)), None)
             if session and session.stop_announced and NOTIFY_STOP_REQUIRED in self._events:
                 tag = f"{DOMAIN}_stop_{charger_id}"
                 self._show(tag, session.id, *self._stop_text(session))
@@ -145,7 +145,7 @@ class Notifier:
                     self._show(tag, f"{key}:past", title, text, key)
                     return True
             return False
-        since = self._manager.fault_since(device.id) or now
+        since = self._manager.faults.since(device.id) or now
         # A retained one is reported at once, it may end before the usual delay.
         if held or tag in self._store.notified or now - since >= FAULT_DELAY:
             # A switch-like entity says only that there is a fault, not which one.
@@ -161,7 +161,7 @@ class Notifier:
         """Report a start; return whether the notification of the charger's session stays."""
         tag = f"{DOMAIN}_session_{charger_id}"
         if session and session.charging_started:
-            external = NOTIFY_EXTERNAL in self._events and self._manager.started_outside(session, now)
+            external = NOTIFY_EXTERNAL in self._events and self._manager.matcher.started_outside(session, now)
             if NOTIFY_START not in self._events and not external:
                 return False
             # The car may be recognized later, the text is then replaced without a sound.
@@ -222,19 +222,19 @@ class Notifier:
             None,
         )
         if ended:
-            record = self._manager.describe(ended)
+            record = self._manager.results.describe(ended)
             parts.append(self._text("interrupted", car=self._car(record)))
             if self._info:
                 parts.append(self._energy(record))
         return self._text("fault_title", device=device.name), self._join(parts)
 
     def _names(self, session: Session) -> dict[str, str]:
-        record = self._manager.describe(session)
+        record = self._manager.results.describe(session)
         return {"car": self._car(record), "charger": record["charger"]}
 
     def _start_text(self, session: Session, external: bool) -> tuple[str, str]:
-        record = self._manager.describe(session)
-        recognizing = self._manager.recognizing(session)
+        record = self._manager.results.describe(session)
+        recognizing = self._manager.matcher.recognizing(session)
         key = "start_recognizing" if recognizing else "start"
         parts = [self._text(key, car=self._car(record), charger=record["charger"])]
         if external:
@@ -267,7 +267,7 @@ class Notifier:
         return self._text("end_title"), self._join(parts)
 
     def _stop_text(self, session: Session) -> tuple[str, str]:
-        record = self._manager.describe(session)
+        record = self._manager.results.describe(session)
         parts = [self._text("stop", charger=record["charger"])]
         if session.guest_refused:
             parts.append(self._text("reason_unidentified"))

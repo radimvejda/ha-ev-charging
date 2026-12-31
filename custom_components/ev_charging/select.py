@@ -72,9 +72,9 @@ class CarSelect(EVEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Assign the car."""
         if car_id := self._cars.get(option):
-            self.manager.async_assign(self.device_id_key, AssignMode.MANUAL, car_id)
+            self.manager.matcher.async_assign(self.device_id_key, AssignMode.MANUAL, car_id)
         else:
-            self.manager.async_assign(self.device_id_key, AssignMode(option))
+            self.manager.matcher.async_assign(self.device_id_key, AssignMode(option))
 
 
 class ChargerSelect(EVEntity, SelectEntity):
@@ -99,16 +99,16 @@ class ChargerSelect(EVEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Assign the charger."""
-        self.manager.async_assign_charger(self.device_id_key, self._chargers.get(option))
+        self.manager.matcher.async_assign_charger(self.device_id_key, self._chargers.get(option))
 
 
 def _phase_options(manager: ChargingManager, chargers: Iterable[str]) -> list[str]:
     """Return phases that suit the car in the session, and those that are set now."""
     options: set[int] = set()
     for charger_id in chargers:
-        if choices := manager.phase_choices(charger_id):
-            options.update(manager.allowed_phases(charger_id))
-            if (present := manager.chosen_phases(charger_id)) in choices:
+        if choices := manager.phases.choices(charger_id):
+            options.update(manager.phases.allowed(charger_id))
+            if (present := manager.phases.chosen(charger_id)) in choices:
                 options.add(present)
     return [str(count) for count in sorted(options)]
 
@@ -124,12 +124,12 @@ class PhaseSelect(EVEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         """Return the number of phases."""
-        chosen = str(self.manager.chosen_phases(self.device_id_key))
+        chosen = str(self.manager.phases.chosen(self.device_id_key))
         return chosen if chosen in self.options else None
 
     async def async_select_option(self, option: str) -> None:
         """Change the number of phases."""
-        self.manager.async_set_phases(self.device_id_key, int(option))
+        self.manager.phases.async_set(self.device_id_key, int(option))
 
 
 class SessionPhases(SessionEntity, SelectEntity):
@@ -153,10 +153,10 @@ class SessionPhases(SessionEntity, SelectEntity):
         """Return the number of phases."""
         if not self.available:
             return None
-        chosen = str(self.manager.chosen_phases(self.session.charger_id))
+        chosen = str(self.manager.phases.chosen(self.session.charger_id))
         return chosen if chosen in self.options else None
 
     async def async_select_option(self, option: str) -> None:
         """Change the number of phases."""
         if self.available:
-            self.manager.async_set_phases(self.session.charger_id, int(option))
+            self.manager.phases.async_set(self.session.charger_id, int(option))

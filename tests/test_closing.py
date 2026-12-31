@@ -44,18 +44,18 @@ async def test_counter_that_reports_late(hass, world):
     await world.settle()
     assert world.session() is None and hass.states.get("switch.a").state == "off"
     await world.pause()
-    assert m.status(a) == m.car_status(one) == "stopping"
+    assert m.status.of_charger(a) == m.status.of_car(one) == "stopping"
     await world.wait(120)
     world.fresh("one")
     await world.settle()
-    assert not m.store.history and m.status(a) == "stopping"
+    assert not m.store.history and m.status.of_charger(a) == "stopping"
     _energy(world, 107.2)
     await world.wait(60)
     assert _total(hass, m, a) == _total(hass, m, one) == 7.2
     await world.wait(70)
     record = m.store.history[-1]
     assert record["energy_provided"] == 7.2 and record["energy_provided_verified"]
-    assert len(finished) == 1 and m.status(a) == "connected"
+    assert len(finished) == 1 and m.status.of_charger(a) == "connected"
     # The end is when charging stopped, not when the last data came.
     assert record["charging_minutes"] == pytest.approx(38, abs=1)
     assert _total(hass, m, a) == _total(hass, m, one) == 7.2
@@ -67,9 +67,9 @@ async def test_energy_until_charging_really_stops(world):
     await world.wait(60)
     await world.act("stop_charging", charger="A")
     await world.wait(30)
-    ((old),) = m.finishing
-    assert old.state == "stopping" and old.ended is None and m.status(world.id("A")) == "stopping"
-    assert m.provided_power(world.id("A")) == 11
+    ((old),) = m.closing.finishing
+    assert old.state == "stopping" and old.ended is None and m.status.of_charger(world.id("A")) == "stopping"
+    assert m.results.provided_power(world.id("A")) == 11
     _energy(world, 100.4)
     await world.pause()
     assert old.ended and old.provided.kwh == pytest.approx(0.4)
@@ -83,7 +83,7 @@ async def test_car_confirms_the_end(world):
     world.set("binary_sensor.one_charging", "off")
     world.fresh("one")
     await world.settle()
-    ((old),) = m.finishing
+    ((old),) = m.closing.finishing
     assert old.state == "settling" and old.ended
     # The charger still reports power for a while; it is not another session.
     await world.wait(60)
@@ -139,7 +139,7 @@ async def test_restart_while_finishing(hass, world):
     assert await hass.config_entries.async_reload(world.entry.entry_id)
     await world.settle()
     m = world.manager
-    assert m.status(world.id("A")) == "stopping" and _total(hass, m, world.id("A")) == 1
+    assert m.status.of_charger(world.id("A")) == "stopping" and _total(hass, m, world.id("A")) == 1
     _energy(world, 101.3)
     await world.finish()
     assert [record["energy_provided"] for record in m.store.history] == [1.3]
@@ -160,12 +160,12 @@ async def test_car_that_does_not_stop(hass, world):
     await world.plug()
     await world.charge()
     await world.wait(60)
-    m.async_stop_car(world.id("ONE"))
+    m.actions.async_stop_by_car(world.id("ONE"))
     await world.settle()
     world.calls.clear()
     await world.wait(900)
     assert world.calls.count(("press", "button.one_stop")) in (2, 3) and len(events) == 1
-    assert m.status(world.id("A")) == "stopping" and not m.store.history
+    assert m.status.of_charger(world.id("A")) == "stopping" and not m.store.history
     _energy(world, 103)
     await world.pause()
     await world.finish()

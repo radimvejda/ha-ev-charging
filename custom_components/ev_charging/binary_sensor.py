@@ -22,7 +22,7 @@ async def async_setup_entry(
     manager = entry.runtime_data
     for device in (*manager.cars.values(), *manager.chargers.values()):
         async_add_entities([ActiveSession(manager, device, "active_session")], config_subentry_id=device.id)
-    if manager.guests:
+    if manager.guests_allowed:
         async_add_entities(
             [ActiveSession(manager, None, "active_session", guest=True)],
             config_subentry_id=manager.guest_subentry_id,
@@ -45,4 +45,4 @@ class ActiveSession(EVEntity, BinarySensorEntity):
         else:
             session = shown_session_of(manager, self.device_id_key)
             chargers = [session.charger_id if session else manager.car_charger(self.device_id_key)]
-        return any(manager.active(key) or key in manager.store.stopping for key in chargers)
+        return any(manager.closing.active(key) or key in manager.store.stopping for key in chargers)

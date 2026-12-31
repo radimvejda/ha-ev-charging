@@ -137,7 +137,7 @@ async def test_common_setting(world, chargers, options, allowed):
     """Until it is saved, the setting follows the chargers."""
     boxes = [charger(name, allow_unknown=value) for name, value in zip(("A", "B"), chargers, strict=False)]
     m = await world.setup(car(), *boxes, **options)
-    assert m.guests is allowed
+    assert m.guests_allowed is allowed
     assert [c.guest_allowed for c in m.chargers.values()] == [allowed and value for value in chargers]
 
 

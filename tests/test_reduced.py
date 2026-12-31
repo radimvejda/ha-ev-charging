@@ -57,9 +57,9 @@ async def test_buttons_instead_of_switch(world):
     await world.act("stop_charging", charger="A")
     assert ("press", "button.a_off") in world.calls
     await world.pause()
-    assert world.manager.status(world.id("A")) == "stopping"
+    assert world.manager.status.of_charger(world.id("A")) == "stopping"
     await world.finish()
-    assert world.manager.status(world.id("A")) == "connected"
+    assert world.manager.status.of_charger(world.id("A")) == "connected"
 
 
 async def test_push_car_without_poll_has_start_soc(world):
@@ -113,7 +113,7 @@ async def test_guest_button(hass, world):
     world.set("binary_sensor.one_plug", "on")
     await world.plug(None)
     entity = er.async_get(hass).async_get_entity_id("button", "ev_charging", f"{world.id('A')}_start_guest")
-    await m.async_start_charging(world.id("A"), guest=True)
+    await m.actions.async_start(world.id("A"), guest=True)
     await world.settle()
     assert entity and world.calls[-1] == ("turn_on", "switch.a")
     # The home car starting elsewhere at the same time must not take the session over.
@@ -161,15 +161,15 @@ async def test_capacity_from_entity(hass, world, value, unit, entered, capacity)
     one["data"]["entities"]["battery_capacity"] = "sensor.capacity"
     world.set("sensor.capacity", value, unit_of_measurement=unit)
     m = await world.setup(one, charger())
-    assert m.capacity(m.cars[world.id("ONE")]) == capacity
+    assert m.results.capacity(m.cars[world.id("ONE")]) == capacity
     await world.plug()
     await world.act("start_charging", charger="A", target_soc=80)
     await world.charge()
     world.set("sensor.one_soc", 60, unit_of_measurement="%")
     await world.settle()
-    assert m.useful_energy(world.session()) == (pytest.approx(capacity / 10), "soc")
-    assert m.forecast(world.session())[0] == pytest.approx(capacity * 0.2 / 0.9)
+    assert m.results.useful_energy(world.session()) == (pytest.approx(capacity / 10), "soc")
+    assert m.results.forecast(world.session())[0] == pytest.approx(capacity * 0.2 / 0.9)
     # The last value applies while the entity is not available.
     world.set("sensor.capacity", "unavailable")
     await world.settle()
-    assert m.capacity(m.cars[world.id("ONE")]) == capacity
+    assert m.results.capacity(m.cars[world.id("ONE")]) == capacity
