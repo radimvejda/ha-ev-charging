@@ -111,6 +111,8 @@ async def test_add_devices_over_http(hass, hass_client, world):
     flow = await post("subentries/flow", {"handler": [entry_id, "charger"]})
     url = f"subentries/flow/{flow['flow_id']}"
     assert (await post(url, filled("charger", **base)))["errors"] == {"base": "charger_signal_required"}
+    same = filled("charger", **base, switch="switch.a", force_poll="switch.a")
+    assert (await post(url, same))["errors"] == {"metering": "refresh_is_control"}
     flow = await post(
         url,
         filled(

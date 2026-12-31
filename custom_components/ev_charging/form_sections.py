@@ -22,7 +22,7 @@ CAR_SECTIONS = {
 CHARGER_SECTIONS = {
     "control": ["switch", "start_button", "stop_button"],
     "detection": ["connection", "state", "fault", "fault_retain"],
-    "metering": ["power", "energy_total", "current", "voltage"],
+    "metering": ["power", "energy_total", "current", "voltage", "force_poll"],
     "supply": ["current_limit", "current_control", "phases", "phases_control", "pause_for_phases"],
     "session": ["allow_unknown", "idle_minutes", "max_minutes"],
     "more": ["source_device", "zone", "response_seconds"],

@@ -40,6 +40,7 @@ Below each selected entity the form shows its current value, so you can see that
 | Energy counter | total kWh or kWh per session; can be left out when you have power | `sensor.wallbox_energy` |
 | Measured current | the current that flows now, for display; without charging detection and power, charging is recognized by it too | `sensor.wallbox_current` |
 | Voltage | display only | `sensor.wallbox_voltage` |
+| Refresh data | optional; a button, a script or a switch that makes the charger send fresh data, see [Fresh data from the charger](how-it-works.md#fresh-data-from-the-charger) | `button.wallbox_refresh` |
 | Set current | an entity with the current that is set, or a fixed value; the range is read from the entity | `number.wallbox_current_limit` |
 | Allow control of the current | the limiter and the **Requested current** change the entity | on when a change really works |
 | Device that the entities come from | optional; links the pages of both devices | the device of the charger in its own integration |

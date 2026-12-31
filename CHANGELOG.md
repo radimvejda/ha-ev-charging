@@ -6,6 +6,12 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.19.0 (2026-12-31)
+
+### Added
+
+- **Refresh data** of a charger, an optional button, script or switch that makes the charger send fresh data, live for a while or once. It is used 20 seconds after the start of a session and of charging, after a change of the current or phases, and at the end. It is repeated every 2 minutes while the start of charging has not been reported, and at the end until the session is closed. A switch is turned on whatever state it shows, and turned off after 3 minutes, or after the session is closed, if it does not return to off or unknown by itself. A switch that was on before stays on. The entity that starts or stops charging is refused in this field.
+
 ## 0.18.0 (2026-12-31)
 
 ### Added

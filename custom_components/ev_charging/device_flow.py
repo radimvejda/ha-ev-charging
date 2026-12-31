@@ -37,6 +37,7 @@ from .form_fields import (
     DEFAULT_CURRENT,
     GUEST_SETTING,
     PHASE_COUNTS,
+    REFRESH,
     is_entity,
     when_unset,
 )
@@ -235,7 +236,8 @@ class DeviceFlow(ConfigSubentryFlow):
         others = [
             key
             for key in self._entities
-            if key not in self._state_meanings().explained() and self.entity_domains[key] != BUTTONS
+            if key not in self._state_meanings().explained()
+            and self.entity_domains[key] not in (BUTTONS, REFRESH)
         ]
         values = await async_values(self.hass, others, self._entities, bare=True)
         labels = await async_texts(self.hass, "config_subentries")
@@ -355,6 +357,11 @@ class ChargerFlow(DeviceFlow):
         # Without any of these the integration could neither start nor notice charging.
         if not any(user_input.get(key) for key in ("switch", "state", "power", "current")):
             return {"base": "charger_signal_required"}
+        # Pressed again and again during charging, so it must not be what starts or stops it.
+        if (refresh := user_input.get("force_poll")) and refresh in (
+            user_input.get(key) for key in ("switch", "start_button", "stop_button")
+        ):
+            return {"force_poll": "refresh_is_control"}
         return {
             control: "control_requires_entity"
             for control, (key, domains) in CONTROLS.items()

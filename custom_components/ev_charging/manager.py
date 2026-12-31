@@ -221,6 +221,8 @@ class ChargingManager:
             if session := self.sessions.get(charger_id):
                 self.forecast.observe(session, now)
             self.telemetry.follow_charger(charger_id, now)
+            self.telemetry.poll_charger(charger_id, now)
+            self.telemetry.turn_off_refresh(charger_id, now)
         self.power_limit.update_budget(now)
         for charger_id in self.chargers:
             self.current.sync(charger_id, now)

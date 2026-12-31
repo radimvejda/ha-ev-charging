@@ -10,6 +10,7 @@ import logging
 
 from .. import readings
 from ..const import (
+    CHARGER_POLL_INTERVAL,
     CONF_POLL_MINUTES,
     DEFAULT_POLL_MINUTES,
     FOLLOW_AFTER,
@@ -20,11 +21,18 @@ from ..const import (
     HOLD_VALUE,
     HOLD_VALUE_LEAST,
     IDENTIFY_POLL_INTERVAL,
+    REFRESH_OFF_AFTER,
+    REFRESH_OFF_TRIES,
+    SessionState,
 )
-from ..models import Car
+from ..models import Car, Charger
+from ..runtime import CarRuntime, ChargerRuntime
 from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
+
+# Stored with the time and the ID of the switch
+REFRESH_ON = "refresh_on:"
 
 
 class Telemetry(Part):
@@ -38,20 +46,100 @@ class Telemetry(Part):
         minimum = timedelta(seconds=10) if force else IDENTIFY_POLL_INTERVAL
         if rt.last_poll and now - rt.last_poll < minimum:
             return False
+        self._press(car, rt, now)
+        return True
+
+    def _press(self, device: Car | Charger, rt: CarRuntime | ChargerRuntime, now: datetime) -> None:
+        """Press the refresh button of a car or charger in the background."""
         rt.last_poll = now
         rt.polling = True
 
         async def poll() -> None:
             try:
                 async with asyncio.timeout(60):
-                    await self.manager.commands.press(car.entities["force_poll"])
+                    await self.manager.commands.press(device.entities["force_poll"])
             except TimeoutError:
-                _LOGGER.warning("Polling of %s timed out", car.name)
+                _LOGGER.warning("Polling of %s timed out", device.name)
             finally:
                 rt.polling = False
 
-        self.manager.commands.run(poll(), f"poll {car.name}")
-        return True
+        self.manager.commands.run(poll(), f"poll {device.name}")
+
+    def poll_charger(self, charger_id: str, now: datetime) -> None:
+        """Press the refresh button of a charger at the start, after a change of current or phases, and at the end.
+
+        One charger sends live data for a while after that, another one only once, so the button is pressed when
+        a change has had time to show. It is repeated only while the charger has not reported the start, and
+        until the session is closed. In between, what the charger sends by itself is enough.
+        """
+        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        if not charger.has("force_poll"):
+            return
+        running = self.sessions.get(charger_id)
+        session = running or next(
+            (item for item in reversed(self.store.settling) if item.charger_id == charger_id), None
+        )
+        if session is None:
+            rt.poll_facts = rt.poll_asked = None
+            return
+        facts = (
+            session.id,
+            session.progress.charging_started is None,
+            running is None,
+            session.progress.ended is None,
+            self.manager.current.present(charger_id),
+            self.manager.phases.present(charger_id),
+        )
+        if facts != rt.poll_facts:
+            rt.poll_facts, rt.poll_asked = facts, now
+        waiting = running is None or session.state is SessionState.STARTING
+        if rt.poll_asked:
+            due = now - rt.poll_asked >= FOLLOW_AFTER
+        else:
+            due = waiting and (rt.last_poll is None or now - rt.last_poll >= CHARGER_POLL_INTERVAL)
+        if due and not rt.polling:
+            rt.poll_asked = None
+            self._note_refresh(charger, now)
+            self._press(charger, rt, now)
+
+    def _note_refresh(self, charger: Charger, now: datetime) -> None:
+        """Remember a switch that is about to be turned on, unless it is on already for another reason."""
+        entity_id = charger.entities["force_poll"]
+        if not entity_id.startswith("switch."):
+            return
+        known, key = self.store.known.setdefault(charger.id, {}), f"{REFRESH_ON}{entity_id}"
+        state = self.hass.states.get(entity_id)
+        if key in known or state is None or state.state != "on":
+            known[key] = now.timestamp()
+            self.charger_rt[charger.id].refresh_offs = 0
+            self.store.save()
+
+    def turn_off_refresh(self, charger_id: str, now: datetime) -> None:
+        """Turn off a refresh switch that was turned on here and stayed on. Most return by themselves."""
+        known, rt = self.store.known.get(charger_id, {}), self.charger_rt[charger_id]
+        for key in [key for key in known if key.startswith(REFRESH_ON)]:
+            entity_id = key.removeprefix(REFRESH_ON)
+            if now.timestamp() - known[key] < REFRESH_OFF_AFTER.total_seconds() or any(
+                session.charger_id == charger_id for session in self.store.settling
+            ):
+                continue
+            state = self.hass.states.get(entity_id)
+            if state and state.state == "unavailable":
+                continue  # nothing can be done until it is back
+            entities = self.chargers[charger_id].entities
+            controls = any(entities.get(name) == entity_id for name in ("switch", "phases"))
+            if state is None or state.state != "on" or controls or rt.refresh_offs >= REFRESH_OFF_TRIES:
+                del known[key]
+                rt.refresh_offs = 0
+                self.store.save()
+                continue
+            known[key] = now.timestamp()
+            rt.refresh_offs += 1
+            self.store.save()
+            self.manager.commands.run(
+                self.hass.services.async_call("switch", "turn_off", {"entity_id": entity_id}, blocking=True),
+                f"turn off refreshing of {self.chargers[charger_id].name}",
+            )
 
     def follow_charger(self, charger_id: str, now: datetime) -> None:
         """Ask the car when its charger reports a start, an end or another power, so that both agree.

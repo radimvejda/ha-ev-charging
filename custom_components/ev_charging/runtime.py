@@ -66,7 +66,14 @@ class ChargerRuntime:
     # The expected end and the remaining minutes as they are shown
     shown_end: datetime | None = None
     shown_minutes: float | None = None
-    # When the charger was asked for fresh data
+    # When the refresh button of the charger was pressed, and since when it waits for that after a change
+    last_poll: datetime | None = None
+    polling: bool = False
+    poll_facts: tuple[object, ...] | None = None
+    poll_asked: datetime | None = None
+    # How many times the switch that refreshes data was turned off in vain
+    refresh_offs: int = 0
+    # When its entities were asked to update
     refreshed_at: datetime | None = None
     command_at: datetime | None = None
     failed_stops: int = 0

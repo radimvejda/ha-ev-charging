@@ -327,13 +327,15 @@
                 "power": "Výkon",
                 "energy_total": "Čítač energie (celkový nebo za relaci)",
                 "current": "Měřený proud",
-                "voltage": "Napětí"
+                "voltage": "Napětí",
+                "force_poll": "Vynutit aktualizaci dat"
               },
               "data_description": {
                 "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
                 "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
                 "current": "{current_value}Kolik proudu právě teče. Slouží k zobrazení. Když chybí detekce nabíjení i výkon, pozná se podle něj i nabíjení.",
-                "voltage": "{voltage_value}"
+                "voltage": "{voltage_value}",
+                "force_poll": "{force_poll_value}Nepovinné. Tlačítko, skript nebo přepínač, po kterém nabíječka pošle čerstvá data. Přepínač, který se sám nevrátí, se potom vypne. Použije se na začátku relace, po změně proudu nebo fází a při ukončování každé 2 minuty. Nevybírej nic, co spouští nabíjení."
               }
             },
             "supply": {
@@ -428,13 +430,15 @@
                 "power": "Výkon",
                 "energy_total": "Čítač energie (celkový nebo za relaci)",
                 "current": "Měřený proud",
-                "voltage": "Napětí"
+                "voltage": "Napětí",
+                "force_poll": "Vynutit aktualizaci dat"
               },
               "data_description": {
                 "power": "{power_value}Nepovinné, když máš čítač energie. Výkon se z něj dopočítá. Pokud senzor ukazuje nesmyslné hodnoty, nech pole prázdné.",
                 "energy_total": "{energy_total_value}Nepovinné, když máš výkon. Energie se z něj dopočítá. Lze použít celkový čítač i čítač jedné relace, vynulování se rozpozná.",
                 "current": "{current_value}Kolik proudu právě teče. Slouží k zobrazení. Když chybí detekce nabíjení i výkon, pozná se podle něj i nabíjení.",
-                "voltage": "{voltage_value}"
+                "voltage": "{voltage_value}",
+                "force_poll": "{force_poll_value}Nepovinné. Tlačítko, skript nebo přepínač, po kterém nabíječka pošle čerstvá data. Přepínač, který se sám nevrátí, se potom vypne. Použije se na začátku relace, po změně proudu nebo fází a při ukončování každé 2 minuty. Nevybírej nic, co spouští nabíjení."
               }
             },
             "supply": {
@@ -557,7 +561,8 @@
         "value_required": "U proudu i fází vyber entitu, nebo zadej hodnotu.",
         "control_requires_entity": "Povolené ovládání proudu nebo fází potřebuje entitu, kterou Home Assistant umí měnit.",
         "phases_required": "K ovládání fází vyber stavy alespoň pro dva počty fází.",
-        "fault_required": "Vyber alespoň jeden chybový stav, nebo u ostatních stavů zvol chybu."
+        "fault_required": "Vyber alespoň jeden chybový stav, nebo u ostatních stavů zvol chybu.",
+        "refresh_is_control": "Pro aktualizaci dat vyber jinou entitu než tu, která spouští nebo zastavuje nabíjení."
       }
     },
     "guest": {

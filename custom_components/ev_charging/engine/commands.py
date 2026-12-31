@@ -39,9 +39,9 @@ class Commands(Part):
         self.manager.entry.async_create_background_task(self.hass, guarded(), f"{DOMAIN} {what}")
 
     async def press(self, entity_id: str) -> None:
-        """Press a button, or run a script used as one."""
+        """Press a button, or turn on a script or a switch used as one."""
         domain = entity_id.split(".", 1)[0]
-        service = "turn_on" if domain == "script" else "press"
+        service = "turn_on" if domain in ("script", "switch") else "press"
         await self.hass.services.async_call(domain, service, {"entity_id": entity_id}, blocking=True)
 
     def press_car(self, car: Car | None, key: str) -> None:

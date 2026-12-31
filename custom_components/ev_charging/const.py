@@ -128,6 +128,12 @@ TELEMETRY_SETTLE: Final = timedelta(seconds=30)
 # After charging of a guest was stopped, another start from outside is stopped at once for this long.
 REFUSE_FOR: Final = timedelta(hours=1)
 REFUSED_STARTS_REPORT: Final = 3
+# How often a charger with a refresh button is asked while its report of a start or an end is awaited. Some send
+# live data for about two minutes after that, others only once.
+CHARGER_POLL_INTERVAL: Final = timedelta(minutes=2)
+# A refresh switch that has not turned off by itself by then is turned off.
+REFRESH_OFF_AFTER: Final = timedelta(minutes=3)
+REFRESH_OFF_TRIES: Final = 3
 IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
 # After a change of the set current, how long the power reported by the charger may be the old one
 CURRENT_EFFECT: Final = timedelta(minutes=15)

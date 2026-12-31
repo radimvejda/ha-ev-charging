@@ -125,6 +125,10 @@ Many cars send their data rarely, so the integration presses their refresh butto
 
 The values of the car and of the charger still need not be from the same moment. Some chargers send their data through a cloud many minutes late.
 
+## Fresh data from the charger
+
+Some chargers send live data for a while after they are asked, others send the present values once. When such a button, script or switch is selected in **Refresh data** of the charger, the integration uses it 20 seconds after a session starts, charging starts, the set current or the number of phases changes, and charging ends, so that the new values have time to show. It is repeated every 2 minutes only while the charger has not reported the start of charging, and at the end until the session is closed, so that the last energy is not missed. During charging, what the charger sends by itself is enough. A switch is turned on whatever state it shows. Many such switches return to off or unknown by themselves. One that stays on for 3 minutes is turned off, at the end only after the session is closed, also when Home Assistant was restarted meanwhile. A switch that was on before the integration used it stays on. Without a session the charger is not asked.
+
 ## End
 
 Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all. A charger that reports the end while the integration itself suspends charging, for example to change phases, does not end the session.

@@ -47,7 +47,11 @@ async def async_values(
     if bare:
         texts["value"] = "{value}"
     return {
-        key: _sentence(hass, entity_id, texts) if (entity_id := entities.get(key)) else "" for key in keys
+        key: _sentence(hass, entity_id, texts)
+        # A switch used only to refresh data has no state that would mean anything.
+        if (entity_id := entities.get(key)) and not (key == "force_poll" and entity_id.startswith("switch."))
+        else ""
+        for key in keys
     }
 
 

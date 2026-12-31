@@ -26,6 +26,8 @@ from .const import (
 CONF_NAME = "name"
 GUEST_SETTING = "allow_unknown"
 BUTTONS = ["button", "input_button", "script"]
+# Some devices start to send live data when a switch is turned on.
+REFRESH = [*BUTTONS, "switch"]
 STATE_DOMAINS = ["binary_sensor", "sensor", "select", "input_select", "input_boolean"]
 NUMBERS = ["sensor", "number", "input_number"]
 
@@ -54,6 +56,7 @@ CHARGER_ENTITIES = {
     "energy_total": NUMBERS,
     "current": NUMBERS,
     "voltage": NUMBERS,
+    "force_poll": REFRESH,
     "current_limit": NUMBERS,
     "phases": [*NUMBERS, "select", "input_select", "switch", "input_boolean", "binary_sensor"],
 }

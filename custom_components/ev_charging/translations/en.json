@@ -327,13 +327,15 @@
                 "power": "Power",
                 "energy_total": "Energy counter (total or per session)",
                 "current": "Measured current",
-                "voltage": "Voltage"
+                "voltage": "Voltage",
+                "force_poll": "Refresh data"
               },
               "data_description": {
                 "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
                 "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
                 "current": "{current_value}The current that flows now. It is for display. When both charging detection and power are missing, charging is recognized by it too.",
-                "voltage": "{voltage_value}"
+                "voltage": "{voltage_value}",
+                "force_poll": "{force_poll_value}Optional. A button, a script or a switch that makes the charger send fresh data. A switch that does not return by itself is turned off afterwards. It is used at the start of a session, after a change of the current or phases, and every 2 minutes while the session is finishing. Do not select anything that starts charging."
               }
             },
             "supply": {
@@ -428,13 +430,15 @@
                 "power": "Power",
                 "energy_total": "Energy counter (total or per session)",
                 "current": "Measured current",
-                "voltage": "Voltage"
+                "voltage": "Voltage",
+                "force_poll": "Refresh data"
               },
               "data_description": {
                 "power": "{power_value}Optional with an energy counter, power is then calculated from it. Leave it empty if the sensor shows nonsense.",
                 "energy_total": "{energy_total_value}Optional with power, energy is then calculated from it. Both a total counter and a counter of one session work, a reset is recognized.",
                 "current": "{current_value}The current that flows now. It is for display. When both charging detection and power are missing, charging is recognized by it too.",
-                "voltage": "{voltage_value}"
+                "voltage": "{voltage_value}",
+                "force_poll": "{force_poll_value}Optional. A button, a script or a switch that makes the charger send fresh data. A switch that does not return by itself is turned off afterwards. It is used at the start of a session, after a change of the current or phases, and every 2 minutes while the session is finishing. Do not select anything that starts charging."
               }
             },
             "supply": {
@@ -557,7 +561,8 @@
         "value_required": "Select an entity or enter a value for both the current and the phases.",
         "control_requires_entity": "Allowed control needs an entity that Home Assistant can change, for the current or the phases.",
         "phases_required": "To control phases, choose the states for at least two numbers of phases.",
-        "fault_required": "Choose at least one state with a fault, or choose a fault for the other states."
+        "fault_required": "Choose at least one state with a fault, or choose a fault for the other states.",
+        "refresh_is_control": "To refresh data, select another entity than the one that starts or stops charging."
       }
     },
     "guest": {
