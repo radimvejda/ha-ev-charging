@@ -30,6 +30,8 @@ class ChargerRuntime:
     counter_new: bool = False
     # False while the entities are not available and the last fact is kept
     charging_reported: bool = False
+    # Since when nothing tells whether the charger is charging
+    silent_since: datetime | None = None
     connected_at: datetime | None = None
     charging_at: datetime | None = None
     charging_since: datetime | None = None
@@ -44,6 +46,9 @@ class ChargerRuntime:
     # The counter once late reports are over, and how many times it has grown since
     stale_counter: float | None = None
     stale_growths: int = 0
+    # Old power of the charger and of the car; another one is measured now
+    stale_power: float | None = None
+    stale_car_power: float | None = None
     # When the charger was asked for fresh data
     refreshed_at: datetime | None = None
     command_at: datetime | None = None

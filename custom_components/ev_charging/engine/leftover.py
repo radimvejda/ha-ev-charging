@@ -13,6 +13,7 @@ from datetime import datetime
 from .. import readings
 from ..const import CHARGING_POWER_KW, CLEAR_TIMEOUT, GROWTH_WINDOW
 from ..models import Car
+from ..runtime import ChargerRuntime
 from .part import Part
 
 STORED = "stale_charging"
@@ -25,6 +26,7 @@ class Leftover(Part):
         """Do not trust charging reported by a charger from now on."""
         rt = self.charger_rt[charger_id]
         rt.stale_since, rt.stale_counter, rt.stale_growths = now, None, 0
+        rt.stale_power = rt.stale_car_power = None
 
     def update(self, charger_id: str, now: datetime) -> None:
         """Trust the charger again once new charging is proved."""
@@ -41,16 +43,20 @@ class Leftover(Part):
         The switch turned on again and a reported end are handled where the charger is observed.
         """
         charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
-        if now - since < CLEAR_TIMEOUT:
-            return False
-        car = self.cars.get(self.manager.assigned_car(charger_id) or "")
-        by_car = self._by_car(car, since + CLEAR_TIMEOUT) if car else None
-        if by_car is not None:
-            return by_car
-        # Power that changes is measured now, an old value stays the same.
+        # Power that changes is measured now. An old value stays the same, also after an outage.
         power = readings.power_kw(self.hass, charger.entities.get("power"))
-        state = readings.state_of(self.hass, charger.entities.get("power"))
-        if state and state.last_changed >= since + CLEAR_TIMEOUT and (power or 0) >= CHARGING_POWER_KW:
+        car = self.cars.get(self.manager.assigned_car(charger_id) or "")
+        car_power = readings.power_kw(self.hass, car.entities.get("battery_power")) if car else None
+        early = now - since < CLEAR_TIMEOUT
+        if early or rt.stale_power is None:
+            rt.stale_power = power
+        if early or rt.stale_car_power is None:
+            rt.stale_car_power = car_power
+        if early:
+            return False
+        if car and (by_car := self._by_car(car, car_power, rt, since + CLEAR_TIMEOUT)) is not None:
+            return by_car
+        if power is not None and power != rt.stale_power and power >= CHARGING_POWER_KW:
             return True
         if (value := self.manager.accounting.charger_energy(charger_id)) is None:
             return False
@@ -61,18 +67,17 @@ class Leftover(Part):
             rt.stale_growths += 1  # one may still be a late report
         return rt.stale_growths >= 2
 
-    def _by_car(self, car: Car, since: datetime) -> bool | None:
+    def _by_car(self, car: Car, power: float | None, rt: ChargerRuntime, since: datetime) -> bool | None:
         """Return whether a car started after a time, False when it does not charge, None if it cannot tell."""
-        power = readings.power_kw(self.hass, car.entities.get("battery_power"))
         if power is not None:
             if abs(power) < CHARGING_POWER_KW:
+                rt.stale_car_power = power
                 return False
-            state = readings.state_of(self.hass, car.entities["battery_power"])
-            return True if state and state.last_changed >= since else None
-        rt = self.car_rt[car.id]
-        if rt.charging is False:
+            return True if power != rt.stale_car_power else None
+        car_rt = self.car_rt[car.id]
+        if car_rt.charging is False:
             return False
-        return True if rt.charging and rt.charging_at and rt.charging_at >= since else None
+        return True if car_rt.charging and car_rt.charging_at and car_rt.charging_at >= since else None
 
     def remember(self, charger_id: str) -> None:
         """Keep over a restart that a charger is not trusted, and whether its switch was on."""

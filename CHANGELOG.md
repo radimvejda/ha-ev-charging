@@ -12,7 +12,7 @@ So far the versions have only passed simulated tests, not operation with real de
 
 - The car also confirms the end of charging by a drop of the power to its battery. It is asked for fresh data until the end is confirmed.
 - When the switch of the charger is off and the charger still reports charging, the end of the session is the time the switch turned off. Time and old power after it are not counted.
-- While the charger still reports charging after the end, the session waits for its data the whole 10 minutes and is not closed by the first late counter.
+- While the charger still reports charging after the end, the session waits for its data without a time limit, so that no energy is missing. Once the charger reports the end, its counter has 10 minutes to settle. When the charger is not available for 5 minutes, the session is closed with the last known data. New charging closes it at once.
 - A charger that has not reported the end yet is asked for fresh data every minute. This helps only with integrations that can read them on request.
 
 ### Fixed

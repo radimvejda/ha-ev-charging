@@ -10,7 +10,7 @@ They are turned on in the settings of the integration. A fault, the start and en
 - **Recipients** are `notify` entities, one or more. The Notifications panel in Home Assistant can be turned on as well.
 - **Mobile app and Notifications panel:** every notification has a stable ID, so a new one replaces the old one. A fault disappears when it clears. The start of charging is replaced by its end, and if you do not have the end reported, the notification disappears. The end stays until the next session.
 - **Other recipients**, such as Telegram, get an ordinary message. `notify` entities in Home Assistant do not support replacing or removing.
-- The end is reported after the final data of the car and the charger are read, within 10 minutes after charging stopped.
+- The end is reported after the final data of the car and the charger are read, within 10 minutes after the charger reported the end.
 
 The IDs have the form `ev_charging_fault_…`, `ev_charging_session_…` and `ev_charging_stop_…`, ending with the ID of the car or charger.
 
@@ -20,7 +20,7 @@ The IDs have the form `ev_charging_fault_…`, `ev_charging_session_…` and `ev
 - **Last charging** has the whole record in its attributes: car, charger, state of charge, energy, duration, efficiency and the reason for the end.
 - The action `ev_charging.get_history` returns records and summaries by car and charger for the selected period. The values are rounded in the same way, sums are made from the precise ones. Events carry precise values. The last 2000 sessions are stored, totals are never deleted.
 
-After charging stops, a record waits at most 10 minutes for the final data of the car and the charger. In a record, `energy_provided_verified` says whether the charger reported its counter after the end.
+After charging stops, a record waits for the final data of the car and the charger, at most 10 minutes since the charger reported the end. In a record, `energy_provided_verified` says whether the charger reported its counter after the end.
 
 Progress of a car with [interval-slider-card](https://github.com/radimvejda/interval-slider-card), whichever charger the car is on:
 

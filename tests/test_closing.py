@@ -233,13 +233,15 @@ async def test_charger_that_sends_the_end_late(hass, world):
     assert world.session() is None and m.status.of_charger(a) == "stopping" and not m.store.history
     assert m.results.provided_power(a) == 0
     await world.wait(180)
-    (record,) = m.store.history
+    assert not m.store.history
     assert "sensor.a_state" in refreshed[0].data["entity_id"] and 5 <= len(refreshed) <= 13
-    # The last part came after the session was closed; it does not belong to the next one.
     _energy(world, 101.6)
     await world.pause(None)
-    await world.wait(130)
-    assert record["energy_provided"] == 1.4 and record["energy_provided_verified"]
+    await world.wait(110)
+    assert not m.store.history
+    await world.wait(20)
+    (record,) = m.store.history
+    assert record["energy_provided"] == 1.6 and record["energy_provided_verified"]
     # It ended when the switch turned off.
     assert record["end"] == stopped.isoformat() and record["charging_minutes"] == pytest.approx(7, abs=0.2)
     assert world.session() is None and len(m.store.history) == 1
@@ -248,26 +250,43 @@ async def test_charger_that_sends_the_end_late(hass, world):
     assert world.session().origin == "external" and "stale_charging" not in m.store.known.get(a, {})
 
 
-async def test_stuck_charger_is_not_another_session(hass, world):
-    """Neither the car nor the charger ever reports the end."""
+@pytest.mark.parametrize("lost", ["charger", "state", "nothing"])
+async def test_stuck_charger_is_waited_for(hass, world, lost):
+    """The final data have no limit, not even over a restart, until the connection is lost."""
     m, stopped = await _stuck(world, "battery_power")
     a = world.id("A")
-    await world.wait(590)
-    assert not m.store.history
-    await world.wait(20)
-    (record,) = m.store.history
-    assert record["end"] == stopped.isoformat() and not record["energy_provided_verified"]
+    await world.wait(1200)
     # One late report is not new charging.
-    await world.wait(600)
     _energy(world, 101.5)
     await world.wait(3600)
-    assert (
-        world.session() is None and m.status.of_charger(a) == "connected" and m.results.provided_power(a) == 0
-    )
+    assert world.session() is None and not m.store.history
+    assert m.status.of_charger(a) == "stopping" and m.results.provided_power(a) == 0
     # Neither is a restart of Home Assistant.
     assert await hass.config_entries.async_reload(world.entry.entry_id)
     await world.wait(900)
-    assert world.session() is None and len(world.manager.store.history) == 1
+    m = world.manager
+    assert world.session() is None and not m.store.history
+    if lost == "nothing":
+        await world.pause()
+        await world.wait(590)
+        assert not m.store.history
+        await world.wait(20)
+    else:
+        # A short outage changes nothing.
+        for seconds in (200, 310):
+            assert not m.store.history
+            for key in ("state", "power", "energy") if lost == "charger" else ("state", "power"):
+                world.set(f"sensor.a_{key}", "unavailable")
+            await world.wait(seconds)
+            if seconds == 200:
+                world.set("sensor.a_state", "charging")
+                world.set("sensor.a_power", 11000, unit_of_measurement="W")
+                _energy(world, 101.5)
+                await world.wait(400)
+    (record,) = m.store.history
+    assert record["end"] == stopped.isoformat() and record["energy_provided"] == 1.5
+    assert record["energy_provided_verified"] is (lost != "charger")
+    assert world.session() is None
 
 
 @pytest.mark.parametrize("proof", ["switch", "power of the car", "car", "counter", "power", "restart"])
@@ -276,7 +295,7 @@ async def test_new_charging_at_a_stuck_charger(hass, world, proof):
     if proof == "power of the car":
         world.set("sensor.one_power", 0, unit_of_measurement="W")
     await world.wait(1800)
-    assert world.session() is None and len(m.store.history) == 1
+    assert world.session() is None and not m.store.history
     if proof == "switch":
         world.set("switch.a", "on")
     elif proof == "power of the car":
@@ -299,9 +318,8 @@ async def test_new_charging_at_a_stuck_charger(hass, world, proof):
         assert await hass.config_entries.async_setup(world.entry.entry_id)
     await world.wait(10)
     assert world.session() and world.session().origin == "external"
-    if proof == "counter":
-        # The first growth may be a late report.
-        assert world.session().energy.provided.kwh == pytest.approx(0.4)
+    # The previous session is closed at once.
+    assert len(world.manager.store.history) == 1
 
 
 async def test_counter_does_not_outvote_the_car(world):
@@ -312,7 +330,7 @@ async def test_counter_does_not_outvote_the_car(world):
         await world.wait(300)
         _energy(world, value)
         await world.settle()
-    assert world.session() is None and len(m.store.history) == 1
+    assert world.session() is None and not m.store.history
 
 
 async def test_energy_still_flowing_with_the_switch_off(world):

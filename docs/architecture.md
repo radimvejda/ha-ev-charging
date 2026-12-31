@@ -101,7 +101,7 @@ stateDiagram-v2
     charging --> settling: ended by itself
     paused --> settling
     stopping --> settling: the end is confirmed
-    settling --> [*]: last data came, or 10 minutes passed
+    settling --> [*]: last data came, or 10 minutes since the charger reported the end
 ```
 
 - `preparing` lasts only until the car sends fresh data. It is not restored after a restart.

@@ -38,6 +38,7 @@ class Observer(Part):
                 charging = False
 
         rt.charging_reported = charging is not None
+        rt.silent_since = None if rt.charging_reported else rt.silent_since or now
         # Only a change seen while running is an edge. Unavailable entities keep the last fact.
         if charging is True and rt.charging is False and not first:
             rt.charging_at = now

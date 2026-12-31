@@ -16,6 +16,7 @@ from ..const import (
     REFRESH_EVERY,
     SETTLE_SHORTEST,
     SETTLE_TIMEOUT,
+    SHORT_OUTAGE,
     SessionState,
 )
 from ..session import Session
@@ -165,24 +166,33 @@ class Closing(Part):
                 self.manager.telemetry.poll(session.car_id, now)
 
     def _data_complete(self, session: Session, now: datetime) -> bool:
-        """Return whether both the car and the charger sent data after the end, or it took too long."""
+        """Return whether both the car and the charger sent data after the end, or it took too long.
+
+        A charger that still reports charging sends data from before the end. The final ones will come, so
+        there is no limit for them unless the connection is lost.
+        """
         ended = session.progress.ended or now
         since = session.progress.quiet_since or ended
         if now - ended < SETTLE_SHORTEST:
             return False
         if session.energy.lost_at and session.energy.returned_at:
             return False  # decided soon
-        if now - since >= SETTLE_TIMEOUT:
-            return True
         rt, counted = (
             self.charger_rt[session.charger_id],
             self.chargers[session.charger_id].has("energy_total"),
         )
         if counted and rt.stale_since:
-            return False  # the charger still sends data from before the end
+            lost = (session.energy.lost_at, rt.silent_since)
+            return any(at and now - at >= SHORT_OUTAGE for at in lost)
+        reported = counter_since = since
         if counted and rt.charging is False and rt.charging_since and rt.charging_since > since:
+            # The charger has reported the end only now. Its counter comes with it or a moment later.
             if now - rt.charging_since < COUNTER_SETTLED:
-                return False  # its counter comes a moment later
+                return False
+            reported = rt.charging_since
+            counter_since = max(since, reported - COUNTER_SETTLED)
+        if now - reported >= SETTLE_TIMEOUT:
+            return True
         car, provided = self.cars.get(session.car_id or ""), session.energy.provided
         if car and car.has("soc") and not ((at := readings.telemetry_time(self.hass, car)) and at > since):
             return False
@@ -191,7 +201,7 @@ class Closing(Part):
         # A repeated value may be only another entity of the device, so a change is needed.
         return bool(
             provided.last_change
-            and provided.last_change > since
+            and provided.last_change > counter_since
             and now - provided.last_change >= COUNTER_SETTLED
         )
 
