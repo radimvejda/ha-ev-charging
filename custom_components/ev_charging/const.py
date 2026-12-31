@@ -140,10 +140,17 @@ LEAST_NEEDED_KWH: Final = 0.05
 # How long the last value of an entity that is not available is used in estimates and shown
 HOLD_VALUE: Final = timedelta(minutes=30)
 HOLD_POWER: Final = timedelta(minutes=15)
-# Energies of the charger and of the battery are compared after steps of the counter, and once there is enough.
-EFFICIENCY_STEP_KWH: Final = 0.25
+# The same after some requests for data from the car were not answered
+HOLD_REQUESTS: Final = 3
+HOLD_VALUE_LEAST: Final = timedelta(minutes=10)
+# Efficiency is shown once there is enough energy to compare.
 EFFICIENCY_LEAST_KWH: Final = 2.0
 EFFICIENCY_LEAST_BY_SOC_KWH: Final = 10.0
+# Entities of one device change one after another within this time.
+SAME_READING: Final = timedelta(seconds=5)
+# Readings kept until the other side sends its own
+POINTS_APART: Final = timedelta(seconds=30)
+MOST_POINTS: Final = 240
 # During charging, energy of one side may be this much behind the other.
 LATE_ENERGY_KWH: Final = 1.0
 # The expected end and the remaining time are shown in steps, which keeps the recorder quiet.

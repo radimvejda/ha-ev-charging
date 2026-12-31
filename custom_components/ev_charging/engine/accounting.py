@@ -27,6 +27,7 @@ from ..const import (
     EndReason,
     Origin,
 )
+from ..metering import Comparison
 from ..models import Car
 from ..session import Session
 from .part import Part
@@ -64,6 +65,7 @@ class Accounting(Part):
         """Move the start of a session back and add what was delivered since then."""
         session.progress.began = began
         session.energy.provided.counter += energy
+        session.energy.comparison = Comparison()
         session.progress.charging_seconds += (now - began).total_seconds()
 
     async def _find_start(self, session: Session, value: float) -> None:
@@ -127,7 +129,7 @@ class Accounting(Part):
             )
             if charging and not covered:
                 session.energy.unmeasured += max(0.0, (session.energy.provided.kwh or 0.0) - before)
-        self._compare(session)
+        self._compare(session, car, now)
         if not session.battery.start_soc_verified and session.progress.ended is None:
             soc = readings.number(self.hass, car.entities.get("soc"))
             updated = readings.telemetry_time(self.hass, car)
@@ -146,18 +148,44 @@ class Accounting(Part):
             elif session.battery.start_soc is None:
                 session.battery.start_soc = session.battery.snapshots.get(car.id, soc)
 
-    def _compare(self, session: Session) -> None:
-        """Measure the efficiency while charging. The data after a stop do not come at the same time."""
-        provided = session.energy.provided.kwh
-        if session.progress.stopping_at or session.progress.ended or not provided:
+    def _compare(self, session: Session, car: Car, now: datetime) -> None:
+        """Measure the efficiency while charging."""
+        energy, comparison = session.energy.provided, session.energy.comparison
+        if session.progress.stopping_at or session.progress.ended:
             return
-        stored, source = self.manager.results.useful_energy(session)
-        if stored is None or source is None:
+        if not self.charger_rt[session.charger_id].charging:
+            comparison.interrupt()
             return
+        source = self.manager.results.useful_energy(session)[1]
+        provided_at = energy.last_change if energy.by_counter else energy.last_power_at
+        if source is None or energy.kwh is None or provided_at is None:
+            return
+        comparison.use(f"{source}, {'counter' if energy.by_counter else 'power'}")
+        self._add_stored(session, car, source, now)
+        comparison.provided.add_value(provided_at, energy.kwh, now)
+        comparison.update(EFFICIENCY_LEAST_BY_SOC_KWH if source == "soc" else EFFICIENCY_LEAST_KWH)
+
+    def _add_stored(self, session: Session, car: Car, source: str, now: datetime) -> None:
+        """Add a reading of the car to the comparison, with the time when the car measured it."""
+        comparison, stored = session.energy.comparison, session.energy.comparison.stored
         if source == "power":
-            stored, provided = session.energy.useful.integral, provided - session.energy.unmeasured
-        least = EFFICIENCY_LEAST_BY_SOC_KWH if source == "soc" else EFFICIENCY_LEAST_KWH
-        session.energy.comparison.add(provided, stored, source, least)
+            power = readings.power_kw(self.hass, car.entities.get("battery_power"))
+            at = readings.power_time(self.hass, car)
+            # Until charging runs, the last power says nothing about it.
+            if power is None or at is None or (not stored.points and abs(power) < CHARGING_POWER_KW):
+                return
+            if stored.points and at - stored.points[-1].at > self.manager.telemetry.valid_for(car):
+                comparison.interrupt()
+            comparison.stored.add_power(at, abs(power), now)
+            return
+        at = readings.telemetry_time(self.hass, car) if car.has("telemetry") else now
+        if source == "counter":
+            value: float | None = session.energy.useful.counter
+        else:
+            soc = readings.number(self.hass, car.entities.get("soc"))
+            value = None if soc is None else soc * self.manager.results.capacity(car) / 100
+        if at is not None and value is not None:
+            stored.add_value(at, value, now)
 
     def _counter_of(self, session: Session, now: datetime) -> float | None:
         """Return the counter of the charger to count, None while it is not known whether it can be counted.

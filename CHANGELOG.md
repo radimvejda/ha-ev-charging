@@ -15,8 +15,8 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Changed
 
 - Energy still needed and the remaining time go down between two readings by the time and power, so the expected end stays where it is and does not move with the clock. They never reach zero before the target is really reached.
-- The efficiency during charging is measured between steps of the counter of the charger, so that both energies are from the same moment. It is shown from 2 kWh, or from 10 kWh when only the state of charge is known. The record of a finished session has the ratio of the final totals as before.
-- When the state of charge disappears during charging, its last value is shown and used in estimates for 30 minutes. The last power is used for 15 minutes, or for 5 when the whole charger is not available. Starts, stops and measured energy never use such values.
+- The efficiency during charging compares both energies at the same moment, although the charger and the car never send data together: the energy of one side is calculated from its readings before and after a reading of the other one. Between readings the efficiency does not change. It is shown from 2 kWh, or from 10 kWh when only the state of charge is known. The record of a finished session has the ratio of the final totals as before.
+- When the state of charge disappears during charging, its last value is shown and used in estimates for three intervals between requests for data from the car, at least 10 minutes. When the car is not asked, it is 30 minutes. The last power is used for 15 minutes, or for 5 when the whole charger is not available. Starts, stops and measured energy never use such values.
 
 ### Fixed
 

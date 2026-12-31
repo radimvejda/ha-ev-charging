@@ -15,11 +15,11 @@ def _watts(world, provided=None, stored=None):
         world.set("sensor.one_power", -stored, unit_of_measurement="W")
 
 
-async def _charging(world, *subentries, amps=8, soc=50):
+async def _charging(world, *subentries, amps=8, soc=50, **options):
     """Charge from 8 A with 5.5 kW, of which 90 % reach the battery."""
     world.set("number.a_limit", amps, min=6, max=16, step=1)
     world.set("sensor.one_soc", soc)
-    m = await world.setup(*(subentries or (car(), charger())))
+    m = await world.setup(*(subentries or (car(), charger())), **options)
     m.targets.async_set_for_car(world.id("ONE"), 80)
     await world.plug()
     await world.act("start_charging", charger="A")
@@ -160,15 +160,16 @@ async def test_time_goes_on_with_a_target_in_energy(world):
     assert (max(ends) - min(ends)).total_seconds() < 90
 
 
-async def test_missing_state_of_charge(world):
-    """The last value is used for half an hour."""
-    m = await _charging(world)
+@pytest.mark.parametrize(("interval", "minutes"), [(5, 15), (1, 10), (20, 60), (0, 30)])
+async def test_missing_state_of_charge(world, interval, minutes):
+    """The last value is used for three requests for data, or for half an hour without them."""
+    m = await _charging(world, poll_minutes=interval)
     session = world.session()
     needed = m.forecast.needed(session)
     world.set("sensor.one_soc", "unavailable")
-    await world.wait(600)
+    await world.wait(minutes * 60 - 30)
     assert m.results.soc(session) == 50 and 0 < m.forecast.needed(session) < needed
-    await world.wait(1300)
+    await world.wait(60)
     assert world.session() is session
     assert m.results.soc(session) is None and m.forecast.needed(session) is None
 

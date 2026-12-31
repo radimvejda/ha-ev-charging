@@ -16,8 +16,12 @@ from ..const import (
     FOLLOW_POWER_INTERVAL,
     FOLLOW_POWER_KW,
     FOLLOW_POWER_SHARE,
+    HOLD_REQUESTS,
+    HOLD_VALUE,
+    HOLD_VALUE_LEAST,
     IDENTIFY_POLL_INTERVAL,
 )
+from ..models import Car
 from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,6 +92,13 @@ class Telemetry(Part):
     def _interval(self) -> timedelta:
         """Return how often cars are asked while charging, zero when they are not."""
         return timedelta(minutes=float(self.options.get(CONF_POLL_MINUTES, DEFAULT_POLL_MINUTES)))
+
+    def valid_for(self, car: Car) -> timedelta:
+        """Return how long the last value from a car can be used, by how often the car is asked."""
+        interval = self._interval()
+        if not interval or not car.has("force_poll"):
+            return HOLD_VALUE
+        return max(HOLD_REQUESTS * interval, HOLD_VALUE_LEAST)
 
     def refresh_charger(self, charger_id: str, now: datetime, every: timedelta) -> None:
         """Ask the integration of a charger for fresh data. Those that only wait for them ignore it."""

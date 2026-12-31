@@ -14,7 +14,6 @@ from ..const import (
     CREDIBLE_POWER_SHARE,
     GUEST_ID,
     HOLD_POWER,
-    HOLD_VALUE,
     LATE_ENERGY_KWH,
     PLAUSIBLE_EFFICIENCY,
     SHORT_OUTAGE,
@@ -96,7 +95,7 @@ class Results(Part):
         if (car := self.cars.get(session.car_id or "")) is None:
             return None
         value, seen_at = readings.number(self.hass, car.entities.get("soc")), session.battery.seen_at
-        if value is None and seen_at and dt_util.utcnow() - seen_at <= HOLD_VALUE:
+        if value is None and seen_at and dt_util.utcnow() - seen_at <= self.manager.telemetry.valid_for(car):
             return session.battery.seen_soc
         return value
 

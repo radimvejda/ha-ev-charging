@@ -25,6 +25,8 @@ def to_stored(item: Any) -> dict[str, Any]:
             return value.value
         if isinstance(value, dict):
             return {key: convert(part) for key, part in value.items()}
+        if isinstance(value, list):
+            return [convert(part) for part in value]
         return value
 
     return convert(asdict(item))
@@ -62,6 +64,9 @@ def _value(kind: Any, value: Any, name: str) -> Any:
     if get_origin(kind) is dict:
         if isinstance(value, dict):
             return {key: _value(get_args(kind)[1], part, f"{name}.{key}") for key, part in value.items()}
+    elif get_origin(kind) is list:
+        if isinstance(value, list):
+            return [_value(get_args(kind)[0], part, name) for part in value]
     elif issubclass(kind, datetime):
         if isinstance(value, str) and (moment := dt_util.parse_datetime(value)) and moment.tzinfo:
             return moment
