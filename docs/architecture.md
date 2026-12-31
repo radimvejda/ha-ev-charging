@@ -118,6 +118,7 @@ The data of a session are in groups in `session.py`:
 | `progress` | start, charging time, stopping, the end and its reason | `lifecycle`, `closing`, `accounting` |
 | `energy` | energy provided and stored, outages of the counter | `accounting` |
 | `battery` | state of charge at the start and at the end | `accounting`, `closing` |
+| `estimate` | what has probably been provided since the last data | `forecast` |
 | `interruption` | a break for a change of phases, the original current and phases | `breaks`, `current`, `phases` |
 | `sent` | what the car, the charger and the user have already been told | `lifecycle`, `closing` |
 

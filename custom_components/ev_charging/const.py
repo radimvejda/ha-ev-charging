@@ -134,6 +134,18 @@ CURRENT_EFFECT: Final = timedelta(minutes=15)
 # Share of the set current above which a car uses all of it
 FULL_USE_SHARE: Final = 0.85
 POWER_NOISE_SHARE: Final = 0.1
+# How many percent a fresh state of charge may be behind
+HIDDEN_PERCENT: Final = 1.5
+LEAST_NEEDED_KWH: Final = 0.05
+# How long the last value of an entity that is not available is used in estimates and shown
+HOLD_VALUE: Final = timedelta(minutes=30)
+HOLD_POWER: Final = timedelta(minutes=15)
+# Energies of the charger and of the battery are compared after steps of the counter, and once there is enough.
+EFFICIENCY_STEP_KWH: Final = 0.25
+EFFICIENCY_LEAST_KWH: Final = 2.0
+EFFICIENCY_LEAST_BY_SOC_KWH: Final = 10.0
+# During charging, energy of one side may be this much behind the other.
+LATE_ENERGY_KWH: Final = 1.0
 # The expected end and the remaining time are shown in steps, which keeps the recorder quiet.
 SHOWN_TIME_STEP: Final = timedelta(minutes=5)
 # A shown value stays until the exact one is this far, so that it does not swing at the edge of a step.

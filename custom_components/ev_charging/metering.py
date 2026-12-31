@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 from itertools import pairwise
 from typing import ClassVar
 
+from .const import EFFICIENCY_STEP_KWH
+
 
 @dataclass(kw_only=True)
 class Energy:
@@ -54,6 +56,37 @@ class Energy:
         if self.integral > 0:
             return self.integral
         return None
+
+
+@dataclass(kw_only=True)
+class Comparison:
+    """Share of energy that reaches the battery, measured between two steps of the counter of a charger.
+
+    Both sides are read at the moment the counter moves. A delay of the charger is the same at both ends, so it
+    does not matter, unlike in the ratio of the totals.
+    """
+
+    source: str | None = None
+    # The first and the last step: energy from the charger, energy in the battery
+    first_provided: float = 0.0
+    first_stored: float = 0.0
+    provided: float = 0.0
+    # The last result in percent, kept until there is a new one
+    percent: float | None = None
+
+    def add(self, provided: float, stored: float, source: str, least: float) -> None:
+        """Compare energies when enough has been provided since the last step."""
+        if source != self.source or provided < self.provided:
+            self.source = source
+            self.first_provided = self.provided = provided
+            self.first_stored = stored
+            return
+        if provided - self.provided < EFFICIENCY_STEP_KWH:
+            return
+        self.provided = provided
+        span = provided - self.first_provided
+        if span >= least and 0 < stored - self.first_stored <= span:
+            self.percent = round((stored - self.first_stored) / span * 100, 1)
 
 
 @dataclass

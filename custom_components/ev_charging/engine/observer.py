@@ -59,6 +59,8 @@ class Observer(Part):
             if charging is not rt.charging:
                 rt.charging_since = now
             rt.charging = charging
+        if (power := readings.power_kw(self.hass, charger.entities.get("power"))) is not None:
+            rt.power_known, rt.power_known_at = power, now
         if rt.charging:
             rt.provided_meter.add(self.manager.accounting.charger_energy(charger_id), now)
             rt.trace.add_power(readings.power_kw(self.hass, charger.entities.get("power")), now)
@@ -147,8 +149,11 @@ class Observer(Part):
             if charging is not rt.charging:
                 rt.charging_since = now
             rt.charging = charging
+        power = readings.power_kw(self.hass, car.entities.get("battery_power"))
+        if power is not None:
+            rt.power_known, rt.power_known_at = power, now
         if rt.charging:
-            if (power := readings.power_kw(self.hass, car.entities.get("battery_power"))) is not None:
+            if power is not None:
                 rt.trace.add_power(power, readings.power_time(self.hass, car))
             rt.trace.add_energy(self.manager.accounting.car_energy(car_id), now)
         else:

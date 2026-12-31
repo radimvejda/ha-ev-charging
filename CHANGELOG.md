@@ -14,12 +14,15 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Changed
 
-- Energy still needed goes down also between two percents of the state of charge, by the energy stored meanwhile.
+- Energy still needed and the remaining time go down between two readings by the time and power, so the expected end stays where it is and does not move with the clock. They never reach zero before the target is really reached.
+- The efficiency during charging is measured between steps of the counter of the charger, so that both energies are from the same moment. It is shown from 2 kWh, or from 10 kWh when only the state of charge is known. The record of a finished session has the ratio of the final totals as before.
+- When the state of charge disappears during charging, its last value is shown and used in estimates for 30 minutes. The last power is used for 15 minutes, or for 5 when the whole charger is not available. Starts, stops and measured energy never use such values.
 
 ### Fixed
 
 - After a change of the current, the remaining time and the expected end used the old power until the charger reported a new one, so with a higher current the time could even go up. The new power is now estimated at once from the change of the current, within the limits of the car, until the charger or the car reports it. A car that did not use the whole current before is not expected to take more.
 - The remaining time was swinging by 5 minutes there and back.
+- During short sessions, energy to the battery could switch between the power and the state of charge, because the counter of the charger was late.
 
 ## 0.17.1 (2026-12-31)
 

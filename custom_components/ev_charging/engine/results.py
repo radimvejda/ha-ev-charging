@@ -13,11 +13,16 @@ from ..const import (
     ASSUMED_EFFICIENCY,
     CREDIBLE_POWER_SHARE,
     GUEST_ID,
+    HOLD_POWER,
+    HOLD_VALUE,
+    LATE_ENERGY_KWH,
     PLAUSIBLE_EFFICIENCY,
+    SHORT_OUTAGE,
 )
 from ..holders import shown_session_of
 from ..metering import CounterPower
 from ..models import Car
+from ..runtime import CarRuntime, ChargerRuntime
 from ..session import Session
 from .part import Part
 
@@ -31,9 +36,22 @@ class Results(Part):
         if rt.stale_since and charger_id not in self.sessions:
             return 0.0
         power = readings.power_kw(self.hass, charger.entities.get("power"))
-        if power is not None or not charger.has("energy_total") or rt.charging is None:
+        if power is not None or rt.charging is None:
             return power
-        return self._calculated(rt.provided_meter) if rt.charging else 0.0
+        if not rt.charging:
+            return 0.0 if charger.has("energy_total") else None
+        calculated = self._calculated(rt.provided_meter) if charger.has("energy_total") else None
+        return self._last_power(rt, rt) if calculated is None else calculated
+
+    @staticmethod
+    def _last_power(rt: ChargerRuntime, device: ChargerRuntime | CarRuntime) -> float | None:
+        """Return the last measured power for a while after it disappeared, if the charger is available."""
+        now = dt_util.utcnow()
+        if device.power_known_at is None or now - device.power_known_at > HOLD_POWER:
+            return None
+        if rt.silent_since and now - rt.silent_since >= SHORT_OUTAGE:
+            return None
+        return device.power_known
 
     @staticmethod
     def _calculated(meter: CounterPower) -> float | None:
@@ -47,11 +65,15 @@ class Results(Part):
         if session is None or (car := self.cars.get(session.car_id or "")) is None:
             return None
         power = readings.power_kw(self.hass, car.entities.get("battery_power"))
-        if power is None and not car.has("energy_total"):
+        if power is None and not car.has("energy_total", "battery_power"):
             return None
         if not (rt := self.charger_rt[charger_id]).charging:
             return 0.0
-        return self._calculated(rt.useful_meter) if power is None else abs(power)
+        if power is None and car.has("energy_total"):
+            power = self._calculated(rt.useful_meter)
+        if power is None:
+            power = self._last_power(rt, self.car_rt[car.id])
+        return None if power is None else abs(power)
 
     def power_source(self, charger_id: str, useful: bool) -> str:
         """Return whether power is measured or calculated from a counter."""
@@ -60,12 +82,23 @@ class Results(Part):
         device, key = (car, "battery_power") if useful else (self.chargers[charger_id], "power")
         if device is None or readings.power_kw(self.hass, device.entities.get(key)) is not None:
             return "power"
-        return "counter" if device.has("energy_total") else "power"
+        if not device.has("energy_total"):
+            return "power"
+        rt = self.charger_rt[charger_id]
+        calculated = self._calculated(rt.useful_meter if useful else rt.provided_meter)
+        return "power" if rt.charging and calculated is None and device.has(key) else "counter"
 
     def soc(self, session: Session) -> float | None:
-        """Return state of charge of the session's car."""
-        car = self.cars.get(session.car_id or "")
-        return readings.number(self.hass, car.entities.get("soc")) if car else None
+        """Return state of charge of the session's car, for a while also when it is not available.
+
+        For values and estimates only. What starts or stops charging reads the entity itself.
+        """
+        if (car := self.cars.get(session.car_id or "")) is None:
+            return None
+        value, seen_at = readings.number(self.hass, car.entities.get("soc")), session.battery.seen_at
+        if value is None and seen_at and dt_util.utcnow() - seen_at <= HOLD_VALUE:
+            return session.battery.seen_soc
+        return value
 
     def capacity(self, car: Car) -> float:
         """Return usable battery capacity in kWh, 0 when not known.
@@ -106,7 +139,9 @@ class Results(Part):
         share = self.expected_share(session)
         if covered >= 1:
             low, high = CREDIBLE_POWER_SHARE
-            if not low <= stored / covered <= high:
+            # The counter moves in steps and comes late.
+            late = LATE_ENERGY_KWH if session.progress.ended is None else 0.0
+            if not covered * low - late <= stored <= covered * high + late:
                 return None
             share = min(1.0, stored / covered)
         return stored + session.energy.unmeasured * share

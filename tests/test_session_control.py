@@ -159,8 +159,8 @@ async def test_done_and_remaining(hass, world):
     await world.wait(60)
     # 30 % of 40 kWh with losses at 11 kW
     charged, soc, energy, minutes = map(float, values())
-    assert (charged, soc, energy) == (0, 30, 13.3) and minutes in (70, 75)
-    assert float(_state(hass, world, "sensor", "energy_needed_useful")) == 12
+    assert (charged, soc, energy) == (0, 30, 13.2) and minutes in (70, 75)
+    assert float(_state(hass, world, "sensor", "energy_needed_useful")) == 11.8
     end = dt_util.parse_datetime(_state(hass, world, "sensor", "expected_end"))
     assert abs((end - dt_util.utcnow()).total_seconds() / 60 - minutes) <= 6
     world.set("sensor.one_soc", 62)
@@ -180,5 +180,6 @@ async def test_done_and_remaining(hass, world):
     for shares, expected in (((80, 80), 0.9), ((80, 80, 82), 0.8), ((30, 30, 30), 0.9)):
         m.store.history[:] = [record | {"efficiency": share} for share in shares]
         assert m.results.expected_share(session) == expected
-        # 18 % of 40 kWh, of which one percent has been stored since the state of charge changed.
-        assert m.forecast.needed(session) == pytest.approx((7.2 - 0.4) / expected)
+        # 18 % of 40 kWh
+        session.estimate.since_soc = 0
+        assert m.forecast.needed(session) == pytest.approx(7.2 / expected)

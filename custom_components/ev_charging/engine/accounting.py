@@ -12,6 +12,8 @@ from .. import readings
 from ..baseline import start_of_growth
 from ..const import (
     CHARGING_POWER_KW,
+    EFFICIENCY_LEAST_BY_SOC_KWH,
+    EFFICIENCY_LEAST_KWH,
     GROWTH_WINDOW,
     HIGHEST_POWER_KW,
     HISTORY_SEARCH,
@@ -125,6 +127,7 @@ class Accounting(Part):
             )
             if charging and not covered:
                 session.energy.unmeasured += max(0.0, (session.energy.provided.kwh or 0.0) - before)
+        self._compare(session)
         if not session.battery.start_soc_verified and session.progress.ended is None:
             soc = readings.number(self.hass, car.entities.get("soc"))
             updated = readings.telemetry_time(self.hass, car)
@@ -142,6 +145,19 @@ class Accounting(Part):
                 session.battery.start_soc_verified = True
             elif session.battery.start_soc is None:
                 session.battery.start_soc = session.battery.snapshots.get(car.id, soc)
+
+    def _compare(self, session: Session) -> None:
+        """Measure the efficiency while charging. The data after a stop do not come at the same time."""
+        provided = session.energy.provided.kwh
+        if session.progress.stopping_at or session.progress.ended or not provided:
+            return
+        stored, source = self.manager.results.useful_energy(session)
+        if stored is None or source is None:
+            return
+        if source == "power":
+            stored, provided = session.energy.useful.integral, provided - session.energy.unmeasured
+        least = EFFICIENCY_LEAST_BY_SOC_KWH if source == "soc" else EFFICIENCY_LEAST_KWH
+        session.energy.comparison.add(provided, stored, source, least)
 
     def _counter_of(self, session: Session, now: datetime) -> float | None:
         """Return the counter of the charger to count, None while it is not known whether it can be counted.

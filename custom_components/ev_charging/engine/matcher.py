@@ -243,7 +243,9 @@ class Matcher(Part):
         session.guest = self.manager.assign_mode(session.charger_id) == AssignMode.GUEST
         session.battery.start_soc = session.battery.snapshots.get(car_id) if car_id else None
         session.battery.start_soc_verified = False
-        session.battery.seen_soc = None
+        session.battery.seen_soc = session.battery.seen_at = None
+        session.energy.comparison = type(session.energy.comparison)()
+        session.estimate = type(session.estimate)()
         session.energy.useful = type(session.energy.useful)()
         # The power of a car recognized later is not known until now.
         session.energy.unmeasured = session.energy.provided.kwh or 0.0

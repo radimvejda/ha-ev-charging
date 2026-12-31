@@ -14,6 +14,9 @@ from ..const import (
     CURRENT_EFFECT,
     FOLLOW_AFTER,
     FULL_USE_SHARE,
+    HIDDEN_PERCENT,
+    HOLD_VALUE,
+    LEAST_NEEDED_KWH,
     POWER_NOISE_SHARE,
     SHOWN_TIME_STEP,
     SHOWN_TIME_TOLERANCE,
@@ -27,14 +30,22 @@ class Forecast(Part):
     """Estimate the rest of a session from the newest data there are."""
 
     def observe(self, session: Session, now: datetime) -> None:
-        """Note a change of the state of charge and of the set current."""
-        battery = session.battery
-        stored, source = self._stored(session)
-        if (soc := self.manager.results.soc(session)) is not None and soc != battery.seen_soc:
-            battery.seen_soc, battery.stored_since = soc, 0.0
-        elif source == battery.stored_source:
-            battery.stored_since += max(0.0, stored - battery.stored)
-        battery.stored, battery.stored_source = stored, source
+        """Take over new data and count what has been provided since the last ones."""
+        battery, estimate = session.battery, session.estimate
+        car = self.cars.get(session.car_id or "")
+        soc = readings.number(self.hass, car.entities.get("soc")) if car else None
+        power = self._power(session, now) if session.state is SessionState.CHARGING else None
+        if power and estimate.at and timedelta(0) < now - estimate.at <= HOLD_VALUE:
+            provided = power * (now - estimate.at).total_seconds() / 3600
+            estimate.since_soc += provided
+            estimate.since_energy += provided
+        estimate.at = now
+        if soc is not None:
+            if soc != battery.seen_soc:
+                estimate.since_soc = 0.0
+            battery.seen_soc, battery.seen_at = soc, now
+        if session.energy.provided.kwh != estimate.energy:
+            estimate.energy, estimate.since_energy = session.energy.provided.kwh, 0.0
         self._observe_current(session, now)
 
     def _observe_current(self, session: Session, now: datetime) -> None:
@@ -86,41 +97,37 @@ class Forecast(Part):
             return by_car
         return rt.power_expected
 
-    def _stored(self, session: Session) -> tuple[float, str]:
-        """Return energy stored in the battery, not from the state of charge, and its source."""
-        useful, source = self.manager.results.useful_energy(session)
-        if useful is not None and source in ("counter", "power"):
-            return useful, source
-        provided = session.energy.provided.kwh or 0.0
-        return provided * self.manager.results.expected_share(session), "provided"
-
     def needed(self, session: Session) -> float | None:
-        """Return energy still needed from the charger in kWh."""
+        """Return energy still needed from the charger in kWh.
+
+        Between two readings it goes down by the power, so the expected end does not move with the clock. It is
+        never zero before the target is really reached.
+        """
         car, soc = self.cars.get(session.car_id or ""), self.manager.results.soc(session)
         needed: float | None = None
         if car and soc is not None and (capacity := self.manager.results.capacity(car)) > 0:
-            percent = capacity / 100
-            missing = max(0.0, (self.manager.targets.of_session(session) or 100) - soc) * percent
-            if missing:
-                missing = max(missing - self._stored_since(session, soc, percent), percent / 10)
-            needed = missing / self.manager.results.expected_share(session)
+            percent = capacity / 100 / self.manager.results.expected_share(session)
+            needed = max(0.0, (self.manager.targets.of_session(session) or 100) - soc) * percent
+            if needed:
+                needed = max(needed - self._since_soc(session, soc, percent), percent / 10)
         if session.target_energy:
             left = max(0.0, session.target_energy - (session.energy.provided.kwh or 0))
+            if left:
+                left = max(left - session.estimate.since_energy, min(left, LEAST_NEEDED_KWH))
             needed = left if needed is None else min(needed, left)
         return needed
 
-    def _stored_since(self, session: Session, soc: float, percent: float) -> float:
-        """Return energy stored since the state of charge changed, which it does not show in whole percents."""
+    def _since_soc(self, session: Session, soc: float, percent: float) -> float:
+        """Return energy provided since the state of charge changed, which it does not show."""
         if session.battery.seen_soc != soc:
             return 0.0
-        since = session.battery.stored_since
+        since, now = session.estimate.since_soc, dt_util.utcnow()
         sent = readings.telemetry_time(self.hass, self.cars[session.car_id or ""])
-        power = self.manager.results.useful_power(session.charger_id)
-        if sent is None or power is None:
+        if sent is None or (power := self._power(session, now)) is None:
             return since
-        # When the car sent the state of charge, it could hide one percent at most.
-        hours = max(0.0, (dt_util.utcnow() - sent).total_seconds() / 3600)
-        return min(since, percent + power * hours)
+        # When the car sent the state of charge, not much more than one percent could be hidden.
+        hours = max(0.0, (now - sent).total_seconds() / 3600)
+        return min(since, HIDDEN_PERCENT * percent + power * hours)
 
     def end(self, session: Session) -> datetime | None:
         """Return the exact expected end, None when it is not known."""

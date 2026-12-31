@@ -43,7 +43,7 @@ The **Charging status** of the car changes right after the start, and it says **
 | State of charge | **Added charge** | **Remaining charge** |
 | Time | **Charging time**, without breaks | **Remaining time** |
 
-What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging. Each is rounded on its own, so they may differ by a few minutes. Between two percents of the state of charge, the energy stored meanwhile is taken off. After a change of the current, the new power is estimated from it at once, until the charger or the car reports a new value, for 15 minutes at most.
+What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging. Each is rounded on its own, so they may differ by a few minutes. Between two readings, the time that has passed and the power are taken off, so the expected end does not move with the clock and nothing reaches zero before the target. After a change of the current, the new power is estimated from it at once, until the charger or the car reports a new value, for 15 minutes at most.
 
 **End session** stops charging and closes the session, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
 
@@ -115,6 +115,10 @@ Without the buttons of the car, everything goes through the charger. If the char
 
 A start from the integration waits at most 5 s for fresh data from the car before it turns the charger on. Data that come later are not lost: the state of charge at the start is corrected by the first fresh value within 5 minutes and 0.5 kWh.
 
+## Missing data
+
+When the state of charge disappears during charging, its last value is shown and used in estimates for 30 minutes. The last power is used for 15 minutes, or for 5 when the whole charger is not available. These values never start or stop charging and are not added to the measured energy.
+
 ## Fresh data from the car
 
 Many cars send their data rarely, so the integration presses their refresh button: on connection, at the start and at the end, regularly while charging (**Refresh car data while charging every** in the settings), and when the charger reports a start, an end or a noticeably different power. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. When the regular refresh is set to 0, changes of power are left out too.
@@ -156,7 +160,7 @@ A charger can be disconnected and used elsewhere, beyond the reach of Home Assis
 
 ## Energy from the charger and to the battery
 
-What the charger has provided is always more than what reaches the battery. Energy to the battery comes from the counter of the car; if it is missing, the power to the battery is added up. What the charger provided while the car did not send its power is added with the efficiency measured in the rest of the session. Without the power, or when more than half of it is missing or it makes no sense, the difference in the state of charge and the capacity is used. The method used is in the `source` attribute. When more energy would be stored than provided, the efficiency is not shown and does not enter the usual efficiency for estimates. With the state of charge in whole percents, the accuracy for a 60 kWh battery is roughly ±0.6 kWh, so for short sessions without the power of the car the efficiency is only indicative.
+What the charger has provided is always more than what reaches the battery. Energy to the battery comes from the counter of the car; if it is missing, the power to the battery is added up. What the charger provided while the car did not send its power is added with the efficiency measured in the rest of the session. Without the power, or when more than half of it is missing or it makes no sense, the difference in the state of charge and the capacity is used. The method used is in the `source` attribute. During charging, the efficiency is measured between steps of the counter of the charger, so that a late or coarse counter does not make it swing. It appears from 2 kWh, or from 10 kWh when only the state of charge is known. The record of a finished session has the ratio of the final totals. When more energy would be stored than provided, the efficiency is not shown and does not enter the usual efficiency for estimates. With the state of charge in whole percents, the accuracy for a 60 kWh battery is roughly ±0.6 kWh, so for short sessions without the power of the car the efficiency is only indicative.
 
 ## Faults
 

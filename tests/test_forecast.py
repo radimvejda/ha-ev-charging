@@ -123,7 +123,7 @@ async def test_silent_car_and_stale_percent(world):
         await world.wait(60)
         world.fresh("one")
     await world.settle()
-    assert m.forecast.needed(world.session()) == pytest.approx(30 * 0.4 / 0.9 - 0.4 / 0.9, abs=0.02)
+    assert m.forecast.needed(world.session()) == pytest.approx((30 - 1.5) * 0.4 / 0.9, abs=0.02)
     assert m.forecast.needed(world.session()) < needed
 
 
@@ -131,3 +131,99 @@ async def test_nothing_left(world):
     m = await _charging(world, soc=79)
     await world.wait(900)
     assert world.session() and m.forecast.shown_minutes(world.session()) == 5
+
+
+async def test_time_goes_on_without_any_data(world):
+    """Nothing comes for ten minutes, from the counter neither, so the end stays where it was."""
+    m = await _charging(world, car(drop=("battery_power",)), charger())
+    world.silent.add("button.one_poll")
+    end, minutes = m.forecast.end(world.session()), _minutes(m, world)
+    await world.wait(600)
+    assert abs((m.forecast.end(world.session()) - end).total_seconds()) < 30
+    assert _minutes(m, world) == pytest.approx(minutes - 10, abs=0.5)
+
+
+async def test_time_goes_on_with_a_target_in_energy(world):
+    """The counter moves once in five minutes."""
+    m = await world.setup(car(), charger())
+    await world.plug(None)
+    await world.act("start_charging", charger="A", guest=True, target_energy=5)
+    await world.charge(None, watts=6000)
+    await world.wait(10)
+    ends = []
+    for step in range(1, 9):
+        for _ in range(30):
+            await world.wait(10)
+            ends.append(m.forecast.end(world.session()))
+        world.set("sensor.a_energy", 100 + step * 0.5, unit_of_measurement="kWh")
+        await world.settle()
+    assert (max(ends) - min(ends)).total_seconds() < 90
+
+
+async def test_missing_state_of_charge(world):
+    """The last value is used for half an hour."""
+    m = await _charging(world)
+    session = world.session()
+    needed = m.forecast.needed(session)
+    world.set("sensor.one_soc", "unavailable")
+    await world.wait(600)
+    assert m.results.soc(session) == 50 and 0 < m.forecast.needed(session) < needed
+    await world.wait(1300)
+    assert world.session() is session
+    assert m.results.soc(session) is None and m.forecast.needed(session) is None
+
+
+async def test_kept_state_of_charge_does_not_end_charging(world):
+    """The kept value has reached the target, but only the energy provided may end charging without the car."""
+    m = await _charging(world)
+    session = world.session()
+    world.set("sensor.one_soc", "unavailable")
+    await world.settle()
+    session.battery.start_soc = 40
+    m.targets.async_set_for_car(world.id("ONE"), 50)
+    await world.wait(60)
+    assert m.results.soc(session) == 50
+    assert world.session() is session and session.progress.end_reason is None
+
+
+@pytest.mark.parametrize("lost", ["power", "charger"])
+async def test_missing_power(world, lost):
+    """The last power is used for 15 minutes, or for 5 when the whole charger is away; it is not measured."""
+    m = await _charging(world, car(drop=("battery_power",)), charger(only=("switch", "state", "power")))
+    session, a = world.session(), world.id("A")
+    delivered, minutes = session.energy.provided.kwh, _minutes(m, world)
+    world.set("sensor.a_power", "unavailable")
+    if lost == "charger":
+        world.set("sensor.a_state", "unavailable")
+    await world.wait(240)
+    assert m.results.provided_power(a) == 5.5
+    assert _minutes(m, world) == pytest.approx(minutes - 4, abs=0.5)
+    assert session.energy.provided.kwh == pytest.approx(delivered, abs=0.02)
+    await world.wait(120)
+    assert m.results.provided_power(a) == (5.5 if lost == "power" else None)
+    await world.wait(600)
+    assert m.results.provided_power(a) is None and m.forecast.end(session) is None
+
+
+async def test_steady_efficiency(hass, world):
+    """Real case: a counter in steps of five minutes that come two minutes late made it swing by 30 %."""
+    m = await _charging(world)
+    session, shown = world.session(), []
+    for step in range(1, 181):
+        await world.wait(30)
+        # Every five minutes the counter shows what was provided until two minutes before.
+        if step % 10 == 0:
+            world.set("sensor.a_energy", 100 + 5.5 * (step / 2) / 60, unit_of_measurement="kWh")
+            await world.settle()
+        if (value := session.energy.comparison.percent) is not None:
+            shown.append(value)
+        assert m.results.useful_energy(session)[1] == "power"
+    assert len(shown) > 100 and min(shown) >= 88 and max(shown) <= 92
+    # The record has the ratio of the final totals.
+    await world.act("stop_charging", charger="A")
+    await world.pause()
+    _watts(world, stored=0)
+    world.set("sensor.a_energy", 108.5, unit_of_measurement="kWh")
+    await world.finish()
+    record = m.store.history[-1]
+    assert record["efficiency"] == round(record["energy_useful"] / record["energy_provided"] * 100, 1)

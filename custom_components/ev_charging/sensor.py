@@ -23,7 +23,6 @@ from homeassistant.util import dt as dt_util
 from . import EVChargingConfigEntry, readings
 from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF
 from .display import rounded, shown
-from .engine.results import efficiency
 from .entity import EVEntity, SessionEntity
 from .holders import Holder, guest_chargers
 from .manager import ChargingManager
@@ -135,9 +134,7 @@ SESSION_SENSORS = (
         key="efficiency",
         native_unit_of_measurement=PERCENTAGE,
         suggested_display_precision=0,
-        value=lambda manager, session: efficiency(
-            session.energy.provided.kwh, manager.results.useful_energy(session)[0]
-        ),
+        value=lambda manager, session: session.energy.comparison.percent,
     ),
     SessionSensorDescription(
         key="energy_needed",

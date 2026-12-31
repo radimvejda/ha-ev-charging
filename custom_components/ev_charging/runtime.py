@@ -60,6 +60,9 @@ class ChargerRuntime:
     current_changed: datetime | None = None
     power_before: float = 0.0
     power_expected: float = 0.0
+    # The last measured power and when it was available last
+    power_known: float | None = None
+    power_known_at: datetime | None = None
     # The expected end and the remaining minutes as they are shown
     shown_end: datetime | None = None
     shown_minutes: float | None = None
@@ -115,6 +118,9 @@ class CarRuntime:
     fault_seen: bool = False
     fault_lost: bool = False
     last_poll: datetime | None = None
+    # The last measured power and when it was available last
+    power_known: float | None = None
+    power_known_at: datetime | None = None
     polling: bool = False
     # The car was asked to start before its charger was known.
     start_sent: datetime | None = None

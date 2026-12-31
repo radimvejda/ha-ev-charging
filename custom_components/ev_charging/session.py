@@ -12,7 +12,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from .const import EndReason, Origin, SessionState, Side, WaitReason
-from .metering import Energy
+from .metering import Comparison, Energy
 
 
 @dataclass(kw_only=True)
@@ -41,6 +41,8 @@ class SessionEnergy:
 
     provided: Energy = field(default_factory=Energy)
     useful: Energy = field(default_factory=Energy)
+    # Efficiency during charging
+    comparison: Comparison = field(default_factory=Comparison)
     # Energy provided while the power to the battery was not known
     unmeasured: float = 0.0
     # The counter of the charger was not available, and it is back but its growth is not judged yet
@@ -60,14 +62,23 @@ class Battery:
     start_soc_verified: bool = False
     end_soc: float | None = None
     end_soc_verified: bool = False
-    # The last state of charge and energy stored since it appeared
+    # The last state of charge and when it was available last
     seen_soc: float | None = None
-    stored_since: float = 0.0
-    # Energy stored in the whole session at the last look, and the way it was determined
-    stored: float = 0.0
-    stored_source: str | None = None
+    seen_at: datetime | None = None
     # State of charge of all cars at the start, for a car recognized later
     snapshots: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
+class Estimate:
+    """What has probably been provided since the last data, so that the expected end stays where it is."""
+
+    # When it was counted last
+    at: datetime | None = None
+    # Since the state of charge changed, and since the energy from the charger did
+    since_soc: float = 0.0
+    since_energy: float = 0.0
+    energy: float | None = None
 
 
 @dataclass(kw_only=True)
@@ -118,5 +129,6 @@ class Session:
     progress: Progress = field(default_factory=Progress)
     energy: SessionEnergy = field(default_factory=SessionEnergy)
     battery: Battery = field(default_factory=Battery)
+    estimate: Estimate = field(default_factory=Estimate)
     interruption: Interruption = field(default_factory=Interruption)
     sent: Sent = field(default_factory=Sent)
