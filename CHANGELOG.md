@@ -6,6 +6,12 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.18.0 (2026-12-31)
+
+### Added
+
+- A car is asked for fresh data also when its charger reports that charging started or stopped, or a noticeably different power, so that the values of both agree. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. With **Refresh car data while charging every** set to 0, changes of power are left out.
+
 ## 0.17.1 (2026-12-31)
 
 ### Changed

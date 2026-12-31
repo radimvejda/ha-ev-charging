@@ -216,6 +216,7 @@ class ChargingManager:
         self.closing.update(now)
         for charger_id in self.chargers:
             self.leftover.remember(charger_id)
+            self.telemetry.follow_charger(charger_id, now)
         self.power_limit.update_budget(now)
         for charger_id in self.chargers:
             self.current.sync(charger_id, now)

@@ -8,7 +8,16 @@ import asyncio
 from datetime import datetime, timedelta
 import logging
 
-from ..const import CONF_POLL_MINUTES, DEFAULT_POLL_MINUTES, IDENTIFY_POLL_INTERVAL
+from .. import readings
+from ..const import (
+    CONF_POLL_MINUTES,
+    DEFAULT_POLL_MINUTES,
+    FOLLOW_AFTER,
+    FOLLOW_POWER_INTERVAL,
+    FOLLOW_POWER_KW,
+    FOLLOW_POWER_SHARE,
+    IDENTIFY_POLL_INTERVAL,
+)
 from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
@@ -17,14 +26,14 @@ _LOGGER = logging.getLogger(__name__)
 class Telemetry(Part):
     """Press the refresh buttons of cars and update entities of chargers, not too often."""
 
-    def poll(self, car_id: str, now: datetime, force: bool = False) -> None:
-        """Ask one car for fresh data. A failure never affects other cars."""
+    def poll(self, car_id: str, now: datetime, force: bool = False) -> bool:
+        """Ask one car for fresh data. Return whether it was asked. A failure never affects other cars."""
         car, rt = self.cars[car_id], self.car_rt[car_id]
         if not car.has("force_poll") or rt.polling:
-            return
+            return False
         minimum = timedelta(seconds=10) if force else IDENTIFY_POLL_INTERVAL
         if rt.last_poll and now - rt.last_poll < minimum:
-            return
+            return False
         rt.last_poll = now
         rt.polling = True
 
@@ -38,6 +47,45 @@ class Telemetry(Part):
                 rt.polling = False
 
         self.manager.commands.run(poll(), f"poll {car.name}")
+        return True
+
+    def follow_charger(self, charger_id: str, now: datetime) -> None:
+        """Ask the car when its charger reports a start, an end or another power, so that both agree.
+
+        A charger may send values every few seconds. Small changes are left out, the others have to last for
+        a while, and one that comes too soon after the last request waits for its turn.
+        """
+        rt = self.charger_rt[charger_id]
+        ended = self.manager.closing.finishing_at(charger_id)
+        session = self.sessions.get(charger_id) or (ended[-1] if ended else None)
+        if session is None or session.car_id is None:
+            rt.followed_session = rt.changed_since = None
+            return
+        if rt.followed_session != session.id:
+            rt.followed_session, rt.changed_since = session.id, None
+            rt.followed_charging, rt.followed_power = False, 0.0
+        if not rt.charging_reported:
+            return  # the last fact is kept, nothing new is known
+        charging = bool(rt.charging)
+        measured = readings.power_kw(self.hass, self.chargers[charger_id].entities.get("power"))
+        power = rt.followed_power if measured is None else measured
+        started_or_ended = charging is not rt.followed_charging
+        noticeable = max(FOLLOW_POWER_KW, rt.followed_power * FOLLOW_POWER_SHARE)
+        if not started_or_ended and abs(power - rt.followed_power) < noticeable:
+            rt.changed_since = None
+            return
+        rt.changed_since = rt.changed_since or now
+        if now - rt.changed_since < FOLLOW_AFTER:
+            return
+        last = self.car_rt[session.car_id].last_poll
+        if not started_or_ended and (not self._interval() or (last and now - last < FOLLOW_POWER_INTERVAL)):
+            return
+        if self.poll(session.car_id, now):
+            rt.followed_charging, rt.followed_power, rt.changed_since = charging, power, None
+
+    def _interval(self) -> timedelta:
+        """Return how often cars are asked while charging, zero when they are not."""
+        return timedelta(minutes=float(self.options.get(CONF_POLL_MINUTES, DEFAULT_POLL_MINUTES)))
 
     def refresh_charger(self, charger_id: str, now: datetime, every: timedelta) -> None:
         """Ask the integration of a charger for fresh data. Those that only wait for them ignore it."""
@@ -67,7 +115,7 @@ class Telemetry(Part):
 
     def poll_regularly(self, now: datetime) -> None:
         """Ask cars while they charge, and shortly after something happened at a charger without a car."""
-        interval = timedelta(minutes=float(self.options.get(CONF_POLL_MINUTES, DEFAULT_POLL_MINUTES)))
+        interval = self._interval()
         for charger_id, rt in self.charger_rt.items():
             session = self.sessions.get(charger_id)
             if session and session.car_id and interval:

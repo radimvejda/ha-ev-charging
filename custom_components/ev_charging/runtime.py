@@ -49,6 +49,12 @@ class ChargerRuntime:
     # Old power of the charger and of the car; another one is measured now
     stale_power: float | None = None
     stale_car_power: float | None = None
+    # What the charger reported when the car was last asked for fresh data, in which session, and since when
+    # it reports something else
+    followed_session: str | None = None
+    followed_charging: bool = False
+    followed_power: float = 0.0
+    changed_since: datetime | None = None
     # When the charger was asked for fresh data
     refreshed_at: datetime | None = None
     command_at: datetime | None = None

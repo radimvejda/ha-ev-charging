@@ -129,6 +129,11 @@ TELEMETRY_SETTLE: Final = timedelta(seconds=30)
 REFUSE_FOR: Final = timedelta(hours=1)
 REFUSED_STARTS_REPORT: Final = 3
 IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
+# A car is asked for fresh data when its charger reports another power, after the change has settled.
+FOLLOW_AFTER: Final = timedelta(seconds=20)
+FOLLOW_POWER_INTERVAL: Final = timedelta(minutes=2)
+FOLLOW_POWER_KW: Final = 0.5
+FOLLOW_POWER_SHARE: Final = 0.1
 # Fresh state of charge is welcome, but a slow car must not delay the start; it is accepted later too.
 TELEMETRY_START_WAIT: Final = 5
 RECENT_TELEMETRY: Final = timedelta(minutes=2)

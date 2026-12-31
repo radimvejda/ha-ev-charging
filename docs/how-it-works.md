@@ -115,6 +115,12 @@ Without the buttons of the car, everything goes through the charger. If the char
 
 A start from the integration waits at most 5 s for fresh data from the car before it turns the charger on. Data that come later are not lost: the state of charge at the start is corrected by the first fresh value within 5 minutes and 0.5 kWh.
 
+## Fresh data from the car
+
+Many cars send their data rarely, so the integration presses their refresh button: on connection, at the start and at the end, regularly while charging (**Refresh car data while charging every** in the settings), and when the charger reports a start, an end or a noticeably different power. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. When the regular refresh is set to 0, changes of power are left out too.
+
+The values of the car and of the charger still need not be from the same moment. Some chargers send their data through a cloud many minutes late.
+
 ## End
 
 Reached target, stop, the switch turned off, a disconnected cable, completed charging, or a break longer than the set time (30 minutes by default). When the car stops sending data, the state of charge is estimated from the provided energy, so that charging does not stop late or not at all. A charger that reports the end while the integration itself suspends charging, for example to change phases, does not end the session.
