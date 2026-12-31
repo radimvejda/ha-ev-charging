@@ -59,11 +59,16 @@ class Observer(Part):
             if charging is not rt.charging:
                 rt.charging_since = now
             rt.charging = charging
-        if (power := readings.power_kw(self.hass, charger.entities.get("power"))) is not None:
+        power = readings.power_kw(self.hass, charger.entities.get("power"))
+        high = power is not None and self.manager.results.power_impossible(charger_id, power)
+        rt.power_high_since = (rt.power_high_since or now) if high else None
+        if (power := self.manager.results.reported_power(charger_id)) is not None and not (
+            high and power == rt.power_known
+        ):
             rt.power_known, rt.power_known_at = power, now
         if rt.charging:
             rt.provided_meter.add(self.manager.accounting.charger_energy(charger_id), now)
-            rt.trace.add_power(readings.power_kw(self.hass, charger.entities.get("power")), now)
+            rt.trace.add_power(power, now)
             rt.trace.add_energy(self.manager.accounting.charger_energy(charger_id), now)
         else:
             rt.trace.clear()

@@ -42,9 +42,9 @@ class Leftover(Part):
 
         The switch turned on again and a reported end are handled where the charger is observed.
         """
-        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        rt = self.charger_rt[charger_id]
         # Power that changes is measured now. An old value stays the same, also after an outage.
-        power = readings.power_kw(self.hass, charger.entities.get("power"))
+        power = self.manager.results.reported_power(charger_id)
         car = self.cars.get(self.manager.assigned_car(charger_id) or "")
         car_power = readings.power_kw(self.hass, car.entities.get("battery_power")) if car else None
         early = now - since < CLEAR_TIMEOUT

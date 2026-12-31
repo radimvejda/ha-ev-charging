@@ -66,6 +66,8 @@ class ChargerRuntime:
     # The last measured power and when it was available last
     power_known: float | None = None
     power_known_at: datetime | None = None
+    # Since when it has been more than the charger can give
+    power_high_since: datetime | None = None
     # The expected end and the remaining minutes as they are shown
     shown_end: datetime | None = None
     shown_minutes: float | None = None

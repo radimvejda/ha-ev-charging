@@ -17,6 +17,8 @@ So far the versions have only passed simulated tests, not operation with real de
 
 - The remaining time and the expected end were far too long when the charger reported less power than what reached the battery, for example because it counted one phase while the car used three. The power of the car is used then.
 - After the current was lowered, the remaining time did not change until a new power was reported, if the car took less than the most possible for the set phases. It now changes by the ratio of the currents when the car uses all it can.
+- A session waited 10 minutes for the last energy although the charger had reported the end at once with its final counter. It is now closed when the counter came together with the end, or was moving live until then, and has not changed for 2 minutes. A counter that comes once in several minutes is waited for as before.
+- A short reading of power above what the charger can give, for example 15 kW at 16 A, made the remaining time jump and was added to energy counted from power. The last credible power is used instead for up to 2 minutes. The limiter of total power still uses what the charger reports.
 - When the power of the charger was missing for a few seconds at the start of charging, the power calculated from a few steps of its counter was used, which could be far too high. The last power is now used for the first 2 minutes.
 
 ## 0.18.0 (2026-12-31)

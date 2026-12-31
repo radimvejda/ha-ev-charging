@@ -310,3 +310,26 @@ async def test_short_outage_of_power(world):
     world.set("sensor.a_power", "unknown")
     await world.wait(10)
     assert _minutes(m, world) == pytest.approx(minutes, abs=0.5)
+
+
+async def test_impossible_power(world):
+    """Real case: 14.9 kW for a few seconds from a charger with 11 kW, and 10 minutes left instead of 65."""
+    m = await _charging(
+        world, car(drop=("battery_power",)), charger(only=("switch", "state", "power", "current_limit"))
+    )
+    a, session = world.id("A"), world.session()
+    minutes, provided = _minutes(m, world), session.energy.provided.kwh
+    _watts(world, 14900)
+    await world.wait(10)
+    assert m.results.provided_power(a) == 5.5
+    assert _minutes(m, world) == pytest.approx(minutes, abs=0.5)
+    # The limiter must not overlook a real overload.
+    assert m.power_limit._session_power(session) == 14.9
+    await world.wait(90)
+    assert session.energy.provided.kwh - provided == pytest.approx(5.5 * 100 / 3600, abs=0.02)
+    # Power that lasts is real and the settings are wrong.
+    await world.wait(60)
+    assert m.results.provided_power(a) == 14.9
+    _watts(world, 5500)
+    await world.settle()
+    assert m.results.provided_power(a) == 5.5

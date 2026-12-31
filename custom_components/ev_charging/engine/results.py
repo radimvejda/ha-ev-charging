@@ -13,11 +13,13 @@ from ..const import (
     ASSUMED_EFFICIENCY,
     CREDIBLE_POWER_SHARE,
     GUEST_ID,
+    HIGHEST_POWER_SHARE,
     HOLD_POWER,
     HOLD_POWER_SHORT,
     LATE_ENERGY_KWH,
     PLAUSIBLE_EFFICIENCY,
     SHORT_OUTAGE,
+    VOLTAGE,
 )
 from ..holders import shown_session_of
 from ..metering import CounterPower
@@ -35,7 +37,7 @@ class Results(Part):
         charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
         if rt.stale_since and charger_id not in self.sessions:
             return 0.0
-        power = readings.power_kw(self.hass, charger.entities.get("power"))
+        power = self.reported_power(charger_id)
         if power is not None or rt.charging is None:
             return power
         if not rt.charging:
@@ -44,6 +46,26 @@ class Results(Part):
             return self._last_power(rt, rt)
         calculated = self._calculated(rt.provided_meter) if charger.has("energy_total") else None
         return self._last_power(rt, rt) if calculated is None else calculated
+
+    def reported_power(self, charger_id: str) -> float | None:
+        """Return power reported by the charger, without a short reading of more than it can give.
+
+        When such power lasts, it is the settings that are wrong, so it is believed.
+        """
+        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        power = readings.power_kw(self.hass, charger.entities.get("power"))
+        if power is None or not self.power_impossible(charger_id, power):
+            return power
+        lasts = rt.power_high_since and dt_util.utcnow() - rt.power_high_since >= HOLD_POWER_SHORT
+        return power if lasts else rt.power_known
+
+    def power_impossible(self, charger_id: str, power: float) -> bool:
+        """Return whether power is above the highest current of the charger on three phases."""
+        charger = self.chargers[charger_id]
+        if not (charger.has("current_limit") or charger.settings.get("max_current")):
+            return False
+        highest = self.manager.current.entity_range(charger_id)[1]
+        return power > highest * VOLTAGE * 3 / 1000 * HIGHEST_POWER_SHARE
 
     @staticmethod
     def _last_power(rt: ChargerRuntime, device: ChargerRuntime | CarRuntime) -> float | None:

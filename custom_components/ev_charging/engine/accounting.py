@@ -12,6 +12,7 @@ from .. import readings
 from ..baseline import start_of_growth
 from ..const import (
     CHARGING_POWER_KW,
+    COUNTER_LIVE,
     EFFICIENCY_LEAST_BY_SOC_KWH,
     EFFICIENCY_LEAST_KWH,
     GROWTH_WINDOW,
@@ -20,6 +21,7 @@ from ..const import (
     IDENTIFY_WINDOW,
     LATE_SOC,
     RECENT_TELEMETRY,
+    SAME_READING,
     SETTLE_SHORTEST,
     SETTLE_TIMEOUT,
     SHORT_OUTAGE,
@@ -104,14 +106,13 @@ class Accounting(Part):
 
     def add(self, session: Session, now: datetime) -> None:
         """Add energy, time and state of charge to a session."""
-        charger = self.chargers[session.charger_id]
         rt = self.charger_rt[session.charger_id]
         before = session.energy.provided.kwh or 0.0
         session.energy.provided.add_counter(self._counter_of(session, now), now)
         charging = rt.charging and not self.manager.closing.outdated(session)
         if session.progress.ended is None:
             session.energy.provided.add_power(
-                readings.power_kw(self.hass, charger.entities.get("power")) if charging else None, now
+                self.manager.results.reported_power(session.charger_id) if charging else None, now
             )
             if charging and session.progress.accounted_at:
                 seconds = (now - session.progress.accounted_at).total_seconds()
@@ -257,6 +258,22 @@ class Accounting(Part):
         updated = readings.power_time(self.hass, car)
         return None if updated and now - updated > TELEMETRY_STALE else power
 
+    def counted_to_the_end(self, session: Session) -> bool:
+        """Return whether the last value of the counter came right before the end, so that no other will come.
+
+        The charger itself has to report that it does not charge. Its counter came together with that, or it was
+        moving live until then. A counter that comes once in several minutes proves nothing.
+        """
+        provided, since = session.energy.provided, session.progress.quiet_since
+        if (last := provided.last_change) is None or since is None or last > since:
+            return False
+        if readings.charger_charging(self.hass, self.chargers[session.charger_id]) is not False:
+            return False
+        if since - last <= SAME_READING:
+            return True
+        previous = provided.previous_change
+        return previous is not None and since - last <= COUNTER_LIVE and last - previous <= COUNTER_LIVE
+
     def energy_verified(self, session: Session) -> bool:
         """Return whether the charger reported its counter after the end."""
         if session.energy.doubtful or session.energy.lost_at:
@@ -268,6 +285,8 @@ class Accounting(Part):
         since = session.progress.quiet_since
         if state is None or since is None:
             return False
+        if self.counted_to_the_end(session):
+            return True
         refreshed = self.charger_rt[charger.id].refreshed_at
         if refreshed and refreshed > since:
             # Our own request may have only written the old value again.

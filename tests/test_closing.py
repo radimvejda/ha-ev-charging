@@ -342,3 +342,57 @@ async def test_energy_still_flowing_with_the_switch_off(world):
         await world.settle()
     ((old),) = m.closing.finishing
     assert old.state == "stopping" and old.energy.provided.kwh == pytest.approx(2.6)
+
+
+async def _end_at_once(world, *steps, together=False):
+    """Stop a charger that reports the end at once; its counter moved these seconds before that."""
+    m = await _started(world)
+    await world.wait(300)
+    value = 101.0
+    for wait in steps:
+        _energy(world, value)
+        value = round(value + 0.01, 2)
+        await world.wait(wait)
+    if together:
+        _energy(world, value)
+    await world.act("stop_charging", charger="A")
+    await world.pause()
+    return m
+
+
+@pytest.mark.parametrize(("steps", "together"), [((10,) * 6, False), ((300,), True)])
+async def test_final_counter_came_with_the_end(world, steps, together):
+    """Real case: live data until the end, and then ten minutes of waiting for nothing."""
+    m = await _end_at_once(world, *steps, together=together)
+    await world.wait(60)
+    world.fresh("one")
+    assert not m.store.history
+    await world.wait(80)
+    (record,) = m.store.history
+    assert record["energy_provided_verified"] and record["energy_provided"] == (1.01 if together else 1.05)
+
+
+async def test_counter_in_steps_is_waited_for(world):
+    """A step a minute before the end says nothing about the energy after it."""
+    m = await _end_at_once(world, 300, 300, 50)
+    world.fresh("one")
+    await world.wait(270)
+    assert not m.store.history
+    _energy(world, 101.9)
+    await world.wait(130)
+    (record,) = m.store.history
+    assert record["energy_provided"] == 1.9 and record["energy_provided_verified"]
+
+
+async def test_live_counter_of_a_silent_charger(world):
+    """Without a report of the end from the charger itself, the counter is not known to be final."""
+    m = await _started(world, car(), charger(only=("switch", "energy_total")))
+    await world.wait(300)
+    for step in range(6):
+        _energy(world, round(101 + step / 100, 2))
+        await world.wait(10)
+    await world.act("stop_charging", charger="A")
+    await world.pause()
+    world.fresh("one")
+    await world.wait(300)
+    assert not m.store.history

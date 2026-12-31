@@ -20,6 +20,7 @@ class Energy:
     integral: float = 0.0
     last_value: float | None = None
     last_change: datetime | None = None
+    previous_change: datetime | None = None
     last_power_at: datetime | None = None
 
     def add_counter(self, value: float | None, now: datetime) -> None:
@@ -36,7 +37,7 @@ class Energy:
             if delta <= 50 * hours + 1:
                 self.counter += delta
         self.last_value = value
-        self.last_change = now
+        self.previous_change, self.last_change = self.last_change, now
 
     def add_power(self, power: float | None, now: datetime) -> bool:
         """Integrate power; long gaps are skipped rather than guessed. Return whether time was covered."""

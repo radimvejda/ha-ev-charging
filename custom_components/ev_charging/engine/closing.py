@@ -206,7 +206,7 @@ class Closing(Part):
         # A repeated value may be only another entity of the device, so a change is needed.
         return bool(
             provided.last_change
-            and provided.last_change > counter_since
+            and (provided.last_change > counter_since or self.manager.accounting.counted_to_the_end(session))
             and now - provided.last_change >= COUNTER_SETTLED
         )
 

@@ -208,6 +208,8 @@ def test_every_field_is_converted():
     # Fields added since then
     del stored["estimate"], stored["energy"]["comparison"]
     del stored["battery"]["seen_soc"], stored["battery"]["seen_at"]
+    for side in ("provided", "useful"):
+        del stored["energy"][side]["previous_change"]
     assert stored == grouped
     assert sum(
         len(v) if k in ("progress", "energy", "battery", "interruption", "sent") else 1

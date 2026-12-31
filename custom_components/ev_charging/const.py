@@ -153,6 +153,8 @@ HOLD_VALUE: Final = timedelta(minutes=30)
 HOLD_POWER: Final = timedelta(minutes=15)
 # A power that is missing this shortly is still better than the one from the counter.
 HOLD_POWER_SHORT: Final = timedelta(minutes=2)
+# More than the highest current on three phases, with a tolerance for voltage, is a wrong reading if it is short.
+HIGHEST_POWER_SHARE: Final = 1.15
 # The same after some requests for data from the car were not answered
 HOLD_REQUESTS: Final = 3
 HOLD_VALUE_LEAST: Final = timedelta(minutes=10)
@@ -184,6 +186,8 @@ SETTLE_TIMEOUT: Final = timedelta(minutes=10)
 SETTLE_SHORTEST: Final = timedelta(seconds=30)
 # The counter of a charger is final when it moved after the end and then stayed for this long.
 COUNTER_SETTLED: Final = timedelta(minutes=2)
+# A counter that moves at least this often is live, so its value from right before the end is the last one.
+COUNTER_LIVE: Final = timedelta(seconds=60)
 # Growth of the counter belongs to charging that is noticed at most this much later.
 GROWTH_WINDOW: Final = timedelta(minutes=10)
 # In the history, a counter that did not move for this long was at rest.

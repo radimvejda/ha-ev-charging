@@ -119,6 +119,8 @@ A start from the integration waits at most 5 s for fresh data from the car befor
 
 When the state of charge disappears during charging, its last value is shown and used in estimates for three intervals between requests for data from the car (15 minutes by default), at least for 10 minutes. When the car is not asked, it is 30 minutes. The last power is used for 15 minutes, or for 5 when the whole charger is not available. These values never start or stop charging and are not added to the measured energy.
 
+A power above the highest current of the charger on three phases, with a tolerance of 15 %, is left out when it lasts less than 2 minutes, and the last credible one is used. When it lasts longer, it is believed. The limiter of total power always uses what the charger reports.
+
 More power cannot reach the battery than the charger provides. When a new value from the car says so, the charger is wrong or late, and the remaining time and the expected end are calculated from the power of the car. Power and energy of the charger are still shown as it reports them. When the car has stored clearly more energy in a whole session than the charger reports, a message appears in **Settings → Repairs**. A usual cause is a charger that calculates power from a wrong number of phases.
 
 ## Fresh data from the car
@@ -139,7 +141,7 @@ The end has steps, and the status is **Finishing** until the last one:
 
 1. The target is reached or somebody presses stop. The integration turns charging off, energy is still counted.
 2. The charger or the car reports that charging has stopped, whichever comes first. The power to the battery dropping to zero counts too. This is the end time of the session; if the charger still reports charging then although its switch is off, the end is the time the switch turned off. After 5 minutes, the switch being off is enough. When neither confirms it, turning off is repeated and the session stays open.
-3. The session is closed once both the car and the charger have sent new data, 10 minutes after charging stopped at the latest. While the charger still reports charging, its data are old and the session waits for the new ones without a limit; the 10 minutes begin when the charger reports the end. When the charger is not available for 5 minutes, the session is closed with the last known data. Only then it goes to the history and the notification is sent. Many chargers report their counter only once in several minutes, so energy that comes late is not lost.
+3. The session is closed once both the car and the charger have sent new data, 10 minutes after charging stopped at the latest. While the charger still reports charging, its data are old and the session waits for the new ones without a limit; the 10 minutes begin when the charger reports the end. When the charger is not available for 5 minutes, the session is closed with the last known data. Only then it goes to the history and the notification is sent. Many chargers report their counter only once in several minutes, so energy that comes late is not lost. When the charger reports the end at once and its counter came with it, or was moving live until then, that value is the last one, and the session is closed after 2 minutes without a change.
 
 When the data do not come in time, the last known ones are used and `energy_provided_verified` in the record is `false`. New charging closes the previous session at once and is always a new session, except for breaks made by the integration itself, for example to change phases.
 
