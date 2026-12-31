@@ -194,7 +194,7 @@ A fault takes precedence over other states. The integration does not replace the
 The phases, the highest charging power and the highest charging current of a car limit the charger while the car is in its session. The lower one of the highest current and the highest power divided by voltage and phases applies. Makers round the power, so 11 kW on three phases still means 16 A.
 
 - Where control of the current is allowed, a higher current is lowered before the start, and also when a car is recognized during charging. The **Requested current** cannot be set above the limit in the session.
-- Where control of phases is allowed, phases the car does not have are lowered before the start. Charging that is already running is not interrupted for it, because such a car takes no more anyway. It is interrupted only when even the lowest current on the present phases is above the highest power.
+- Where control of phases is allowed, phases the car does not have are lowered before the start. A car with two phases keeps three at the charger, because one would halve its power. Charging that is already running is not interrupted for it, because such a car takes no more anyway. It is interrupted only when even the lowest current on the present phases is above the highest power.
 - When the limit is below the lowest current of the charger, the lowest one is set and the car limits itself.
 - After the session the original current and phases return, unless you have changed them yourself meanwhile. Phases return only when nothing is charging.
 - Without control, the limits are used in calculations and in the total limit only. They do not apply to a guest.

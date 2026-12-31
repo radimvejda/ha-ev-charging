@@ -6,7 +6,7 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
-## 0.20.0 (unreleased)
+## 0.20.0 (2026-12-31)
 
 ### Changed
 
