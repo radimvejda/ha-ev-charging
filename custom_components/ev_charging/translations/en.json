@@ -967,6 +967,10 @@
     "guest_not_stopped": {
       "title": "{charger}: a forbidden guest is charging",
       "description": "The car at {charger} could not be assigned and guests are not allowed, but the charger cannot be turned off from Home Assistant. Stop charging by hand, or select the car."
+    },
+    "energy_too_low": {
+      "title": "{charger} reports less energy than the car has stored",
+      "description": "For the last charging, {charger} reports {provided} kWh, but according to the car {stored} kWh reached the battery. That is not possible. Check the number of phases set in the charger, and the entities with power and energy, including their units, at both the charger and the car. This message disappears after a session in which the values agree."
     }
   },
   "services": {

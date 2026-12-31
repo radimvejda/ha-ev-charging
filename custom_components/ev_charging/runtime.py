@@ -60,6 +60,9 @@ class ChargerRuntime:
     current_changed: datetime | None = None
     power_before: float = 0.0
     power_expected: float = 0.0
+    # The last reading of the power of the car, and whether it was more than the charger can have provided
+    power_compared: tuple[object, ...] | None = None
+    power_wrong: bool = False
     # The last measured power and when it was available last
     power_known: float | None = None
     power_known_at: datetime | None = None

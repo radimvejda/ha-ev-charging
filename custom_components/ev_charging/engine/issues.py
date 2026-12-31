@@ -11,16 +11,22 @@ from ..const import DOMAIN
 from ..models import Charger
 
 
-def report(hass: HomeAssistant, charger: Charger, key: str) -> None:
+def report(
+    hass: HomeAssistant,
+    charger: Charger,
+    key: str,
+    severity: ir.IssueSeverity = ir.IssueSeverity.ERROR,
+    **values: str,
+) -> None:
     """Report a problem of a charger."""
     ir.async_create_issue(
         hass,
         DOMAIN,
         f"{key}_{charger.id}",
         is_fixable=False,
-        severity=ir.IssueSeverity.ERROR,
+        severity=severity,
         translation_key=key,
-        translation_placeholders={"charger": charger.name},
+        translation_placeholders={"charger": charger.name, **values},
     )
 
 

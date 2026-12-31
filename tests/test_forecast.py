@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The remaining time and the expected end."""
 
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 import pytest
 
@@ -228,3 +229,84 @@ async def test_steady_efficiency(hass, world):
     await world.finish()
     record = m.store.history[-1]
     assert record["efficiency"] == round(record["energy_useful"] / record["energy_provided"] * 100, 1)
+
+
+async def test_charger_that_counts_one_phase(hass, world):
+    """Real case: the charger reported a third of the power, so 65 minutes were expected instead of 22."""
+    world.set("number.a_limit", 10, min=8, max=16, step=1)
+    world.set("sensor.one_soc", 75)
+    m = await world.setup(car(capacity=43.2), charger())
+    m.targets.async_set_for_car(world.id("ONE"), 80)
+    await world.plug()
+    await world.act("start_charging", charger="A")
+    await world.charge(watts=2204)
+    _watts(world, stored=5800)
+    world.fresh("one")
+    await world.wait(30)
+    session = world.session()
+    assert _minutes(m, world) == pytest.approx(22, abs=1)
+    assert m.results.provided_power(world.id("A")) == 2.204
+    # A lower current makes it longer at once, and the wrong power reported then changes nothing.
+    world.silent.add("button.one_poll")
+    before = _minutes(m, world)
+    _set_current(world, 8)
+    await world.settle()
+    assert _minutes(m, world) == pytest.approx(before * 10 / 8, abs=0.3)
+    _watts(world, 1800)
+    await world.wait(40)
+    assert _minutes(m, world) == pytest.approx(before * 10 / 8 - 0.7, abs=0.5)
+    _watts(world, stored=4900)
+    world.fresh("one")
+    for _ in range(4):
+        await world.wait(240)
+        world.fresh("one")
+    world.set("sensor.one_soc", 79)
+    await world.settle()
+    issue = ("ev_charging", f"energy_too_low_{world.id('A')}")
+    assert _minutes(m, world) < 10 and not ir.async_get(hass).async_get_issue(*issue)
+    world.set("sensor.a_energy", 100.6, unit_of_measurement="kWh")
+    await world.act("stop_charging", charger="A")
+    _watts(world, stored=0)
+    await world.pause()
+    await world.wait(20)
+    world.set("sensor.a_energy", 100.7, unit_of_measurement="kWh")
+    world.fresh("one")
+    await world.finish()
+    assert m.store.history[-1]["session_id"] == session.id
+    assert ir.async_get(hass).async_get_issue(*issue)
+
+
+async def test_lower_power_of_the_charger_is_believed(world):
+    """The car does not know yet that the power has dropped, so its older value proves nothing."""
+    m = await _charging(world)
+    world.silent.add("button.one_poll")
+    _watts(world, 3000)
+    await world.wait(60)
+    assert m.forecast._power(world.session(), dt_util.utcnow()) == 3
+    # The car still says the same in a new message.
+    world.fresh("one")
+    await world.settle()
+    assert m.forecast._power(world.session(), dt_util.utcnow()) == pytest.approx(5.5)
+
+
+async def test_lower_current_of_a_car_with_one_phase(world):
+    """The phases of the car are not known, and the car sends no power."""
+    m = await _charging(world, car(drop=("battery_power",)), charger(), amps=10)
+    _watts(world, 2200)
+    await world.wait(10)
+    before = _minutes(m, world)
+    _set_current(world, 8)
+    await world.settle()
+    assert _minutes(m, world) == pytest.approx(before * 10 / 8, rel=0.02)
+
+
+async def test_short_outage_of_power(world):
+    """Late steps of the counter would give a much higher power than the real one."""
+    m = await _charging(world, car(drop=("battery_power",)), charger())
+    for value in (100.5, 101.2):
+        world.set("sensor.a_energy", value, unit_of_measurement="kWh")
+        await world.wait(65)
+    minutes = _minutes(m, world)
+    world.set("sensor.a_power", "unknown")
+    await world.wait(10)
+    assert _minutes(m, world) == pytest.approx(minutes, abs=0.5)

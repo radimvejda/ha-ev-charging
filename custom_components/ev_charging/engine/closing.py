@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from homeassistant.helpers.issue_registry import IssueSeverity
+
 from .. import readings
 from ..const import (
     CHARGING_POWER_KW,
@@ -17,9 +19,12 @@ from ..const import (
     SETTLE_SHORTEST,
     SETTLE_TIMEOUT,
     SHORT_OUTAGE,
+    WRONG_ENERGY_KWH,
+    WRONG_ENERGY_SHARE,
     SessionState,
 )
 from ..session import Session
+from . import issues
 from .part import Part
 
 
@@ -212,6 +217,25 @@ class Closing(Part):
                 self.manager.accounting.add(old, now)
                 self._finish(old, now)
 
+    def _check_energy(self, session: Session) -> None:
+        """Report a charger that says it provided less than the car stored, which is not possible."""
+        useful, provided = session.energy.useful, session.energy.provided.kwh
+        stored = useful.counter if useful.last_value is not None else useful.integral
+        charger = self.chargers.get(session.charger_id)
+        if charger is None or provided is None or not self.manager.accounting.energy_verified(session):
+            return
+        if stored > provided * WRONG_ENERGY_SHARE + WRONG_ENERGY_KWH:
+            issues.report(
+                self.hass,
+                charger,
+                "energy_too_low",
+                IssueSeverity.WARNING,
+                provided=f"{provided:.1f}",
+                stored=f"{stored:.1f}",
+            )
+        elif stored > WRONG_ENERGY_KWH:
+            issues.clear(self.hass, charger.id, "energy_too_low")
+
     def _finish(self, session: Session, now: datetime) -> None:
         """Write a session to the history. One in which nothing was charged is dropped."""
         self.store.settling.remove(session)
@@ -224,6 +248,7 @@ class Closing(Part):
         if session.progress.charging_started is None:
             self.store.save()
             return
+        self._check_energy(session)
         record = self.manager.results.describe(session)
         self.store.add_history(record)
         self.hass.bus.async_fire(EVENT_SESSION_FINISHED, record)

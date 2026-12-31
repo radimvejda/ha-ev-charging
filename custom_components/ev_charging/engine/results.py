@@ -14,6 +14,7 @@ from ..const import (
     CREDIBLE_POWER_SHARE,
     GUEST_ID,
     HOLD_POWER,
+    HOLD_POWER_SHORT,
     LATE_ENERGY_KWH,
     PLAUSIBLE_EFFICIENCY,
     SHORT_OUTAGE,
@@ -39,6 +40,8 @@ class Results(Part):
             return power
         if not rt.charging:
             return 0.0 if charger.has("energy_total") else None
+        if rt.power_known_at and dt_util.utcnow() - rt.power_known_at <= HOLD_POWER_SHORT:
+            return self._last_power(rt, rt)
         calculated = self._calculated(rt.provided_meter) if charger.has("energy_total") else None
         return self._last_power(rt, rt) if calculated is None else calculated
 
@@ -84,6 +87,8 @@ class Results(Part):
         if not device.has("energy_total"):
             return "power"
         rt = self.charger_rt[charger_id]
+        if not useful and rt.power_known_at and dt_util.utcnow() - rt.power_known_at <= HOLD_POWER_SHORT:
+            return "power"
         calculated = self._calculated(rt.useful_meter if useful else rt.provided_meter)
         return "power" if rt.charging and calculated is None and device.has(key) else "counter"
 

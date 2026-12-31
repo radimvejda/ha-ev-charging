@@ -967,6 +967,10 @@
     "guest_not_stopped": {
       "title": "{charger}: nabíjí se nepovolený host",
       "description": "Vozidlo na nabíječce {charger} se nepodařilo přiřadit a host není povolený. Nabíječku ale nejde z Home Assistantu vypnout. Zastav nabíjení ručně, nebo vyber vozidlo."
+    },
+    "energy_too_low": {
+      "title": "{charger}: nabíječka hlásí méně energie, než přijalo vozidlo",
+      "description": "Za poslední nabíjení nabíječka {charger} uvádí {provided} kWh, ale do baterie podle vozidla přišlo {stored} kWh. To není možné. Zkontroluj počet fází nastavený v nabíječce a entity s výkonem a energií, případně jejich jednotky, u nabíječky i u vozidla. Zpráva zmizí po nabíjení, ve kterém budou hodnoty odpovídat."
     }
   },
   "services": {

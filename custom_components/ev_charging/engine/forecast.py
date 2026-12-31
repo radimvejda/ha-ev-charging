@@ -17,9 +17,11 @@ from ..const import (
     HIDDEN_PERCENT,
     HOLD_VALUE,
     LEAST_NEEDED_KWH,
+    MOST_USEFUL_SHARE,
     POWER_NOISE_SHARE,
     SHOWN_TIME_STEP,
     SHOWN_TIME_TOLERANCE,
+    VOLTAGE,
     SessionState,
 )
 from ..session import Session
@@ -31,6 +33,7 @@ class Forecast(Part):
 
     def observe(self, session: Session, now: datetime) -> None:
         """Take over new data and count what has been provided since the last ones."""
+        self._compare_powers(session)
         battery, estimate = session.battery, session.estimate
         car = self.cars.get(session.car_id or "")
         soc = readings.number(self.hass, car.entities.get("soc")) if car else None
@@ -64,17 +67,52 @@ class Forecast(Part):
             highest = self.manager.phases.kw_per_amp(charger_id)
             if before > old * highest * (1 + POWER_NOISE_SHARE):
                 return  # measured with the new current already
-            expected = before
-            if present < old:
+            limit = self.manager.current.car_amps(charger_id)
+            used, usable = min(old, limit or old), min(present, limit or present)
+            if self._uses_all(charger_id, before, used):
+                expected = before * usable / used
+            else:
+                # A car that did not use all it could will not use more.
                 expected = min(before, present * highest)
-            # A car that did not use all it could will not use more.
-            elif self.manager.phases.present(charger_id) is None or before >= old * highest * FULL_USE_SHARE:
-                usable = min(present, self.manager.current.car_amps(charger_id) or present)
-                expected = max(before, before * usable / old)
             # Compared with what the charger reports, which may still be from before an earlier change
             reported = self.manager.results.provided_power(charger_id)
             rt.power_before = before if reported is None else reported
             rt.power_expected, rt.current_changed = expected, now
+
+    def _uses_all(self, charger_id: str, power: float, amps: float) -> bool:
+        """Return whether a car takes all the current it can. It may use one phase although more are set."""
+        if self.manager.phases.present(charger_id) is None:
+            return True
+        if power >= amps * self.manager.phases.kw_per_amp(charger_id) * FULL_USE_SHARE:
+            return True
+        return FULL_USE_SHARE <= power / (amps * VOLTAGE / 1000) <= 1 + POWER_NOISE_SHARE
+
+    def _compare_powers(self, session: Session) -> None:
+        """Note whether the car stores more than the charger says it provides, which is not possible.
+
+        They are compared only when the car sends a new value. Later the charger may already report another power
+        that the car does not know about.
+        """
+        rt, car = self.charger_rt[session.charger_id], self.cars.get(session.car_id or "")
+        power = readings.power_kw(self.hass, car.entities.get("battery_power")) if car else None
+        if car is None or power is None or not rt.charging:
+            return
+        reading = (session.id, power, readings.power_time(self.hass, car))
+        if reading != rt.power_compared:
+            rt.power_compared = reading
+            rt.power_wrong = self._too_much(
+                abs(power), self.manager.results.provided_power(session.charger_id)
+            )
+
+    @staticmethod
+    def _too_much(useful: float | None, provided: float | None) -> bool:
+        """Return whether more power reaches the battery than what the charger provides."""
+        return bool(
+            useful
+            and provided is not None
+            and useful >= CHARGING_POWER_KW
+            and useful > provided * MOST_USEFUL_SHARE
+        )
 
     def _power(self, session: Session, now: datetime) -> float | None:
         """Return the power with which charging will go on."""
@@ -84,11 +122,17 @@ class Forecast(Part):
             results.useful_power(session.charger_id),
         )
         by_car = useful / results.expected_share(session) if useful else None
-        if measured is None:
+        wrong = rt.power_wrong and self._too_much(useful, measured) and self._car_is_fresh(session, now)
+        if measured is None or wrong:
             measured = by_car
         if rt.current_changed is None or now - rt.current_changed >= CURRENT_EFFECT:
             return measured
-        if measured is not None and (abs(measured - rt.power_expected) <= abs(measured - rt.power_before)):
+        # A wrong power of the charger cannot tell that the current has changed.
+        if (
+            measured is not None
+            and not wrong
+            and abs(measured - rt.power_expected) <= abs(measured - rt.power_before)
+        ):
             return measured
         # The car may know sooner than the charger.
         car = self.cars.get(session.car_id or "")
@@ -96,6 +140,12 @@ class Forecast(Part):
         if by_car and sent and sent >= rt.current_changed + FOLLOW_AFTER:
             return by_car
         return rt.power_expected
+
+    def _car_is_fresh(self, session: Session, now: datetime) -> bool:
+        """Return whether the power sent by the car can still be used."""
+        car = self.cars[session.car_id or ""]
+        sent = readings.power_time(self.hass, car)
+        return sent is not None and now - sent <= self.manager.telemetry.valid_for(car)
 
     def needed(self, session: Session) -> float | None:
         """Return energy still needed from the charger in kWh.

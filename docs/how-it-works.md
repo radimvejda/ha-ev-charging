@@ -119,6 +119,8 @@ A start from the integration waits at most 5 s for fresh data from the car befor
 
 When the state of charge disappears during charging, its last value is shown and used in estimates for three intervals between requests for data from the car (15 minutes by default), at least for 10 minutes. When the car is not asked, it is 30 minutes. The last power is used for 15 minutes, or for 5 when the whole charger is not available. These values never start or stop charging and are not added to the measured energy.
 
+More power cannot reach the battery than the charger provides. When a new value from the car says so, the charger is wrong or late, and the remaining time and the expected end are calculated from the power of the car. Power and energy of the charger are still shown as it reports them. When the car has stored clearly more energy in a whole session than the charger reports, a message appears in **Settings → Repairs**. A usual cause is a charger that calculates power from a wrong number of phases.
+
 ## Fresh data from the car
 
 Many cars send their data rarely, so the integration presses their refresh button: on connection, at the start and at the end, regularly while charging (**Refresh car data while charging every** in the settings), and when the charger reports a start, an end or a noticeably different power. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. When the regular refresh is set to 0, changes of power are left out too.

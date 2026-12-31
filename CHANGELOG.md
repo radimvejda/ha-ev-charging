@@ -11,6 +11,13 @@ So far the versions have only passed simulated tests, not operation with real de
 ### Added
 
 - **Refresh data** of a charger, an optional button, script or switch that makes the charger send fresh data, live for a while or once. It is used 20 seconds after the start of a session and of charging, after a change of the current or phases, and at the end. It is repeated every 2 minutes while the start of charging has not been reported, and at the end until the session is closed. A switch is turned on whatever state it shows, and turned off after 3 minutes, or after the session is closed, if it does not return to off or unknown by itself. A switch that was on before stays on. The entity that starts or stops charging is refused in this field.
+- A message in Repairs when a charger reports clearly less energy for a session than the car has stored, which is not possible. It disappears after a session in which the values agree.
+
+### Fixed
+
+- The remaining time and the expected end were far too long when the charger reported less power than what reached the battery, for example because it counted one phase while the car used three. The power of the car is used then.
+- After the current was lowered, the remaining time did not change until a new power was reported, if the car took less than the most possible for the set phases. It now changes by the ratio of the currents when the car uses all it can.
+- When the power of the charger was missing for a few seconds at the start of charging, the power calculated from a few steps of its counter was used, which could be far too high. The last power is now used for the first 2 minutes.
 
 ## 0.18.0 (2026-12-31)
 

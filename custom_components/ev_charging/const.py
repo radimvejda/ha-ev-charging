@@ -140,12 +140,19 @@ CURRENT_EFFECT: Final = timedelta(minutes=15)
 # Share of the set current above which a car uses all of it
 FULL_USE_SHARE: Final = 0.85
 POWER_NOISE_SHARE: Final = 0.1
+# More than this share of the power of the charger cannot reach the battery, so the charger is wrong.
+MOST_USEFUL_SHARE: Final = 1.05
+# After a session, a charger is reported when the car stored this much more than it says it provided.
+WRONG_ENERGY_SHARE: Final = 1.15
+WRONG_ENERGY_KWH: Final = 0.3
 # How many percent a fresh state of charge may be behind
 HIDDEN_PERCENT: Final = 1.5
 LEAST_NEEDED_KWH: Final = 0.05
 # How long the last value of an entity that is not available is used in estimates and shown
 HOLD_VALUE: Final = timedelta(minutes=30)
 HOLD_POWER: Final = timedelta(minutes=15)
+# A power that is missing this shortly is still better than the one from the counter.
+HOLD_POWER_SHORT: Final = timedelta(minutes=2)
 # The same after some requests for data from the car were not answered
 HOLD_REQUESTS: Final = 3
 HOLD_VALUE_LEAST: Final = timedelta(minutes=10)
