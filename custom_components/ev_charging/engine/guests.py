@@ -34,6 +34,7 @@ class Guests(Part):
         )
 
     def check(self, charger: Charger) -> None:
+        """Refuse a guest where guests are forbidden."""
         if not charger.guest_allowed:
             raise charger_error("guest_forbidden", charger)
 
@@ -62,6 +63,7 @@ class Guests(Part):
         return True
 
     def forget_refusal(self, charger_id: str) -> None:
+        """Withdraw the refusal of a guest, with everything reported about it."""
         self.charger_rt[charger_id].refused_starts = 0
         self.charger_rt[charger_id].refused_at = None
         if self.store.refused.pop(charger_id, None):

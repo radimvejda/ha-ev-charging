@@ -17,7 +17,7 @@ from custom_components.ev_charging.form_sections import (
     CAR_SECTIONS,
     CHARGER_SECTIONS,
     OPTION_SECTIONS,
-    nest,
+    section_of,
 )
 
 STATES = {
@@ -255,6 +255,14 @@ def offered(schema):
             str(key): key.default() for key in part.schema.schema if not str(key).endswith(("_id", "_add"))
         }
         for name, part in schema.schema.items()
+    }
+
+
+def nest(sections, values):
+    """Return flat values in the shape in which the form sends them."""
+    result = {key: value for key, value in values.items() if not section_of(sections, key)}
+    return result | {
+        name: {key: values[key] for key in names if key in values} for name, names in sections.items()
     }
 
 

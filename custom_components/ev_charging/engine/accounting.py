@@ -32,9 +32,11 @@ class Accounting(Part):
     """Measure sessions."""
 
     def charger_energy(self, charger_id: str) -> float | None:
+        """Return the counter of a charger in kWh."""
         return readings.energy_kwh(self.hass, self.chargers[charger_id].entities.get("energy_total"))
 
     def car_energy(self, car_id: str) -> float | None:
+        """Return the counter of energy to the battery in kWh."""
         return readings.energy_kwh(self.hass, self.cars[car_id].entities.get("energy_total"))
 
     def start_from_rest(self, session: Session, now: datetime) -> None:
@@ -55,6 +57,7 @@ class Accounting(Part):
 
     @staticmethod
     def _begin_earlier(session: Session, began: datetime, energy: float, now: datetime) -> None:
+        """Move the start of a session back and add what was delivered since then."""
         session.began = began
         session.provided.counter += energy
         session.charging_seconds += (now - began).total_seconds()

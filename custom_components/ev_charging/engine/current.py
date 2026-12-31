@@ -97,6 +97,13 @@ class Current(Part):
                 session.charger_id
             )
 
+    def take_over(self, session: Session, current: float, now: datetime) -> None:
+        """Note the current that is sent together with the start of charging."""
+        rt = self.charger_rt[session.charger_id]
+        self.remember_original(session)
+        rt.restoring = None
+        rt.limit_sent, rt.limit_changed, rt.limit_accepted = current, now, False
+
     def controlled(self, charger_id: str) -> bool:
         """Return whether the current is set by the integration, for the total limit or for the car."""
         return charger_id in self.sessions and (
@@ -176,6 +183,7 @@ class Current(Part):
         self.send(charger_id, wanted, now)
 
     def send(self, charger_id: str, current: float, now: datetime) -> None:
+        """Set the current in the charger and expect it to be confirmed."""
         rt = self.charger_rt[charger_id]
         rt.limit_sent, rt.limit_changed, rt.limit_accepted = current, now, False
         self.manager.commands.run(

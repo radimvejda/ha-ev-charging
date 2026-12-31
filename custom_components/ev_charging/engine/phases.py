@@ -103,6 +103,7 @@ class Phases(Part):
         self.request(charger_id, target)
 
     def _forget_change(self, charger_id: str) -> None:
+        """Forget how far a change of phases has got."""
         rt = self.charger_rt[charger_id]
         rt.phase_idle = rt.phase_first_sent = rt.phase_sent = None
         rt.phase_stop_first = rt.phase_stop = None
@@ -181,6 +182,7 @@ class Phases(Part):
             )
 
     def request(self, charger_id: str, count: int, restore: bool = False) -> None:
+        """Remember a number of phases to be set; the pass carries it out."""
         self.store.phase_change[charger_id] = count
         if restore:
             self.store.phase_restore.add(charger_id)

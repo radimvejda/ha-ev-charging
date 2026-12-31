@@ -4,7 +4,7 @@
 
 import pytest
 
-from custom_components.ev_charging.config_flow import CAR_ENTITIES, CHARGER_ENTITIES
+from custom_components.ev_charging.form_fields import CAR_ENTITIES, CHARGER_ENTITIES
 
 from .conftest import car, charger, filled
 

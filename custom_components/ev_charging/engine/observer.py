@@ -22,6 +22,7 @@ class Observer(Part):
     """Keep the volatile facts up to date."""
 
     def charger(self, charger_id: str, now: datetime, first: bool = False) -> None:
+        """Update facts about a charger."""
         charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
         enabled = readings.charger_enabled(self.hass, charger)
         charging = readings.charger_charging(self.hass, charger)
@@ -115,6 +116,7 @@ class Observer(Part):
             self.store.save()
 
     def car(self, car_id: str, now: datetime, first: bool = False) -> None:
+        """Update facts about a car."""
         car, rt = self.cars[car_id], self.car_rt[car_id]
         if rt.start_sent:
             if rt.charging or self.manager.car_charger(car_id):
@@ -149,5 +151,6 @@ class Observer(Part):
                 self.store.last_known(car_id, "idle_soc", readings.number(self.hass, car.entities.get("soc")))
 
     def disconnected(self, charger_id: str, now: datetime) -> bool:
+        """Return whether the cable has been disconnected for long enough to believe it."""
         rt = self.charger_rt[charger_id]
         return rt.disconnected_since is not None and now - rt.disconnected_since >= DISCONNECT_DEBOUNCE

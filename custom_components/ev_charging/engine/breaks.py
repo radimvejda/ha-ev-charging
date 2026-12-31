@@ -73,6 +73,7 @@ class Breaks(Part):
         return "charger" if charger.can_stop else None
 
     def possible(self, session: Session) -> bool:
+        """Return whether charging can be stopped and started again."""
         return self._stop_side(session) is not None and bool(self._start_sides(session))
 
     def begin(self, session: Session, now: datetime) -> None:
@@ -88,7 +89,7 @@ class Breaks(Part):
         if session.interrupted_by == "charger":
             self.manager.commands.stop_charger(session.charger_id, now)
         else:
-            self.manager.commands.press_car(session, "stop_button")
+            self.manager.commands.press_car(self.cars.get(session.car_id or ""), "stop_button")
 
     def keep_stopping(self, session: Session, now: datetime) -> bool:
         """Repeat the stop of a car; return False when charging did not stop in time."""
@@ -99,10 +100,10 @@ class Breaks(Part):
             return False
         if rt.phase_stop is None or now - rt.phase_stop >= RESTART_RETRY:
             rt.phase_stop = now
-            self.manager.commands.press_car(session, "stop_button")
+            self.manager.commands.press_car(self.cars.get(session.car_id or ""), "stop_button")
         return True
 
-    def end(self, session: Session, now: datetime, current: float | None = None) -> None:
+    def resume(self, session: Session, now: datetime, current: float | None = None) -> None:
         """Start interrupted charging; every other attempt goes to the other side when there is one."""
         if not (sides := self._start_sides(session)):
             return
@@ -144,9 +145,10 @@ class Breaks(Part):
         # The charger was turned off by somebody meanwhile.
         if session.enabled_seen and not readings.charger_enabled(self.hass, charger):
             return
-        self.end(session, now)
+        self.resume(session, now)
 
     def forget(self, session: Session) -> None:
+        """Note that charging continues, or that the session is over."""
         if session.restart_failed:
             issues.clear(self.hass, session.charger_id, "restart_failed")
         session.interrupted_by = session.restart_since = None

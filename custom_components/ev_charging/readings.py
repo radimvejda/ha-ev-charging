@@ -214,29 +214,29 @@ def car_charging(hass: HomeAssistant, car: Car) -> bool | None:
     return _reports_charging(hass, car, "charging")
 
 
+def _in_zone(hass: HomeAssistant, car: Car, charger: Charger) -> bool | None:
+    """Return whether the car is in the charger's zone, None when it is not known."""
+    if (state := state_of(hass, car.entities.get("tracker"))) is None:
+        return None
+    lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
+    if lat is None or lon is None:
+        # A tracker without coordinates tells only about home.
+        return {"home": True, "not_home": False}.get(state.state) if charger.zone == HOME_ZONE else None
+    zone = hass.states.get(charger.zone)
+    return None if zone is None else in_zone(zone, lat, lon)
+
+
 def car_away(hass: HomeAssistant, car: Car, charger: Charger) -> bool:
     """Return True only when the car is known to be outside the charger's zone.
 
     A missing location or zone never excludes the car.
     """
-    if (state := state_of(hass, car.entities.get("tracker"))) is None:
-        return False
-    lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
-    if lat is None or lon is None:
-        return state.state == "not_home" and charger.zone == HOME_ZONE
-    zone = hass.states.get(charger.zone)
-    return zone is not None and not in_zone(zone, lat, lon)
+    return _in_zone(hass, car, charger) is False
 
 
 def car_present(hass: HomeAssistant, car: Car, charger: Charger) -> bool:
     """Return True only when the car is known to be in the charger's zone."""
-    if (state := state_of(hass, car.entities.get("tracker"))) is None:
-        return False
-    lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
-    if lat is None or lon is None:
-        return state.state == "home" and charger.zone == HOME_ZONE
-    zone = hass.states.get(charger.zone)
-    return zone is not None and in_zone(zone, lat, lon)
+    return _in_zone(hass, car, charger) is True
 
 
 def power_time(hass: HomeAssistant, car: Car) -> datetime | None:

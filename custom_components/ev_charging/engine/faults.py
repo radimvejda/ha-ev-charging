@@ -33,6 +33,7 @@ class Faults(Part):
         return rt.fault_since
 
     def check(self, charger_id: str, car_id: str | None) -> None:
+        """Refuse a request while a fault prevents charging."""
         if fault := self.preventing(charger_id, car_id):
             raise user_error(
                 "device_fault",
@@ -90,6 +91,7 @@ class Faults(Part):
         return returned
 
     def _release(self, device_id: str) -> None:
+        """Forget a retained fault."""
         if self.store.held_faults.pop(device_id, None):
             self.store.save()
 

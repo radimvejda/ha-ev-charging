@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import readings
 from ..const import CAR_START_DELAY, COMMAND_RETRY, DOMAIN, RUNNING
-from ..models import Charger, Session
+from ..models import Car, Charger, Session
 from . import issues
 from .part import Part
 
@@ -25,6 +25,8 @@ class Commands(Part):
     """Call actions of Home Assistant and repeat turning off until it is confirmed."""
 
     def run(self, coro: Coroutine[Any, Any, None], what: str) -> None:
+        """Run a command in the background. A failure is logged and the next pass sees that nothing changed."""
+
         async def guarded() -> None:
             try:
                 await coro
@@ -36,16 +38,19 @@ class Commands(Part):
         self.manager.entry.async_create_background_task(self.hass, guarded(), f"{DOMAIN} {what}")
 
     async def press(self, entity_id: str) -> None:
+        """Press a button, or run a script used as one."""
         domain = entity_id.split(".", 1)[0]
         service = "turn_on" if domain == "script" else "press"
         await self.hass.services.async_call(domain, service, {"entity_id": entity_id}, blocking=True)
 
-    def press_car(self, session: Session, key: str) -> None:
-        if (car := self.cars.get(session.car_id or "")) and car.has(key):
+    def press_car(self, car: Car | None, key: str) -> None:
+        """Press the start or stop button of a car, if it has one."""
+        if car and car.has(key):
             what = "start" if key == "start_button" else "stop"
             self.run(self.press(car.entities[key]), f"{what} charging of {car.name}")
 
     async def set_enabled(self, charger_id: str, enabled: bool) -> None:
+        """Turn a charger on or off by its switch or buttons."""
         charger = self.chargers[charger_id]
         async with self.charger_rt[charger_id].command_lock:
             # Commands are queued; skip one that a later decision has already replaced.
@@ -62,12 +67,14 @@ class Commands(Part):
                 await self.press(button)
 
     async def enable(self, session: Session, current: float | None) -> None:
+        """Turn on the charger of a session, with the current set first."""
         if current is not None:
             await self.set_current(session.charger_id, current)
         if self.sessions.get(session.charger_id) is session and session.state in RUNNING:
             await self.set_enabled(session.charger_id, True)
 
     async def set_current(self, charger_id: str, current: float) -> None:
+        """Write the current to the control entity."""
         entity_id = self.chargers[charger_id].entities["current_limit"]
         await self.hass.services.async_call(
             entity_id.split(".", 1)[0],
@@ -77,6 +84,7 @@ class Commands(Part):
         )
 
     async def set_phases(self, charger: Charger, count: int) -> None:
+        """Write the number of phases to the control entity."""
         entity_id = charger.entities["phases"]
         domain = entity_id.split(".", 1)[0]
         states = charger.states.get(f"phases_{count}", [])
@@ -109,6 +117,7 @@ class Commands(Part):
         self.run(self.set_enabled(charger_id, False), "stop charger")
 
     def confirm_stop(self, charger_id: str, now: datetime) -> None:
+        """Turn the charger off again until it confirms it, and report a repeated failure."""
         if charger_id not in self.store.stopping:
             return
         charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]

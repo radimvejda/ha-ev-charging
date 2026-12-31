@@ -51,6 +51,7 @@ class Targets(Part):
         return (soc, target) if soc >= target else None
 
     def check(self, car_id: str, target_soc: float | None = None) -> None:
+        """Refuse a start when the car has reached the target."""
         if met := self.met(car_id, target_soc):
             raise user_error(
                 "target_met",

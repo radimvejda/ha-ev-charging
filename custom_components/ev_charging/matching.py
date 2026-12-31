@@ -74,7 +74,7 @@ def _close(first: datetime | None, second: datetime | None, window: timedelta) -
     return first is not None and second is not None and abs(first - second) <= window
 
 
-def _differ(car: CarEvidence, charger: ChargerEvidence, now: datetime | None) -> bool:
+def differ(car: CarEvidence, charger: ChargerEvidence, now: datetime | None) -> bool:
     """Return whether one side charges and the other does not for longer than a slow report explains."""
     if car.charging is None or charger.reported is None or car.charging is charger.reported:
         return False
@@ -128,12 +128,12 @@ def match(
         if c.possible(charger.id)
         and c.id not in result.values()
         # A car that charges while this charger does not is connected elsewhere.
-        and not (c.charging and _differ(c, charger, now))
+        and not (c.charging and differ(c, charger, now))
     ]
     if len(left_cars) == 1 and charger.occupied and not charger.guest_allowed:
         car = left_cars[0]
         known = car.certain(charger.id) and (
-            only_car or (car.fresh(charger.connected_at) and not _differ(car, charger, now))
+            only_car or (car.fresh(charger.connected_at) and not differ(car, charger, now))
         )
         # A car without any signal can only be assumed when it is the only one.
         if known or (only_car and not car.has_signals):

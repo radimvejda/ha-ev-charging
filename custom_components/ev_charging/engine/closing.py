@@ -33,6 +33,7 @@ class Closing(Part):
         ]
 
     def finishing_at(self, charger_id: str) -> list[Session]:
+        """Return ended sessions of a charger that are not in the history yet."""
         return [session for session in self.finishing if session.charger_id == charger_id]
 
     def stopping_at(self, charger_id: str) -> list[Session]:
@@ -80,9 +81,7 @@ class Closing(Part):
         ):
             return
         session.stop_repeated = now
-        self.manager.commands.run(
-            self.manager.commands.press(car.entities["stop_button"]), f"stop charging of {car.name}"
-        )
+        self.manager.commands.press_car(car, "stop_button")
         if not session.stop_announced:
             session.stop_announced = True
             self.hass.bus.async_fire(
@@ -144,6 +143,7 @@ class Closing(Part):
                 self._finish(old, now)
 
     def _finish(self, session: Session, now: datetime) -> None:
+        """Write a session to the history. One in which nothing was charged is dropped."""
         self.store.settling.remove(session)
         session.ended = session.ended or now
         session.quiet_since = session.quiet_since or session.ended

@@ -22,7 +22,7 @@ from ..const import (
     SessionState,
 )
 from ..errors import charger_error, user_error
-from ..models import Session
+from ..models import Charger, Session
 from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,14 +50,8 @@ class Actions(Part):
             active.target_energy = target_energy or active.target_energy
             self.store.save()
             return
-        if active:
-            raise charger_error("session_active", charger)
         starting = car_id or (None if guest else self.manager.assigned_car(charger_id))
-        if not charger.can_start and not (starting and self.cars[starting].has("start_button")):
-            raise charger_error("cannot_start", charger)
-        self.manager.faults.check(charger_id, starting)
-        if readings.charger_connected(self.hass, charger) is False:
-            raise charger_error("not_connected", charger)
+        self._check_start(charger, starting)
         if starting:
             # A requested amount of energy applies also above the target of the car.
             self.manager.targets.check(starting, target_soc or (100 if target_energy else None))
@@ -86,24 +80,33 @@ class Actions(Part):
         if self.manager.stopped or self.sessions.get(charger_id) is not session:
             return
         if session.car_id:
-            if (
-                session.target_energy
-                and session.target_soc is None
-                and self.manager.targets.met(session.car_id)
-            ):
-                session.target_soc = 100
-            try:
-                self.manager.targets.check(session.car_id, session.target_soc)
-            except ServiceValidationError:
-                # Only the data that came after the request have shown it.
-                self.async_stop(charger_id, "target_reached")
-                raise
+            self._check_fresh_target(session, session.car_id)
         now = dt_util.utcnow()
         # The limiter releases the charger, now or once there is enough power.
         session.state = SessionState.LIMITED
         self.charger_rt[charger_id].allowed_since = None
         self.manager.evaluate(now)
         self.store.save()
+
+    def _check_start(self, charger: Charger, car_id: str | None) -> None:
+        """Refuse a start that cannot work."""
+        if charger.id in self.sessions:
+            raise charger_error("session_active", charger)
+        if not charger.can_start and not (car_id and self.cars[car_id].has("start_button")):
+            raise charger_error("cannot_start", charger)
+        self.manager.faults.check(charger.id, car_id)
+        if readings.charger_connected(self.hass, charger) is False:
+            raise charger_error("not_connected", charger)
+
+    def _check_fresh_target(self, session: Session, car_id: str) -> None:
+        """Give up the start when data that came after the request show that the target is reached."""
+        if session.target_energy and session.target_soc is None and self.manager.targets.met(car_id):
+            session.target_soc = 100
+        try:
+            self.manager.targets.check(car_id, session.target_soc)
+        except ServiceValidationError:
+            self.async_stop(session.charger_id, "target_reached")
+            raise
 
     def _possible_chargers(self, car_id: str) -> list[str]:
         """Return free chargers where a car that is not matched can be."""
@@ -164,9 +167,7 @@ class Actions(Part):
             ):
                 # One of them may already offer power: the car starts and its charger is found by that.
                 self.car_rt[car_id].start_sent = self.car_rt[car_id].start_requested = dt_util.utcnow()
-                self.manager.commands.run(
-                    self.manager.commands.press(car.entities["start_button"]), f"start charging of {car.name}"
-                )
+                self.manager.commands.press_car(car, "start_button")
                 async_dispatcher_send(self.hass, SIGNAL_UPDATE)
                 return
         await self.async_start(self._only_charger(car_id), car_id, by_car=True)
@@ -175,15 +176,13 @@ class Actions(Part):
     def async_stop_by_car(self, car_id: str) -> None:
         """Stop charging of a car."""
         if (charger_id := self.manager.car_charger(car_id)) is None:
-            raise self._car_not_assigned(car_id)
+            raise user_error("car_not_assigned", car=self.cars[car_id].name)
         session, car, now = self.sessions.get(charger_id), self.cars[car_id], dt_util.utcnow()
         if session is None or session.state is SessionState.PREPARING or not car.has("stop_button"):
             self.async_stop(charger_id)
             return
         if self.charger_rt[charger_id].charging:
-            self.manager.commands.run(
-                self.manager.commands.press(car.entities["stop_button"]), f"stop charging of {car.name}"
-            )
+            self.manager.commands.press_car(car, "stop_button")
             self.store.car_stop[charger_id] = now.isoformat()
         elif self.chargers[charger_id].can_stop:
             self.manager.commands.stop_charger(
@@ -192,10 +191,8 @@ class Actions(Part):
         self.manager.lifecycle.end(session, "stopped", now, commanded=True)
         self.manager.evaluate(now)
 
-    def _car_not_assigned(self, car_id: str) -> ServiceValidationError:
-        return user_error("car_not_assigned", car=self.cars[car_id].name)
-
     async def _wait_for_telemetry(self, session: Session) -> None:
+        """Ask the car for fresh data and wait for them, but not long."""
         car = self.cars[session.car_id or ""]
         if not car.has("force_poll", "soc"):
             return

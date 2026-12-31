@@ -234,6 +234,11 @@ class ChargingManager:
         """Return the charger a car is on."""
         return next((key for key in self.chargers if self.assigned_car(key) == car_id), None)
 
+    def unassigned_cars(self) -> list[str]:
+        """Return cars that are not on any charger."""
+        taken = {assignment.get("car") for assignment in self.store.assignments.values()}
+        return [car_id for car_id in self.cars if car_id not in taken]
+
     def car_session(self, car_id: str) -> Session | None:
         """Return the running session of a car."""
         return self.sessions.get(self.car_charger(car_id) or "")

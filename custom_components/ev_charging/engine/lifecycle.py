@@ -29,6 +29,7 @@ class Lifecycle(Part):
     """Create sessions, follow them and decide when they end."""
 
     def create(self, charger_id: str, origin: str, now: datetime) -> Session:
+        """Create a session with the present values of all cars, for a car that is recognized later."""
         session = Session(charger_id=charger_id, origin=origin, created=now)
         session.snapshots = {
             car_id: soc
@@ -55,46 +56,12 @@ class Lifecycle(Part):
         return session
 
     def update(self, charger_id: str, now: datetime) -> None:
-        rt = self.charger_rt[charger_id]
-        session = self.sessions.get(charger_id)
-        if session is None:
-            if self.manager.closing.stopping_at(charger_id):
-                return  # the same charging, it has not stopped yet
-            if rt.clear_until and now >= rt.clear_until:
-                rt.clear_until = None
-            if self.manager.faults.preventing(charger_id, self.manager.assigned_car(charger_id)):
-                return
-            if (
-                rt.charging
-                and rt.charging_reported
-                and rt.clear_until is None
-                and charger_id not in self.store.stopping
-            ):
-                if not self.manager.matcher.own_start_expected(now) and self.manager.guests.refuse_start(
-                    charger_id, now
-                ):
-                    return
-                session = self.create(charger_id, ORIGIN_EXTERNAL, now)
-                session.state = SessionState.STARTING
-                session.enabled_at = now
-                session.started_by = self.manager.breaks.started_by(charger_id, now)
-                if session.car_id is None:
-                    self.manager.telemetry.poll_candidates(charger_id, now)
-                self.manager.matcher.identify(now)
-            else:
-                return
-        if (fault := self.manager.faults.preventing(charger_id, session.car_id)) and now - fault[
-            1
-        ] >= FAULT_DELAY:
-            owned = charger_id in self.store.owned
-            self.end(session, fault[0], now, commanded=owned)
-            if owned and charger_id not in self.store.stopping:
-                # Charging must not resume without supervision once the fault is gone.
-                self.manager.commands.stop_charger(charger_id, now)
-            return
-        if session.state is SessionState.PREPARING:
+        """Bring the session of a charger in line with what the charger does now."""
+        session = self.sessions.get(charger_id) or self._notice(charger_id, now)
+        if session is None or self._end_by_fault(session, now) or session.state is SessionState.PREPARING:
             return
 
+        rt = self.charger_rt[charger_id]
         charger = self.chargers[charger_id]
         self.manager.accounting.add(session, now)
         if rt.enabled and readings.charger_enabled(self.hass, charger):
@@ -130,6 +97,49 @@ class Lifecycle(Part):
         elif reason := self._stop_reason(session, now):
             self.request_stop(session, reason, now)
 
+    def _notice(self, charger_id: str, now: datetime) -> Session | None:
+        """Return a new session when charging was started elsewhere."""
+        rt = self.charger_rt[charger_id]
+        if self.manager.closing.stopping_at(charger_id):
+            return None  # the same charging, it has not stopped yet
+        if rt.clear_until and now >= rt.clear_until:
+            rt.clear_until = None
+        if self.manager.faults.preventing(charger_id, self.manager.assigned_car(charger_id)):
+            return None
+        if (
+            not rt.charging
+            or not rt.charging_reported
+            or rt.clear_until is not None
+            or charger_id in self.store.stopping
+        ):
+            return None
+        expected = self.manager.matcher.own_start_expected(now)
+        if not expected and self.manager.guests.refuse_start(charger_id, now):
+            return None
+        session = self.create(charger_id, ORIGIN_EXTERNAL, now)
+        session.state = SessionState.STARTING
+        session.enabled_at = now
+        session.started_by = self.manager.breaks.started_by(charger_id, now)
+        if session.car_id is None:
+            self.manager.telemetry.poll_candidates(charger_id, now)
+        self.manager.matcher.identify(now)
+        return session
+
+    def _end_by_fault(self, session: Session, now: datetime) -> bool:
+        """End a session when a fault lasts. Return whether it ended."""
+        charger_id = session.charger_id
+        if (fault := self.manager.faults.preventing(charger_id, session.car_id)) is None:
+            return False
+        reason, since = fault
+        if now - since < FAULT_DELAY:
+            return False
+        owned = charger_id in self.store.owned
+        self.end(session, reason, now, commanded=owned)
+        if owned and charger_id not in self.store.stopping:
+            # Charging must not resume without supervision once the fault is gone.
+            self.manager.commands.stop_charger(charger_id, now)
+        return True
+
     def assist_start(self, session: Session, now: datetime) -> None:
         """Press the car's own start button.
 
@@ -153,9 +163,7 @@ class Lifecycle(Part):
         ):
             session.car_start_sent = True
             session.started_by = "car"
-            self.manager.commands.run(
-                self.manager.commands.press(car.entities["start_button"]), f"start charging of {car.name}"
-            )
+            self.manager.commands.press_car(car, "start_button")
 
     def _help_car(self, session: Session, now: datetime) -> None:
         """Start the charger too, when the car alone was not enough."""
@@ -267,9 +275,7 @@ class Lifecycle(Part):
             session.end_reason = reason
             self.manager.commands.stop_charger(charger.id, now)
         elif car and car.has("stop_button"):
-            self.manager.commands.run(
-                self.manager.commands.press(car.entities["stop_button"]), f"stop charging of {car.name}"
-            )
+            self.manager.commands.press_car(car, "stop_button")
         else:
             if reason == "unidentified":
                 session.guest_refused = True

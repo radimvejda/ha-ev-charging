@@ -8,7 +8,6 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
@@ -17,23 +16,18 @@ import voluptuous as vol
 from .const import DOMAIN, AssignMode
 from .display import shown
 from .engine.results import efficiency
+from .errors import user_error
 from .manager import ChargingManager
 
 PERCENT = vol.All(vol.Coerce(float), vol.Range(min=1, max=100))
 ENERGY = vol.All(vol.Coerce(float), vol.Range(min=0, max=300))
 
 
-def _error(key: str, **placeholders: str) -> ServiceValidationError:
-    return ServiceValidationError(
-        translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders or None
-    )
-
-
 def _manager(hass: HomeAssistant) -> ChargingManager:
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state is ConfigEntryState.LOADED:
             return entry.runtime_data
-    raise _error("not_loaded")
+    raise user_error("not_loaded")
 
 
 def _find(hass: HomeAssistant, devices: dict[str, Any], value: str) -> str:
@@ -46,7 +40,7 @@ def _find(hass: HomeAssistant, devices: dict[str, Any], value: str) -> str:
     matches = [key for key, item in devices.items() if item.name.casefold() == value.strip().casefold()]
     if len(matches) == 1:
         return matches[0]
-    raise _error("unknown_device", device=value)
+    raise user_error("unknown_device", device=value)
 
 
 @callback
@@ -57,10 +51,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         manager = _manager(hass)
         car = call.data.get("car")
         if car and call.data["guest"]:
-            raise _error("car_or_guest")
+            raise user_error("car_or_guest")
         if (charger := call.data.get("charger")) is None:
             if not car:
-                raise _error("charger_or_car")
+                raise user_error("charger_or_car")
             await manager.actions.async_start_at_charger_of(
                 _find(hass, manager.cars, car), call.data.get("target_soc"), call.data.get("target_energy")
             )
@@ -92,7 +86,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         car_id = None
         if mode is AssignMode.MANUAL:
             if not call.data.get("car"):
-                raise _error("car_required")
+                raise user_error("car_required")
             car_id = _find(hass, manager.cars, call.data["car"])
         manager.matcher.async_assign(charger_id, mode, car_id)
 

@@ -4,7 +4,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 from ..models import Session
 
@@ -28,7 +29,11 @@ class Part:
         self.chargers = manager.chargers
         self.car_rt = manager.car_rt
         self.charger_rt = manager.charger_rt
-        self.options = manager.options
+
+    @property
+    def options(self) -> Mapping[str, Any]:
+        """Return common options of the integration."""
+        return self.manager.options
 
     @property
     def sessions(self) -> dict[str, Session]:

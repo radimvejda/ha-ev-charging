@@ -59,6 +59,7 @@ class PowerLimit(Part):
         return amps * self.manager.phases.kw_per_amp(charger.id, unknown=1)
 
     def _load(self, charger_id: str) -> Load:
+        """Return what a charger with a session asks for."""
         charger = self.chargers[charger_id]
         adjustable = charger.controls_current
         if adjustable:
@@ -140,95 +141,116 @@ class PowerLimit(Part):
             self._apply_to(session, allowed.get(session.charger_id), loads[session.charger_id], now)
 
     def _paused(self, charger_id: str) -> bool:
+        """Return whether charging was forbidden from outside and the charger can obey."""
         charger = self.chargers[charger_id]
         return charger_id in self.store.paused and charger.can_start and charger.can_stop
 
     def _apply_to(self, session: Session, limit: float | None, load: Load, now: datetime) -> None:
-        charger, rt = self.chargers[session.charger_id], self.charger_rt[session.charger_id]
-        paused = self._paused(charger.id)
-        changing = self.manager.phases.changing(charger.id, now)
-        blocked_by = "permission" if paused else "phases" if changing else "limit" if limit is None else None
+        """Suspend or resume one session, or change its current; without a limit there is not enough power."""
+        charger = self.chargers[session.charger_id]
+        if self._paused(charger.id):
+            blocked_by = "permission"
+        elif self.manager.phases.changing(charger.id, now):
+            blocked_by = "phases"
+        else:
+            blocked_by = "limit" if limit is None else None
         controlled = load.adjustable and self.manager.current.controlled(charger.id)
 
         if session.state is SessionState.LIMITED:
-            if self.manager.faults.preventing(charger.id, session.car_id):
-                return  # wait whether the fault lasts
-            if blocked_by:
-                session.waiting_for = blocked_by
-                rt.allowed_since = None
-                return
-            rt.allowed_since = rt.allowed_since or now
-            # Only power that was short needs time to prove that it is back.
-            if (
-                session.enabled_at is not None
-                and session.waiting_for == "limit"
-                and now - rt.allowed_since < LIMIT_RESUME_AFTER
-            ):
-                return
-            session.waiting_for = None
-            session.state = SessionState.STARTING
-            session.enabled_at = now
-            session.enabled_seen = False
-            session.idle_since = None
-            rt.blocked_since = rt.allowed_since = None
-            self.store.stopping.discard(charger.id)
-            # A charger that already offers power is left as it is when the car starts charging itself.
-            by_car = (
-                session.started_by == "car"
-                and not session.car_start_sent
-                and not session.interrupted_by
-                and self.manager.commands.offers_power(charger.id)
-            )
-            if charger.can_start and not session.interrupted_by and not by_car:
-                self.store.owned.add(charger.id)
-            self.store.save()
-            current = limit if controlled else None
-            if current is not None:
-                self.manager.current.remember_original(session)
-                rt.restoring = None
-                rt.limit_sent, rt.limit_changed, rt.limit_accepted = current, now, False
-            if session.interrupted_by:
-                session.restart_since = now
-                self.manager.breaks.end(session, now, current)
-                return
-            session.started_by = session.started_by or ("charger" if charger.can_start else "car")
-            if not by_car:
-                session.charger_start_sent = True
-                self.manager.commands.run(self.manager.commands.enable(session, current), "enable charger")
-            elif current is not None:
-                self.manager.commands.run(
-                    self.manager.commands.set_current(charger.id, current), "set charging current"
-                )
-            if by_car or not charger.can_start:
-                self.manager.lifecycle.assist_start(session, now)
+            if self._may_continue(session, blocked_by, now):
+                self._release(session, limit if controlled else None, now)
             return
-
         if blocked_by:
-            rt.blocked_since = rt.blocked_since or now
-            if changing and not paused and self.manager.breaks.possible(session):
-                self.manager.breaks.begin(session, now)
-                return
-            if (paused or now - rt.blocked_since >= LIMIT_SUSPEND_AFTER) and (
-                charger.can_stop and charger.can_start
-            ):
-                session.state = SessionState.LIMITED
-                session.waiting_for = blocked_by
-                rt.blocked_since = rt.allowed_since = None
-                self.manager.commands.stop_charger(charger.id, now)
+            if self._suspend(session, blocked_by, now):
                 return
             limit = load.min_current
         else:
-            rt.blocked_since = None
-        if not controlled or limit is None:
+            self.charger_rt[charger.id].blocked_since = None
+        if controlled and limit is not None:
+            self._adjust(session, limit, load.step, now)
+
+    def _may_continue(self, session: Session, blocked_by: str | None, now: datetime) -> bool:
+        """Return whether a waiting session can be released now."""
+        rt = self.charger_rt[session.charger_id]
+        if self.manager.faults.preventing(session.charger_id, session.car_id):
+            return False  # wait whether the fault lasts
+        if blocked_by:
+            session.waiting_for = blocked_by
+            rt.allowed_since = None
+            return False
+        rt.allowed_since = rt.allowed_since or now
+        # Only power that was short needs time to prove that it is back.
+        return (
+            session.enabled_at is None
+            or session.waiting_for != "limit"
+            or now - rt.allowed_since >= LIMIT_RESUME_AFTER
+        )
+
+    def _release(self, session: Session, current: float | None, now: datetime) -> None:
+        """Start a waiting session, for the first time or after a break."""
+        charger, rt = self.chargers[session.charger_id], self.charger_rt[session.charger_id]
+        session.waiting_for = None
+        session.state = SessionState.STARTING
+        session.enabled_at = now
+        session.enabled_seen = False
+        session.idle_since = None
+        rt.blocked_since = rt.allowed_since = None
+        self.store.stopping.discard(charger.id)
+        # A charger that already offers power is left as it is when the car starts charging itself.
+        by_car = (
+            session.started_by == "car"
+            and not session.car_start_sent
+            and not session.interrupted_by
+            and self.manager.commands.offers_power(charger.id)
+        )
+        if charger.can_start and not session.interrupted_by and not by_car:
+            self.store.owned.add(charger.id)
+        self.store.save()
+        if current is not None:
+            self.manager.current.take_over(session, current, now)
+        if session.interrupted_by:
+            session.restart_since = now
+            self.manager.breaks.resume(session, now, current)
             return
-        present = readings.number(self.hass, charger.entities.get("current_limit"))
+        session.started_by = session.started_by or ("charger" if charger.can_start else "car")
+        commands = self.manager.commands
+        if not by_car:
+            session.charger_start_sent = True
+            commands.run(commands.enable(session, current), "enable charger")
+        elif current is not None:
+            commands.run(commands.set_current(charger.id, current), "set charging current")
+        if by_car or not charger.can_start:
+            self.manager.lifecycle.assist_start(session, now)
+
+    def _suspend(self, session: Session, blocked_by: str, now: datetime) -> bool:
+        """Interrupt a running session. Return False when it cannot be done, or not yet."""
+        charger, rt = self.chargers[session.charger_id], self.charger_rt[session.charger_id]
+        rt.blocked_since = rt.blocked_since or now
+        if blocked_by == "phases" and self.manager.breaks.possible(session):
+            self.manager.breaks.begin(session, now)
+            return True
+        if not (charger.can_stop and charger.can_start):
+            return False
+        # Power may be short only for a moment, the permission is a decision.
+        if blocked_by != "permission" and now - rt.blocked_since < LIMIT_SUSPEND_AFTER:
+            return False
+        session.state = SessionState.LIMITED
+        session.waiting_for = blocked_by
+        rt.blocked_since = rt.allowed_since = None
+        self.manager.commands.stop_charger(charger.id, now)
+        return True
+
+    def _adjust(self, session: Session, limit: float, step: float, now: datetime) -> None:
+        """Change the current of a running session, down quickly and up slowly."""
+        rt = self.charger_rt[session.charger_id]
+        present = self.manager.current.present(session.charger_id)
         if present is None:
             present = rt.limit_sent
-        if present is not None and abs(present - limit) < load.step / 2:
+        if present is not None and abs(present - limit) < step / 2:
             return
         since = now - rt.limit_changed if rt.limit_changed else None
         lowering = present is None or limit < present
         if since is not None and since < (LIMIT_LOWER_HOLDOFF if lowering else LIMIT_RAISE_AFTER):
             return
         self.manager.current.remember_original(session)
-        self.manager.current.send(charger.id, limit, now)
+        self.manager.current.send(session.charger_id, limit, now)

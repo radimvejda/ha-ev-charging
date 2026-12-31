@@ -53,14 +53,6 @@ def flatten(sections: Mapping[str, list[str]], values: Mapping[str, Any]) -> dic
     return result
 
 
-def nest(sections: Mapping[str, list[str]], values: Mapping[str, Any]) -> dict[str, Any]:
-    """Return flat values in the shape in which the form sends them."""
-    result: dict[str, Any] = {key: value for key, value in values.items() if not section_of(sections, key)}
-    return result | {
-        name: {key: values[key] for key in names if key in values} for name, names in sections.items()
-    }
-
-
 def section_errors(sections: Mapping[str, list[str]], errors: Mapping[str, str]) -> dict[str, str]:
     """Return errors at sections, because the form does not show errors of the fields inside."""
     return {section_of(sections, field) or field: error for field, error in errors.items()}

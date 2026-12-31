@@ -40,16 +40,16 @@ class Telemetry(Part):
         self.manager.commands.run(poll(), f"poll {car.name}")
 
     def poll_candidates(self, charger_id: str, now: datetime) -> None:
+        """Ask the car of a charger, or every car that may be the one."""
         if charger_id in self.store.assignments:
             if car_id := self.manager.assigned_car(charger_id):
                 self.poll(car_id, now)
             return
-        taken = {a["car"] for a in self.store.assignments.values() if a.get("car")}
-        for car_id in self.cars:
-            if car_id not in taken:
-                self.poll(car_id, now)
+        for car_id in self.manager.unassigned_cars():
+            self.poll(car_id, now)
 
     def poll_regularly(self, now: datetime) -> None:
+        """Ask cars while they charge, and shortly after something happened at a charger without a car."""
         interval = timedelta(minutes=float(self.options.get(CONF_POLL_MINUTES, DEFAULT_POLL_MINUTES)))
         for charger_id, rt in self.charger_rt.items():
             session = self.sessions.get(charger_id)

@@ -23,7 +23,7 @@ from ..const import (
 )
 from ..errors import charger_error, user_error
 from ..matching import CarEvidence, ChargerEvidence, match
-from ..models import Session
+from ..models import Car, Charger, Session
 from ..power import SETTLED_AFTER, PowerEvidence, match_power
 from .part import Part
 
@@ -34,6 +34,7 @@ class Matcher(Part):
     """Assign cars to chargers."""
 
     def release(self, charger_id: str, now: datetime) -> None:
+        """End the assignment, and the session with it, when the cable was disconnected."""
         disconnected = self.manager.observer.disconnected(charger_id, now)
         if not disconnected and not self._car_left(charger_id, now):
             return
@@ -64,56 +65,17 @@ class Matcher(Part):
         return now - car_rt.unplugged_at >= CAR_LEFT_DELAY
 
     def identify(self, now: datetime) -> None:
+        """Assign cars that clearly belong to chargers without one, by the time of events or by power."""
         for rt in self.charger_rt.values():
             rt.comparing = False
         chargers = [
-            ChargerEvidence(
-                id=charger_id,
-                connected=(
-                    readings.charger_connected(self.hass, self.chargers[charger_id])
-                    if self.chargers[charger_id].has("connection")
-                    # Without a connection entity only a running session proves a car.
-                    else charger_id in self.sessions
-                ),
-                charging=rt.charging if charger_id in self.sessions else None,
-                reported=readings.charger_charging(self.hass, self.chargers[charger_id]),
-                connected_at=rt.connected_at,
-                charging_at=rt.charging_at,
-                reported_since=rt.charging_since,
-                response=self.chargers[charger_id].response,
-                guest_allowed=self.chargers[charger_id].guest_allowed,
-            )
-            for charger_id, rt in self.charger_rt.items()
-            if charger_id not in self.store.assignments
+            self._charger_evidence(charger)
+            for charger in self.chargers.values()
+            if charger.id not in self.store.assignments
         ]
         if not any(charger.occupied for charger in chargers):
             return
-        taken = {a["car"] for a in self.store.assignments.values() if a.get("car")}
-        cars = [
-            CarEvidence(
-                id=car_id,
-                plugged=rt.plugged,
-                charging=rt.charging,
-                away_from=frozenset(
-                    charger.id
-                    for charger in self.chargers.values()
-                    if readings.car_away(self.hass, self.cars[car_id], charger)
-                ),
-                plugged_at=rt.plugged_at,
-                charging_at=rt.charging_at,
-                charging_since=rt.charging_since,
-                telemetry_at=readings.telemetry_time(self.hass, self.cars[car_id]),
-                has_signals=self.cars[car_id].has("plugged_in", "charging"),
-                present_at=frozenset(
-                    charger.id
-                    for charger in self.chargers.values()
-                    if readings.car_present(self.hass, self.cars[car_id], charger)
-                ),
-                response=self.cars[car_id].response,
-            )
-            for car_id, rt in self.car_rt.items()
-            if car_id not in taken
-        ]
+        cars = [self._car_evidence(self.cars[car_id]) for car_id in self.manager.unassigned_cars()]
         found = match(cars, chargers, only_car=len(self.cars) == 1, now=now)
         found |= self._identify_by_power(
             [car for car in cars if car.id not in found.values()],
@@ -125,6 +87,42 @@ class Matcher(Part):
                 continue
             _LOGGER.debug("Matched %s to %s", self.cars[car_id].name, self.chargers[charger_id].name)
             self.assign(charger_id, car_id, AssignMode.AUTO)
+
+    def _charger_evidence(self, charger: Charger) -> ChargerEvidence:
+        """Return what is known about a charger without a car."""
+        rt, in_session = self.charger_rt[charger.id], charger.id in self.sessions
+        # Without a connection entity only a running session proves a car.
+        connected = (
+            readings.charger_connected(self.hass, charger) if charger.has("connection") else in_session
+        )
+        return ChargerEvidence(
+            id=charger.id,
+            connected=connected,
+            charging=rt.charging if in_session else None,
+            reported=readings.charger_charging(self.hass, charger),
+            connected_at=rt.connected_at,
+            charging_at=rt.charging_at,
+            reported_since=rt.charging_since,
+            response=charger.response,
+            guest_allowed=charger.guest_allowed,
+        )
+
+    def _car_evidence(self, car: Car) -> CarEvidence:
+        """Return what is known about a car that is not on any charger."""
+        rt, chargers = self.car_rt[car.id], self.chargers.values()
+        return CarEvidence(
+            id=car.id,
+            plugged=rt.plugged,
+            charging=rt.charging,
+            away_from=frozenset(c.id for c in chargers if readings.car_away(self.hass, car, c)),
+            present_at=frozenset(c.id for c in chargers if readings.car_present(self.hass, car, c)),
+            plugged_at=rt.plugged_at,
+            charging_at=rt.charging_at,
+            charging_since=rt.charging_since,
+            telemetry_at=readings.telemetry_time(self.hass, car),
+            has_signals=car.has("plugged_in", "charging"),
+            response=car.response,
+        )
 
     def _identify_by_power(
         self, cars: list[CarEvidence], chargers: list[ChargerEvidence], now: datetime
@@ -179,15 +177,13 @@ class Matcher(Part):
         if started is None or not self.recognizing(session):
             rt.awaiting, rt.awaited_at = False, None
             return
-        taken = {a["car"] for a in self.store.assignments.values() if a.get("car")}
         charger = self.chargers[session.charger_id]
         if any(
             car.has("telemetry", "soc")
             and car.has("plugged_in", "charging", "battery_power", "energy_total")
             and not readings.car_away(self.hass, car, charger)
             and ((sent := readings.telemetry_time(self.hass, car)) is None or sent < started)
-            for car_id, car in self.cars.items()
-            if car_id not in taken
+            for car in (self.cars[car_id] for car_id in self.manager.unassigned_cars())
         ):
             rt.awaited_at = now
         rt.awaiting = rt.awaited_at is not None and now - rt.awaited_at < TELEMETRY_SETTLE
@@ -223,6 +219,7 @@ class Matcher(Part):
         )
 
     def assign(self, charger_id: str, car_id: str | None, mode: AssignMode) -> None:
+        """Put a car or a guest on a charger, also in its running session."""
         self.store.assignments[charger_id] = {
             "car": car_id,
             "mode": mode.value,
@@ -234,6 +231,7 @@ class Matcher(Part):
         self.store.save()
 
     def set_session_car(self, session: Session, car_id: str | None) -> None:
+        """Give a session its car, with everything that was remembered about it since the start."""
         if session.car_id == car_id and car_id is not None:
             return
         session.car_id = car_id
@@ -307,6 +305,7 @@ class Matcher(Part):
         self.async_assign(charger_id, AssignMode.MANUAL, car_id)
 
     def free_car(self, charger_id: str, car_id: str) -> None:
+        """Take a car from another charger; refused while it is charging there."""
         for other_id, assignment in list(self.store.assignments.items()):
             if other_id == charger_id or assignment.get("car") != car_id:
                 continue

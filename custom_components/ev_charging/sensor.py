@@ -29,8 +29,7 @@ from .holders import Holder, guest_chargers
 from .manager import ChargingManager
 from .models import Car, Charger, Session
 
-STATUSES = [
-    "idle",
+_COMMON_STATUSES = [
     "connected",
     "preparing",
     "starting",
@@ -40,19 +39,8 @@ STATUSES = [
     "stopping",
     "fault",
 ]
-
-
-CAR_STATUSES = [
-    "disconnected",
-    "connected",
-    "preparing",
-    "starting",
-    "charging",
-    "paused",
-    "limited",
-    "stopping",
-    "fault",
-]
+STATUSES = ["idle", *_COMMON_STATUSES]
+CAR_STATUSES = ["disconnected", *_COMMON_STATUSES]
 
 
 @dataclass(frozen=True, kw_only=True)

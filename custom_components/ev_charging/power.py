@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from enum import Enum
 from statistics import median
 
-from .matching import CarEvidence, ChargerEvidence, _differ
+from .matching import CarEvidence, ChargerEvidence, differ
 
 # Power fluctuates when charging starts and after a change of the current.
 SETTLED_AFTER = timedelta(seconds=60)
@@ -135,7 +135,7 @@ def _fit(
     shares: dict[tuple[str, str], float],
     now: datetime,
 ) -> Fit:
-    if not car.possible(charger.id) or _differ(car, charger, now):
+    if not car.possible(charger.id) or differ(car, charger, now):
         return Fit.NO
     if not charger.occupied and charger.connected is False:
         return Fit.NO

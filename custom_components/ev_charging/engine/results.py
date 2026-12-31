@@ -35,6 +35,7 @@ class Results(Part):
 
     @staticmethod
     def _calculated(meter: CounterPower) -> float | None:
+        """Return power from a counter, in tenths of kW."""
         power = meter.kw(dt_util.utcnow())
         return None if power is None else round(power, 1)
 

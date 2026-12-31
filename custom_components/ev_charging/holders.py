@@ -7,14 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from .const import (
-    CONF_SESSION_AT,
-    DOMAIN,
-    GUEST_ID,
-    SESSION_AT_BOTH,
-    SESSION_AT_CAR,
-    SESSION_AT_CHARGER,
-)
+from .const import CONF_SESSION_AT, DOMAIN, GUEST_ID, SESSION_AT_BOTH, SESSION_AT_CAR, SESSION_AT_CHARGER
 from .models import Session
 
 if TYPE_CHECKING:
