@@ -78,7 +78,8 @@ The manager holds the common data and creates the parts. Each part is a class de
 | `phases` | The number of phases and its change |
 | `breaks` | Interrupting charging for a change of phases and making it continue |
 | **Output** | |
-| `results` | Values of a session for entities, events and the history, the forecast |
+| `results` | Values of a session for entities, events and the history |
+| `forecast` | Energy still needed, the expected end and the remaining time |
 | `status` | One status of a charger, a car and a guest |
 
 `issues.py` reports problems to **Settings → Repairs**.

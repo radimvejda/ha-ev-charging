@@ -129,6 +129,15 @@ TELEMETRY_SETTLE: Final = timedelta(seconds=30)
 REFUSE_FOR: Final = timedelta(hours=1)
 REFUSED_STARTS_REPORT: Final = 3
 IDENTIFY_POLL_INTERVAL: Final = timedelta(seconds=60)
+# After a change of the set current, how long the power reported by the charger may be the old one
+CURRENT_EFFECT: Final = timedelta(minutes=15)
+# Share of the set current above which a car uses all of it
+FULL_USE_SHARE: Final = 0.85
+POWER_NOISE_SHARE: Final = 0.1
+# The expected end and the remaining time are shown in steps, which keeps the recorder quiet.
+SHOWN_TIME_STEP: Final = timedelta(minutes=5)
+# A shown value stays until the exact one is this far, so that it does not swing at the edge of a step.
+SHOWN_TIME_TOLERANCE: Final = timedelta(minutes=3)
 # A car is asked for fresh data when its charger reports another power, after the change has settled.
 FOLLOW_AFTER: Final = timedelta(seconds=20)
 FOLLOW_POWER_INTERVAL: Final = timedelta(minutes=2)

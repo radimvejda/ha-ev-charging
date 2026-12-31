@@ -37,6 +37,7 @@ from .engine.closing import Closing
 from .engine.commands import Commands
 from .engine.current import Current
 from .engine.faults import Faults
+from .engine.forecast import Forecast
 from .engine.guests import Guests
 from .engine.leftover import Leftover
 from .engine.lifecycle import Lifecycle
@@ -97,6 +98,7 @@ class ChargingManager:
         self.lifecycle = Lifecycle(self)
         self.closing = Closing(self)
         self.leftover = Leftover(self)
+        self.forecast = Forecast(self)
         self.accounting = Accounting(self)
         self.targets = Targets(self)
         # Control of chargers and cars
@@ -216,6 +218,8 @@ class ChargingManager:
         self.closing.update(now)
         for charger_id in self.chargers:
             self.leftover.remember(charger_id)
+            if session := self.sessions.get(charger_id):
+                self.forecast.observe(session, now)
             self.telemetry.follow_charger(charger_id, now)
         self.power_limit.update_budget(now)
         for charger_id in self.chargers:

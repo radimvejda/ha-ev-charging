@@ -60,6 +60,12 @@ class Battery:
     start_soc_verified: bool = False
     end_soc: float | None = None
     end_soc_verified: bool = False
+    # The last state of charge and energy stored since it appeared
+    seen_soc: float | None = None
+    stored_since: float = 0.0
+    # Energy stored in the whole session at the last look, and the way it was determined
+    stored: float = 0.0
+    stored_source: str | None = None
     # State of charge of all cars at the start, for a car recognized later
     snapshots: dict[str, float] = field(default_factory=dict)
 

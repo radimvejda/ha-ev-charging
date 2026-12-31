@@ -204,7 +204,12 @@ def test_every_field_is_converted():
     flat = next(iter(OLD["storage"][FORMER]["data"]["sessions"].values()))
     grouped = _grouped(flat)
     session = from_stored(Session, grouped)
-    assert to_stored(session) == grouped
+    stored = to_stored(session)
+    # Fields added since then
+    for key in ("seen_soc", "stored_since", "stored", "stored_source"):
+        assert key not in grouped["battery"]
+        del stored["battery"][key]
+    assert stored == grouped
     assert sum(
         len(v) if k in ("progress", "energy", "battery", "interruption", "sent") else 1
         for k, v in grouped.items()

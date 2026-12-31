@@ -10,7 +10,16 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Added
 
-- A car is asked for fresh data also when its charger reports that charging started or stopped, or a noticeably different power, so that the values of both agree. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. With **Refresh car data while charging every** set to 0, changes of power are left out.
+- A car is asked for fresh data also when its charger reports that charging started or stopped, or a noticeably different power, so that the values of both agree. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. With **Refresh car data while charging every** set to 0, changes of power are left out. A change of the set current asks the car too.
+
+### Changed
+
+- Energy still needed goes down also between two percents of the state of charge, by the energy stored meanwhile.
+
+### Fixed
+
+- After a change of the current, the remaining time and the expected end used the old power until the charger reported a new one, so with a higher current the time could even go up. The new power is now estimated at once from the change of the current, within the limits of the car, until the charger or the car reports it. A car that did not use the whole current before is not expected to take more.
+- The remaining time was swinging by 5 minutes there and back.
 
 ## 0.17.1 (2026-12-31)
 

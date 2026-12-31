@@ -168,7 +168,7 @@ async def test_capacity_from_entity(hass, world, value, unit, entered, capacity)
     world.set("sensor.one_soc", 60, unit_of_measurement="%")
     await world.settle()
     assert m.results.useful_energy(world.session()) == (pytest.approx(capacity / 10), "soc")
-    assert m.results.forecast(world.session())[0] == pytest.approx(capacity * 0.2 / 0.9)
+    assert m.forecast.needed(world.session()) == pytest.approx(capacity * 0.2 / 0.9)
     # The last value applies while the entity is not available.
     world.set("sensor.capacity", "unavailable")
     await world.settle()

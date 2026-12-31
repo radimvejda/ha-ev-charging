@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
@@ -12,7 +11,6 @@ from homeassistant.util import dt as dt_util
 from .. import readings
 from ..const import (
     ASSUMED_EFFICIENCY,
-    CHARGING_POWER_KW,
     CREDIBLE_POWER_SHARE,
     GUEST_ID,
     PLAUSIBLE_EFFICIENCY,
@@ -25,7 +23,7 @@ from .part import Part
 
 
 class Results(Part):
-    """Calculate power, energy, forecasts and records of sessions."""
+    """Calculate power, energy and records of sessions."""
 
     def provided_power(self, charger_id: str) -> float | None:
         """Return power delivered by the charger in kW, measured or calculated from its counter."""
@@ -118,25 +116,6 @@ class Results(Part):
         share = self.store.usual_share(session.car_id, session.charger_id) if session.car_id else None
         low, high = PLAUSIBLE_EFFICIENCY
         return share if share is not None and low <= share <= high else ASSUMED_EFFICIENCY
-
-    def forecast(self, session: Session) -> tuple[float | None, datetime | None]:
-        """Return energy still needed from the charger and the expected end."""
-        car, soc = self.cars.get(session.car_id or ""), self.soc(session)
-        needed: float | None = None
-        if car and soc is not None and (capacity := self.capacity(car)) > 0:
-            target = self.manager.targets.of_session(session) or 100
-            needed = max(0.0, target - soc) * capacity / 100 / self.expected_share(session)
-        if session.target_energy:
-            left = max(0.0, session.target_energy - (session.energy.provided.kwh or 0))
-            needed = left if needed is None else min(needed, left)
-        if needed is None:
-            return None, None
-        power = self.provided_power(session.charger_id)
-        if power is None and (useful := self.useful_power(session.charger_id)):
-            power = useful / self.expected_share(session)
-        if not power or power < CHARGING_POWER_KW:
-            return needed, None
-        return needed, dt_util.utcnow() + timedelta(hours=needed / power)
 
     def describe(self, session: Session) -> dict[str, Any]:
         """Return a self-contained record for events and history."""

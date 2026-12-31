@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EVChargingConfigEntry, readings
-from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, SessionState
+from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF
 from .display import rounded, shown
 from .engine.results import efficiency
 from .entity import EVEntity, SessionEntity
@@ -55,16 +55,8 @@ def _watts(kilowatts: float | None) -> int | None:
     return None if kilowatts is None else round(kilowatts * 1000)
 
 
-def _expected_end(manager: ChargingManager, session: Session) -> datetime | None:
-    end = manager.results.forecast(session)[1]
-    if end is None or session.state is not SessionState.CHARGING:
-        return None
-    # Five minute steps keep the recorder quiet.
-    return end.replace(second=0, microsecond=0) - timedelta(minutes=end.minute % 5)
-
-
 def _needed_useful(manager: ChargingManager, session: Session) -> float | None:
-    needed = manager.results.forecast(session)[0]
+    needed = manager.forecast.needed(session)
     if needed is None or session.car_id is None:
         return None
     return round(needed * manager.results.expected_share(session), 1)
@@ -80,16 +72,6 @@ def _remaining_soc(manager: ChargingManager, session: Session) -> float | None:
     if (soc := manager.results.soc(session)) is None:
         return None
     return max(0.0, round((manager.targets.of_session(session) or 100) - soc, 1))
-
-
-def _remaining_time(manager: ChargingManager, session: Session) -> int | None:
-    """Return minutes to the expected end shown, in the same five minute steps."""
-    if (end := _expected_end(manager, session)) is None:
-        return None
-    if not manager.results.forecast(session)[0]:
-        return 0
-    minutes = (end - dt_util.utcnow()).total_seconds() / 60
-    return max(5, round(minutes / 5) * 5)
 
 
 def _any_useful(manager: ChargingManager, charger: Charger) -> bool:
@@ -162,7 +144,7 @@ SESSION_SENSORS = (
         device_class=SensorDeviceClass.ENERGY_STORAGE,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         suggested_display_precision=1,
-        value=lambda manager, session: rounded(manager.results.forecast(session)[0], 1),
+        value=lambda manager, session: rounded(manager.forecast.needed(session), 1),
     ),
     SessionSensorDescription(
         key="energy_needed_useful",
@@ -188,12 +170,12 @@ SESSION_SENSORS = (
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         suggested_display_precision=0,
-        value=_remaining_time,
+        value=lambda manager, session: manager.forecast.shown_minutes(session),
     ),
     SessionSensorDescription(
         key="expected_end",
         device_class=SensorDeviceClass.TIMESTAMP,
-        value=_expected_end,
+        value=lambda manager, session: manager.forecast.shown_end(session),
     ),
 )
 

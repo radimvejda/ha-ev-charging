@@ -43,7 +43,7 @@ The **Charging status** of the car changes right after the start, and it says **
 | State of charge | **Added charge** | **Remaining charge** |
 | Time | **Charging time**, without breaks | **Remaining time** |
 
-What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging.
+What remains from the charger includes losses. They are taken from the last sessions of the same car and charger once there are at least three with 10 kWh or more; until then 90 % is expected to reach the battery. The remaining time and the expected end change in steps of five minutes and are known only while the car is charging. Each is rounded on its own, so they may differ by a few minutes. Between two percents of the state of charge, the energy stored meanwhile is taken off. After a change of the current, the new power is estimated from it at once, until the charger or the car reports a new value, for 15 minutes at most.
 
 **End session** stops charging and closes the session, just like **Stop charging**. When neither the charger nor the car can be stopped from Home Assistant, a message says so and the session goes on together with charging.
 

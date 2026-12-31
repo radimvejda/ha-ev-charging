@@ -71,13 +71,15 @@ class Telemetry(Part):
         power = rt.followed_power if measured is None else measured
         started_or_ended = charging is not rt.followed_charging
         noticeable = max(FOLLOW_POWER_KW, rt.followed_power * FOLLOW_POWER_SHARE)
-        if not started_or_ended and abs(power - rt.followed_power) < noticeable:
+        last, set_at = self.car_rt[session.car_id].last_poll, rt.current_changed
+        # Another current was set; the car may show its effect long before the charger.
+        current_changed = set_at is not None and (last is None or last < set_at + FOLLOW_AFTER)
+        if started_or_ended or abs(power - rt.followed_power) >= noticeable or current_changed:
+            rt.changed_since = rt.changed_since or now
+        else:
             rt.changed_since = None
+        if rt.changed_since is None or now - rt.changed_since < FOLLOW_AFTER:
             return
-        rt.changed_since = rt.changed_since or now
-        if now - rt.changed_since < FOLLOW_AFTER:
-            return
-        last = self.car_rt[session.car_id].last_poll
         if not started_or_ended and (not self._interval() or (last and now - last < FOLLOW_POWER_INTERVAL)):
             return
         if self.poll(session.car_id, now):

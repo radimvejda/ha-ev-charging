@@ -55,6 +55,14 @@ class ChargerRuntime:
     followed_charging: bool = False
     followed_power: float = 0.0
     changed_since: datetime | None = None
+    # The current that is set, when it changed, and the power before the change and expected after it
+    current_set: float | None = None
+    current_changed: datetime | None = None
+    power_before: float = 0.0
+    power_expected: float = 0.0
+    # The expected end and the remaining minutes as they are shown
+    shown_end: datetime | None = None
+    shown_minutes: float | None = None
     # When the charger was asked for fresh data
     refreshed_at: datetime | None = None
     command_at: datetime | None = None

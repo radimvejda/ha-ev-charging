@@ -74,7 +74,7 @@ async def test_counter_only_charger(hass, world, start):
         await world.settle()
     assert m.results.provided_power(a) == 6
     assert world.session().energy.provided.kwh == pytest.approx(0.8)
-    needed, end = m.results.forecast(world.session())
+    needed, end = m.forecast.needed(world.session()), m.forecast.end(world.session())
     assert needed == pytest.approx(19.2) and end is not None
     state = next(s for s in hass.states.async_all("sensor") if s.entity_id.endswith("a_charger_power"))
     assert state.state == "6000" and state.attributes["source"] == "counter"
