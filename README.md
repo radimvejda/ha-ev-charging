@@ -416,22 +416,11 @@ For other languages, English is used. Existing entity IDs do not change with the
 
 An overview of changes is in [CHANGELOG.md](CHANGELOG.md).
 
-## Development and releases
+## Development
 
-Changes are prepared in the `dev` branch, full versions come from `main`. The version number is in `manifest.json`, the description of changes in `CHANGELOG.md`.
-
-1. **Beta:** in **Actions → Prepare release → Run workflow** select the `dev` branch and the type `beta`. This creates, for example, the pre-release `v0.4.1-beta`.
-2. **Full version:** merge `dev` into `main` and run the same workflow from the `main` branch with the type `full`. This creates `v0.4.1`.
-
-The workflow runs all checks first. When they pass, it publishes the release with its tag, title and description. The version number has to be raised for the next beta.
-
-Tests are run like this; they are not needed for using the integration:
-
-```bash
-uv venv --python 3.14
-uv pip install --no-deps -r tests/requirements.txt
-.venv/bin/python tests/run.py
-```
+- [Architecture](docs/architecture.md): how the integration is built, how it decides and what must stay compatible.
+- [Development](docs/development.md): tests, where to change what, and making a release.
+- [Changelog](CHANGELOG.md)
 
 ## Licence
 

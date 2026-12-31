@@ -6,6 +6,18 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.16.1 (2026-12-31)
+
+Internal changes only. The behaviour, entities, settings, actions and stored data stay the same.
+
+### Added
+
+- Documentation for developers in the folder `docs`: the architecture, tests, where to change what, and releases.
+
+### Changed
+
+- The code is divided into parts with one task each: following of sessions, matching of cars, energy, current, phases, the limit of total power and others. The forms, conversions of older settings and the clean-up of entities have modules of their own.
+
 ## 0.16.0 (2026-12-30)
 
 ### Added
