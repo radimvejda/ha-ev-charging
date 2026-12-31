@@ -14,7 +14,8 @@ from homeassistant.helpers.entity import Entity
 from .const import DOMAIN, GUEST_ID, SIGNAL_UPDATE
 from .holders import Holder, session_of, shown_session_of
 from .manager import ChargingManager
-from .models import Car, Charger, Session
+from .models import Car, Charger
+from .session import Session
 
 
 class EVEntity(Entity):

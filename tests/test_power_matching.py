@@ -92,7 +92,7 @@ async def test_two_cars_started_together(world, guests):
     await _report(world, 9900, 6700, seconds=140)
     assert m.assigned_car(world.id("A")) == world.id("ONE")
     assert m.assigned_car(world.id("B")) == world.id("Two")
-    assert world.session().start_soc == 50
+    assert world.session().battery.start_soc == 50
 
 
 async def test_guest_needs_location(world):
@@ -141,7 +141,7 @@ async def test_energy_before_recognition_counts(world):
     await world.wait(600)
     world.set("sensor.one_energy", 1001.5, unit_of_measurement="kWh")
     await world.act("assign_car", charger="A", mode="manual", car="ONE")
-    assert world.session().useful.kwh == 1.5
+    assert world.session().energy.useful.kwh == 1.5
 
 
 async def test_usual_share(world):

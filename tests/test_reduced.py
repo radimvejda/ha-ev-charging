@@ -38,7 +38,7 @@ async def test_monitor_only_charger_and_nameless_car(hass, world):
     await world.act("set_target", charger="A", target_energy=1)
     await world.wait(360)
     assert world.session() and len(events) == 1
-    assert 1 < world.session().provided.kwh < 1.2
+    assert 1 < world.session().energy.provided.kwh < 1.2
     await world.pause(None)
     await world.wait(2000)
     assert world.session() is None and m.store.history[-1]["energy_provided"] > 1
@@ -67,7 +67,7 @@ async def test_push_car_without_poll_has_start_soc(world):
     await world.plug()
     await world.act("start_charging", charger="A")
     await world.charge()
-    assert world.session().start_soc == 50 and world.session().start_soc_verified
+    assert world.session().battery.start_soc == 50 and world.session().battery.start_soc_verified
 
 
 async def test_guest(world):

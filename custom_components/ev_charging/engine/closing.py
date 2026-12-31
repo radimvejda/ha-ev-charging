@@ -16,7 +16,7 @@ from ..const import (
     SETTLE_TIMEOUT,
     SessionState,
 )
-from ..models import Session
+from ..session import Session
 from .part import Part
 
 
@@ -29,7 +29,7 @@ class Closing(Part):
         return [
             session
             for session in self.store.settling
-            if session.charging_started or session.state is SessionState.STOPPING
+            if session.progress.charging_started or session.state is SessionState.STOPPING
         ]
 
     def finishing_at(self, charger_id: str) -> list[Session]:
@@ -48,14 +48,14 @@ class Closing(Part):
         """Note the end of charging; the last data are still on the way."""
         rt = self.charger_rt[session.charger_id]
         session.state = SessionState.SETTLING
-        session.ended = now
-        session.quiet_since = idle_since or now
+        session.progress.ended = now
+        session.progress.quiet_since = idle_since or now
         # The charger may report charging for a while; do not take it for another start.
         rt.clear_until = now + CLEAR_TIMEOUT if rt.charging else None
 
     def _stop_confirmed(self, session: Session, now: datetime) -> bool:
         """Return whether the charger or the car says that charging has stopped."""
-        rt, asked = self.charger_rt[session.charger_id], session.stopping_at or now
+        rt, asked = self.charger_rt[session.charger_id], session.progress.stopping_at or now
         if not rt.charging or self.manager.observer.disconnected(session.charger_id, now):
             return True
         if rt.enabled_at and rt.enabled_at > asked:
@@ -72,7 +72,10 @@ class Closing(Part):
 
     def _repeat_car_stop(self, session: Session, now: datetime) -> None:
         """Ask the car again when only the car can stop charging, and tell the user."""
-        car, last = self.cars.get(session.car_id or ""), session.stop_repeated or session.stopping_at or now
+        car, last = (
+            self.cars.get(session.car_id or ""),
+            session.sent.stop_repeated or session.progress.stopping_at or now,
+        )
         if (
             car is None
             or not car.has("stop_button")
@@ -80,12 +83,13 @@ class Closing(Part):
             or now - last < CLEAR_TIMEOUT
         ):
             return
-        session.stop_repeated = now
+        session.sent.stop_repeated = now
         self.manager.commands.press_car(car, "stop_button")
-        if not session.stop_announced:
-            session.stop_announced = True
+        if not session.sent.stop_announced:
+            session.sent.stop_announced = True
             self.hass.bus.async_fire(
-                EVENT_STOP_REQUIRED, self.manager.results.describe(session) | {"reason": session.end_reason}
+                EVENT_STOP_REQUIRED,
+                self.manager.results.describe(session) | {"reason": session.progress.end_reason},
             )
 
     def update(self, now: datetime) -> None:
@@ -99,31 +103,30 @@ class Closing(Part):
                 if not self._stop_confirmed(session, now):
                     self._repeat_car_stop(session, now)
                     continue
-                restarted = (
-                    at := self.charger_rt[session.charger_id].enabled_at
-                ) and at > session.stopping_at
+                at, asked = self.charger_rt[session.charger_id].enabled_at, session.progress.stopping_at
+                restarted = at and asked and at > asked
                 self.charging_ended(session, now)
                 if restarted:
                     self.charger_rt[session.charger_id].clear_until = None
                 if session.car_id:
                     self.manager.telemetry.poll(session.car_id, now, force=True)
                 self.store.save()
-            if session.charging_started is None or self._data_complete(session, now):
+            if session.progress.charging_started is None or self._data_complete(session, now):
                 self._finish(session, now)
             elif session.car_id:
                 self.manager.telemetry.poll(session.car_id, now)
 
     def _data_complete(self, session: Session, now: datetime) -> bool:
         """Return whether both the car and the charger sent data after the end, or it took too long."""
-        ended = session.ended or now
-        since = session.quiet_since or ended
+        ended = session.progress.ended or now
+        since = session.progress.quiet_since or ended
         if now - ended < SETTLE_SHORTEST:
             return False
-        if session.lost_at and session.returned_at:
+        if session.energy.lost_at and session.energy.returned_at:
             return False  # decided soon
         if now - since >= SETTLE_TIMEOUT:
             return True
-        car, provided = self.cars.get(session.car_id or ""), session.provided
+        car, provided = self.cars.get(session.car_id or ""), session.energy.provided
         if car and car.has("soc") and not ((at := readings.telemetry_time(self.hass, car)) and at > since):
             return False
         if not self.chargers[session.charger_id].has("energy_total"):
@@ -145,13 +148,13 @@ class Closing(Part):
     def _finish(self, session: Session, now: datetime) -> None:
         """Write a session to the history. One in which nothing was charged is dropped."""
         self.store.settling.remove(session)
-        session.ended = session.ended or now
-        session.quiet_since = session.quiet_since or session.ended
+        session.progress.ended = session.progress.ended or now
+        session.progress.quiet_since = session.progress.quiet_since or session.progress.ended
         if car := self.cars.get(session.car_id or ""):
-            session.end_soc = readings.number(self.hass, car.entities.get("soc"))
+            session.battery.end_soc = readings.number(self.hass, car.entities.get("soc"))
             updated = readings.telemetry_time(self.hass, car)
-            session.end_soc_verified = bool(updated and updated > session.quiet_since)
-        if session.charging_started is None:
+            session.battery.end_soc_verified = bool(updated and updated > session.progress.quiet_since)
+        if session.progress.charging_started is None:
             self.store.save()
             return
         record = self.manager.results.describe(session)

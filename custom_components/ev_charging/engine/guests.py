@@ -11,7 +11,8 @@ from homeassistant.util import dt as dt_util
 
 from ..const import CLEAR_TIMEOUT, COMMAND_RETRY, REFUSE_FOR, REFUSED_STARTS_REPORT, AssignMode
 from ..errors import charger_error
-from ..models import Charger, Session
+from ..models import Charger
+from ..session import Session
 from . import issues
 from .part import Part
 

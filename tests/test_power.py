@@ -8,7 +8,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.ev_charging.engine.results import efficiency
-from custom_components.ev_charging.models import CounterPower
+from custom_components.ev_charging.metering import CounterPower
 
 from .conftest import car, charger
 
@@ -73,7 +73,7 @@ async def test_counter_only_charger(hass, world, start):
         world.set("sensor.a_energy", round(start + step * 0.1, 1), unit_of_measurement="kWh")
         await world.settle()
     assert m.results.provided_power(a) == 6
-    assert world.session().provided.kwh == pytest.approx(0.8)
+    assert world.session().energy.provided.kwh == pytest.approx(0.8)
     needed, end = m.results.forecast(world.session())
     assert needed == pytest.approx(19.2) and end is not None
     state = next(s for s in hass.states.async_all("sensor") if s.entity_id.endswith("a_charger_power"))
@@ -145,7 +145,7 @@ async def test_stored_energy_comes_from_power_not_from_whole_percents(world):
     await _drive(world, 10, provided=10, stored=9, total=total)
     session = world.session()
     useful, source = m.results.useful_energy(session)
-    assert source == "power" and useful / session.provided.kwh == pytest.approx(0.9, abs=0.02)
+    assert source == "power" and useful / session.energy.provided.kwh == pytest.approx(0.9, abs=0.02)
 
 
 async def test_late_and_missing_power_is_filled_in(hass, world):
@@ -164,7 +164,7 @@ async def test_late_and_missing_power_is_filled_in(hass, world):
     await _drive(world, 20, provided=10, stored=9, total=total + 10 / 6)
     session = world.session()
     useful, source = m.results.useful_energy(session)
-    assert session.provided.kwh == pytest.approx(10, abs=0.1)
+    assert session.energy.provided.kwh == pytest.approx(10, abs=0.1)
     assert source == "power" and useful == pytest.approx(9, abs=0.3)
 
 

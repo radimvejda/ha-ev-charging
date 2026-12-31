@@ -14,7 +14,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.util.unit_conversion import EnergyConverter
-import voluptuous as vol
+import probatio as vol
 
 from .const import (
     CONF_ENTITIES,
@@ -317,7 +317,7 @@ class CarFlow(DeviceFlow):
     def _capacity_unit(self, values: Mapping[str, Any]) -> str | None:
         """Return the unit of the entity with the capacity."""
         entity_id = values.get("battery_capacity")
-        state = self.hass.states.get(entity_id) if is_entity(entity_id) else None
+        state = self.hass.states.get(entity_id) if entity_id and is_entity(entity_id) else None
         return state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
 
     def _offers(self, key: str, values: Mapping[str, Any]) -> bool:

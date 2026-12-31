@@ -20,6 +20,7 @@ from ..const import (
     RUNNING,
     VOLTAGE,
     SessionState,
+    Side,
 )
 from .part import Part
 
@@ -94,12 +95,12 @@ class Phases(Part):
         target = max(allowed)
         car = self.cars[session.car_id or ""]
         # A car with fewer phases takes no more anyway, so running charging is not interrupted for it.
-        if session.fitted_phases == target or (
+        if session.interruption.fitted_phases == target or (
             present > car.phases and target == car.phases and session.state is not SessionState.LIMITED
         ):
             return
-        session.fitted_phases = target
-        session.original_phases = session.original_phases or present
+        session.interruption.fitted_phases = target
+        session.interruption.original_phases = session.interruption.original_phases or present
         self.request(charger_id, target)
 
     def _forget_change(self, charger_id: str) -> None:
@@ -147,11 +148,17 @@ class Phases(Part):
             and (session is None or (running and not self.manager.breaks.possible(session)))
         ):
             pause = False  # nothing can suspend it, so the phases change at once
-        if pause and session and session.interrupted_by == "car" and rt.charging and not running:
+        if (
+            pause
+            and session
+            and session.interruption.interrupted_by == Side.CAR
+            and rt.charging
+            and not running
+        ):
             pause = self.manager.breaks.keep_stopping(session, now)
             if not pause and charger.can_stop and charger.can_start:
                 # The car did not obey, so the charger interrupts it.
-                session.interrupted_by = "charger"
+                session.interruption.interrupted_by = Side.CHARGER
                 self.manager.commands.stop_charger(charger_id, now)
                 return
             if not pause:
@@ -172,7 +179,7 @@ class Phases(Part):
                 return
             rt.phase_idle = rt.phase_idle or now
             # Before the first start nothing has been charging yet.
-            if session is not None and session.enabled_at and now - rt.phase_idle < PHASE_PAUSE:
+            if session is not None and session.progress.enabled_at and now - rt.phase_idle < PHASE_PAUSE:
                 return
         if rt.phase_sent is None or now - rt.phase_sent >= COMMAND_RETRY:
             rt.phase_first_sent = rt.phase_first_sent or now
@@ -197,6 +204,6 @@ class Phases(Part):
         if not self.chargers[charger_id].controls_phases:
             return
         if session := self.sessions.get(charger_id):
-            session.original_phases = None  # a choice of the user stays after the session
+            session.interruption.original_phases = None  # a choice of the user stays after the session
         self.request(charger_id, count)
         self.manager.evaluate(dt_util.utcnow())

@@ -77,9 +77,9 @@ async def test_only_missing_car_can_be_selected(hass, world):
     await world.settle()
     await _select(hass, world, "Two")
     session = world.session()
-    assert session.car_id == world.id("Two") and session.start_soc == 30
+    assert session.car_id == world.id("Two") and session.battery.start_soc == 30
     assert _state(hass, world, "sensor", "session_car") == "Two"
-    assert m.targets.of_session(session) == 60 and session.provided.kwh == 2
+    assert m.targets.of_session(session) == 60 and session.energy.provided.kwh == 2
     assert m.results.useful_energy(session) == (pytest.approx(1.8), "soc")
     for option in ("ONE", "guest"):
         with pytest.raises(ServiceValidationError):

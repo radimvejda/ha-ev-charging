@@ -347,7 +347,7 @@ async def test_interrupted_by_car(hass, world, phases):
     assert _commands(world) == [("phases", "1P"), ("press", "button.one_start")]
     assert world.session() is session
     await world.charge()
-    assert session.state == "charging" and session.restart_since is None and not m.store.settling
+    assert session.state == "charging" and session.interruption.restart_since is None and not m.store.settling
 
 
 async def test_car_does_not_stop(world, phases):
@@ -410,13 +410,15 @@ async def test_failed_restart(hass, world, phases):
     await world.wait(120)
     assert not issues.async_get_issue(*issue)
     await world.wait(60)
-    assert issues.async_get_issue(*issue) and session.restart_failed and world.session() is session
+    assert (
+        issues.async_get_issue(*issue) and session.interruption.restart_failed and world.session() is session
+    )
     assert _commands(world).count(("turn_on", "switch.a")) >= 3
     # Started by hand
     world.set("switch.a", "on")
     await world.charge()
     assert not issues.async_get_issue(*issue) and session.state == "charging"
-    assert not session.restart_failed and world.session() is session
+    assert not session.interruption.restart_failed and world.session() is session
 
 
 @pytest.mark.parametrize(("since", "side"), [(0, "charger"), (120, "car")])

@@ -8,7 +8,7 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .models import CounterPower
+from .metering import CounterPower
 from .power import PowerTrace
 
 

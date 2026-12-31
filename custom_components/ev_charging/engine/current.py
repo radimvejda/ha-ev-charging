@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .. import readings
 from ..const import CLEAR_TIMEOUT, COMMAND_RETRY, CURRENT_CONFIRM, CURRENT_SETTLE, VOLTAGE
-from ..models import Session
+from ..session import Session
 from .part import Part
 
 if TYPE_CHECKING:
@@ -92,10 +92,10 @@ class Current(Part):
 
     def remember_original(self, session: Session) -> None:
         """Note that the limiter took over the current; the requested one returns after the session."""
-        if session.original_limit is None:
-            session.original_limit = self.store.requested.get(session.charger_id) or self.present(
+        if session.interruption.original_limit is None:
+            session.interruption.original_limit = self.store.requested.get(
                 session.charger_id
-            )
+            ) or self.present(session.charger_id)
 
     def take_over(self, session: Session, current: float, now: datetime) -> None:
         """Note the current that is sent together with the start of charging."""
@@ -120,8 +120,8 @@ class Current(Part):
             return
         rt, session = self.charger_rt[charger_id], self.sessions.get(charger_id)
         requested = self.store.requested.get(charger_id)
-        if requested is None and session and session.original_limit is not None:
-            requested = self.store.requested[charger_id] = session.original_limit
+        if requested is None and session and session.interruption.original_limit is not None:
+            requested = self.store.requested[charger_id] = session.interruption.original_limit
         present = self.present(charger_id)
         if present is None:
             return
@@ -132,7 +132,7 @@ class Current(Part):
             self._notice_change(charger_id, present, step, now)
             return
         rt.current_seen = present
-        if session and session.original_limit is not None:
+        if session and session.interruption.original_limit is not None:
             # The limiter was turned off during charging.
             self.restore(session, now)
             return
@@ -173,8 +173,8 @@ class Current(Part):
     def restore(self, session: Session, now: datetime) -> None:
         """Return the current the limiter changed to the requested one."""
         charger_id, rt = session.charger_id, self.charger_rt[session.charger_id]
-        wanted = self.store.requested.get(charger_id, session.original_limit)
-        session.original_limit = None
+        wanted = self.store.requested.get(charger_id, session.interruption.original_limit)
+        session.interruption.original_limit = None
         if wanted is None or not self.chargers[charger_id].controls_current:
             return
         left = rt.limit_sent if rt.limit_sent is not None else self.present(charger_id)

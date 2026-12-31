@@ -9,8 +9,8 @@ from typing import Any
 from homeassistant.data_entry_flow import Optional as OptionalField
 from homeassistant.data_entry_flow import Required as RequiredField
 from homeassistant.helpers import selector
-from homeassistant.helpers.field_visibility import FieldCondition
-import voluptuous as vol
+from homeassistant.helpers.field_visibility import ConditionOperator, FieldCondition
+import probatio as vol
 
 from .const import (
     CONF_CURRENT_CONTROL,
@@ -121,12 +121,12 @@ def is_entity(value: Any) -> bool:
 
 def when(field: str, *values: str) -> FieldCondition:
     """Return a condition: another field has one of the values."""
-    return {"field": field, "operator": "in", "value": list(values)}
+    return {"field": field, "operator": ConditionOperator.IN, "value": list(values)}
 
 
 def when_unset(field: str) -> FieldCondition:
     """Return a condition: another field is empty."""
-    return {"field": field, "operator": "not_exists"}
+    return {"field": field, "operator": ConditionOperator.NOT_EXISTS}
 
 
 DEFAULT_CURRENT = 16
@@ -142,7 +142,9 @@ CONTROLS = {
 SOURCE_DEVICE = {OptionalField(CONF_SOURCE_DEVICE): selector.DeviceSelector()}
 PHASES = choice_field(PHASE_COUNTS, "phases")
 CAPACITY_WHEN_NEW = "battery_capacity_kwh"
-RETAIN = RequiredField(CONF_FAULT_RETAIN, default=False, visible={"field": "fault", "operator": "exists"})
+RETAIN = RequiredField(
+    CONF_FAULT_RETAIN, default=False, visible={"field": "fault", "operator": ConditionOperator.EXISTS}
+)
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
 CAR_SETTINGS: dict[Any, Any] = {
     vol.Optional("battery_capacity"): _entity_or(

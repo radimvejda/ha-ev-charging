@@ -37,9 +37,10 @@ def number(hass: HomeAssistant, entity_id: str | None) -> float | None:
 
 
 def _converted(hass: HomeAssistant, entity_id: str | None, converter, target: str) -> float | None:
-    if (value := number(hass, entity_id)) is None:
+    state = hass.states.get(entity_id) if entity_id else None
+    if state is None or (value := number(hass, entity_id)) is None:
         return None
-    unit = hass.states.get(entity_id).attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
     if unit in converter.VALID_UNITS:
         return converter.convert(value, unit, target)
     return value

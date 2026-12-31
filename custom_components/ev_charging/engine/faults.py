@@ -11,6 +11,7 @@ from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 
 from .. import readings
+from ..const import EndReason
 from ..errors import user_error
 from ..models import Device
 from .part import Part
@@ -19,12 +20,12 @@ from .part import Part
 class Faults(Part):
     """Know which faults prevent charging."""
 
-    def preventing(self, charger_id: str, car_id: str | None) -> tuple[str, datetime] | None:
+    def preventing(self, charger_id: str, car_id: str | None) -> tuple[EndReason, datetime] | None:
         """Return a fault that prevents charging and since when it lasts."""
         if since := self.charger_rt[charger_id].fault_since:
-            return "fault", since
+            return EndReason.FAULT, since
         if car_id and (since := self.car_rt[car_id].fault_since):
-            return "car_fault", since
+            return EndReason.CAR_FAULT, since
         return None
 
     def since(self, device_id: str) -> datetime | None:
@@ -38,7 +39,7 @@ class Faults(Part):
             raise user_error(
                 "device_fault",
                 device=self.chargers[charger_id].name
-                if fault[0] == "fault"
+                if fault[0] is EndReason.FAULT
                 else self.cars[car_id or ""].name,
             )
 

@@ -22,7 +22,7 @@ async def test_whole_charge(hass, world):
     assert world.calls[-1] == ("turn_on", "switch.a")
     await world.charge()
     assert m.status.of_charger(a) == "charging"
-    assert world.session().start_soc == 50 and world.session().start_soc_verified
+    assert world.session().battery.start_soc == 50 and world.session().battery.start_soc_verified
     world.set("sensor.one_power", -12000, unit_of_measurement="W")
     await world.wait(600)
     assert m.results.useful_power(a) == 12
@@ -77,7 +77,7 @@ async def test_target_survives_late_identification(world):
     await world.act("start_charging", charger="A", target_soc=80)
     assert world.session().car_id is None
     await world.charge()
-    assert world.session().car_id == world.id("ONE") and world.session().start_soc == 50
+    assert world.session().car_id == world.id("ONE") and world.session().battery.start_soc == 50
     world.set("sensor.one_soc", 81)
     world.fresh("one")
     await world.settle()
@@ -246,11 +246,11 @@ async def test_restart_keeps_session(hass, world):
     await world.settle()
     after = world.session()
     assert world.manager is not m
-    assert (after.id, after.target_soc, after.provided.counter) == (before.id, 80, 2)
+    assert (after.id, after.target_soc, after.energy.provided.counter) == (before.id, 80, 2)
     assert after.created == before.created
     world.set("sensor.a_energy", 103, unit_of_measurement="kWh")
     await world.wait(10)
-    assert after.provided.counter == 3
+    assert after.energy.provided.counter == 3
 
 
 async def test_errors(world):
@@ -365,4 +365,4 @@ async def test_reported_end_during_own_break(world, cause):
     assert session.state == "charging"
     await world.pause(state="end")
     await world.settle()
-    assert not world.session() and session.end_reason == "complete"
+    assert not world.session() and session.progress.end_reason == "complete"

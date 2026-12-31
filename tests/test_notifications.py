@@ -313,7 +313,7 @@ async def test_own_start_is_not_external(world, phone):
     await world.plug()
     await world.act("start_charging", charger="A", car="ONE")
     await world.charge()
-    assert world.session().charging_started and phone() == []
+    assert world.session().progress.charging_started and phone() == []
 
 
 async def test_every_refused_start_is_reported(world, phone):

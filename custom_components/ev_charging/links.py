@@ -7,6 +7,8 @@ Home Assistant shows them on the pages of the devices, as connected and linked d
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
@@ -51,7 +53,7 @@ class Links:
                 continue
             via = self._device(target) if target else None
             # Older versions led to the session by a button here.
-            wanted = {"via_device_id": via.id if via else None, "configuration_url": None}
+            wanted: dict[str, Any] = {"via_device_id": via.id if via else None, "configuration_url": None}
             changes = {key: value for key, value in wanted.items() if getattr(device, key) != value}
             if changes:
                 dr.async_get(self._hass).async_update_device(device.id, **changes)
@@ -140,7 +142,7 @@ class Links:
                 identifiers |= source.identifiers
                 # Addresses are shared only when there is nothing else to recognize the device by.
                 connections |= set() if source.identifiers else source.connections
-            wanted = {
+            wanted: dict[str, Any] = {
                 "identifiers": identifiers,
                 "connections": connections,
                 "manufacturer": source.manufacturer if source else None,

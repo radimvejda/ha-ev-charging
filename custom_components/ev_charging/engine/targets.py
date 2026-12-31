@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 from .. import readings
 from ..const import TELEMETRY_STALE
 from ..errors import charger_error, user_error
-from ..models import Session
+from ..session import Session
 from .part import Part
 
 

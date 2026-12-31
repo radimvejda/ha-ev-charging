@@ -68,11 +68,15 @@ async def test_energy_until_charging_really_stops(world):
     await world.act("stop_charging", charger="A")
     await world.wait(30)
     ((old),) = m.closing.finishing
-    assert old.state == "stopping" and old.ended is None and m.status.of_charger(world.id("A")) == "stopping"
+    assert (
+        old.state == "stopping"
+        and old.progress.ended is None
+        and m.status.of_charger(world.id("A")) == "stopping"
+    )
     assert m.results.provided_power(world.id("A")) == 11
     _energy(world, 100.4)
     await world.pause()
-    assert old.ended and old.provided.kwh == pytest.approx(0.4)
+    assert old.progress.ended and old.energy.provided.kwh == pytest.approx(0.4)
 
 
 async def test_car_confirms_the_end(world):
@@ -84,7 +88,7 @@ async def test_car_confirms_the_end(world):
     world.fresh("one")
     await world.settle()
     ((old),) = m.closing.finishing
-    assert old.state == "settling" and old.ended
+    assert old.state == "settling" and old.progress.ended
     # The charger still reports power for a while; it is not another session.
     await world.wait(60)
     assert world.session() is None
@@ -125,7 +129,7 @@ async def test_next_charging_closes_the_previous(world):
     await world.wait(300)
     _energy(world, 102)
     await world.settle()
-    assert world.session().provided.kwh == pytest.approx(0.8)
+    assert world.session().energy.provided.kwh == pytest.approx(0.8)
     await world.finish()
     assert len(m.store.history) == 1 and world.session()
 

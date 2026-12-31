@@ -13,6 +13,7 @@ from . import EVChargingConfigEntry
 from .const import GUEST_ID
 from .entity import EVEntity
 from .holders import guest_chargers, shown_session_of
+from .models import Car, Charger
 
 
 async def async_setup_entry(
@@ -20,7 +21,8 @@ async def async_setup_entry(
 ) -> None:
     """Add an indicator to every car, charger and the guest."""
     manager = entry.runtime_data
-    for device in (*manager.cars.values(), *manager.chargers.values()):
+    devices: list[Car | Charger] = [*manager.cars.values(), *manager.chargers.values()]
+    for device in devices:
         async_add_entities([ActiveSession(manager, device, "active_session")], config_subentry_id=device.id)
     if manager.guests_allowed:
         async_add_entities(
@@ -44,5 +46,6 @@ class ActiveSession(EVEntity, BinarySensorEntity):
             chargers = [self.device_id_key]
         else:
             session = shown_session_of(manager, self.device_id_key)
-            chargers = [session.charger_id if session else manager.car_charger(self.device_id_key)]
+            charger_id = session.charger_id if session else manager.car_charger(self.device_id_key)
+            chargers = [charger_id] if charger_id else []
         return any(manager.closing.active(key) or key in manager.store.stopping for key in chargers)

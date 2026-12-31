@@ -18,7 +18,9 @@ from ..const import (
     PLAUSIBLE_EFFICIENCY,
 )
 from ..holders import shown_session_of
-from ..models import Car, CounterPower, Session
+from ..metering import CounterPower
+from ..models import Car
+from ..session import Session
 from .part import Part
 
 
@@ -79,16 +81,16 @@ class Results(Part):
         """Return energy stored in the battery and the way it was determined."""
         if (car := self.cars.get(session.car_id or "")) is None:
             return None, None
-        if session.useful.last_value is not None:
-            return session.useful.counter, "counter"
+        if session.energy.useful.last_value is not None:
+            return session.energy.useful.counter, "counter"
         measured = self._measured_by_power(session)
         if measured is not None:
             return measured, "power"
-        soc = session.end_soc if session.end_soc is not None else self.soc(session)
-        if soc is not None and session.start_soc is not None and (capacity := self.capacity(car)) > 0:
-            return max(0.0, (soc - session.start_soc) * capacity / 100), "soc"
-        if session.useful.integral > 0:
-            return session.useful.integral, "power"
+        soc = session.battery.end_soc if session.battery.end_soc is not None else self.soc(session)
+        if soc is not None and session.battery.start_soc is not None and (capacity := self.capacity(car)) > 0:
+            return max(0.0, (soc - session.battery.start_soc) * capacity / 100), "soc"
+        if session.energy.useful.integral > 0:
+            return session.energy.useful.integral, "power"
         return None, None
 
     def _measured_by_power(self, session: Session) -> float | None:
@@ -97,17 +99,17 @@ class Results(Part):
         A state of charge in whole percents is much less precise. What was provided while the power was not
         known is added with the share measured in the rest of the session.
         """
-        stored, provided = session.useful.integral, session.provided.kwh
-        if stored <= 0 or provided is None or session.unmeasured > provided / 2:
+        stored, provided = session.energy.useful.integral, session.energy.provided.kwh
+        if stored <= 0 or provided is None or session.energy.unmeasured > provided / 2:
             return None
-        covered = provided - session.unmeasured
+        covered = provided - session.energy.unmeasured
         share = self.expected_share(session)
         if covered >= 1:
             low, high = CREDIBLE_POWER_SHARE
             if not low <= stored / covered <= high:
                 return None
             share = min(1.0, stored / covered)
-        return stored + session.unmeasured * share
+        return stored + session.energy.unmeasured * share
 
     def expected_share(self, session: Session) -> float:
         """Return the share of energy expected to reach the battery, from history when there is enough of it."""
@@ -123,7 +125,7 @@ class Results(Part):
             target = self.manager.targets.of_session(session) or 100
             needed = max(0.0, target - soc) * capacity / 100 / self.expected_share(session)
         if session.target_energy:
-            left = max(0.0, session.target_energy - (session.provided.kwh or 0))
+            left = max(0.0, session.target_energy - (session.energy.provided.kwh or 0))
             needed = left if needed is None else min(needed, left)
         if needed is None:
             return None, None
@@ -139,7 +141,7 @@ class Results(Part):
         car = self.cars.get(session.car_id or "")
         charger = self.chargers.get(session.charger_id)
         useful, source = self.useful_energy(session)
-        provided = session.provided.kwh
+        provided = session.energy.provided.kwh
         return {
             "session_id": session.id,
             "charger_id": session.charger_id,
@@ -147,15 +149,17 @@ class Results(Part):
             "car_id": session.car_id,
             "car": car.name if car else None,
             "guest": session.guest or bool(charger and self.manager.guests.is_guest(session)),
-            "origin": session.origin,
-            "start": (session.began or session.charging_started or session.created).isoformat(),
-            "end": session.ended.isoformat() if session.ended else None,
-            "end_reason": session.end_reason,
-            "charging_minutes": round(session.charging_seconds / 60, 1),
-            "start_soc": session.start_soc,
-            "start_soc_verified": session.start_soc_verified,
-            "end_soc": session.end_soc,
-            "end_soc_verified": session.end_soc_verified,
+            "origin": session.origin.value,
+            "start": (
+                session.progress.began or session.progress.charging_started or session.created
+            ).isoformat(),
+            "end": session.progress.ended.isoformat() if session.progress.ended else None,
+            "end_reason": session.progress.end_reason and session.progress.end_reason.value,
+            "charging_minutes": round(session.progress.charging_seconds / 60, 1),
+            "start_soc": session.battery.start_soc,
+            "start_soc_verified": session.battery.start_soc_verified,
+            "end_soc": session.battery.end_soc,
+            "end_soc_verified": session.battery.end_soc_verified,
             "target_soc": self.manager.targets.of_session(session),
             "energy_provided": None if provided is None else round(provided, 3),
             "energy_provided_verified": self.manager.accounting.energy_verified(session),
@@ -170,9 +174,9 @@ class Results(Part):
         A guest gets it at once only when chosen; a car that is not recognized may still be a known one.
         """
         return sum(
-            round(session.provided.kwh or 0, 3)
+            round(session.energy.provided.kwh or 0, 3)
             for session in (*self.sessions.values(), *self.store.settling)
-            if session.charging_started
+            if session.progress.charging_started
             and (
                 device_id in (session.charger_id, session.car_id)
                 or (device_id == GUEST_ID and session.guest and session.car_id is None)

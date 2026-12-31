@@ -8,7 +8,7 @@ from collections.abc import Collection, Mapping
 from typing import Any
 
 from homeassistant.data_entry_flow import section
-import voluptuous as vol
+import probatio as vol
 
 # A field must be in the same section as the one its visibility depends on.
 CAR_SECTIONS = {

@@ -15,16 +15,17 @@ from ..const import (
     CAR_LEFT_DELAY,
     IDENTIFY_LONG_WINDOW,
     IDENTIFY_WINDOW,
-    ORIGIN_EXTERNAL,
-    ORIGIN_MANUAL,
     TELEMETRY_SETTLE,
     AssignMode,
+    EndReason,
+    Origin,
     SessionState,
 )
 from ..errors import charger_error, user_error
 from ..matching import CarEvidence, ChargerEvidence, match
-from ..models import Car, Charger, Session
+from ..models import Car, Charger
 from ..power import SETTLED_AFTER, PowerEvidence, match_power
+from ..session import Session
 from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,7 +41,9 @@ class Matcher(Part):
             return
         session = self.sessions.get(charger_id)
         if session and session.state is not SessionState.PREPARING:
-            self.manager.lifecycle.end(session, "disconnected" if disconnected else "car_changed", now)
+            self.manager.lifecycle.end(
+                session, EndReason.DISCONNECTED if disconnected else EndReason.CAR_CHANGED, now
+            )
             if not disconnected:
                 # The cable is in another car, which may already be charging.
                 self.charger_rt[charger_id].clear_until = None
@@ -173,7 +176,7 @@ class Matcher(Part):
     def await_data(self, session: Session, now: datetime) -> None:
         """Note whether a car that may be the one has sent nothing since charging started."""
         rt = self.charger_rt[session.charger_id]
-        started = session.charging_started
+        started = session.progress.charging_started
         if started is None or not self.recognizing(session):
             rt.awaiting, rt.awaited_at = False, None
             return
@@ -202,7 +205,7 @@ class Matcher(Part):
 
     def started_outside(self, session: Session, now: datetime) -> bool:
         """Return whether a session was started elsewhere, once it is certain."""
-        if session.origin != ORIGIN_EXTERNAL:
+        if session.origin != Origin.EXTERNAL:
             return False
         return not (
             session.car_id is None
@@ -235,23 +238,23 @@ class Matcher(Part):
         if session.car_id == car_id and car_id is not None:
             return
         session.car_id = car_id
-        if session.guest_refused:
-            session.guest_refused = session.stop_announced = False
+        if session.sent.guest_refused:
+            session.sent.guest_refused = session.sent.stop_announced = False
         session.guest = self.manager.assign_mode(session.charger_id) == AssignMode.GUEST
-        session.start_soc = session.snapshots.get(car_id) if car_id else None
-        session.start_soc_verified = False
-        session.useful = type(session.useful)()
+        session.battery.start_soc = session.battery.snapshots.get(car_id) if car_id else None
+        session.battery.start_soc_verified = False
+        session.energy.useful = type(session.energy.useful)()
         # The power of a car recognized later is not known until now.
-        session.unmeasured = session.provided.kwh or 0.0
+        session.energy.unmeasured = session.energy.provided.kwh or 0.0
         self.charger_rt[session.charger_id].useful_meter.clear()
         if car_id:
             self.store.past_faults.pop(car_id, None)
             now = dt_util.utcnow()
             if self._own_start(car_id, session.created):
-                session.origin = ORIGIN_MANUAL
+                session.origin = Origin.MANUAL
             # A car recognized later has been charging since the start of the session.
-            session.useful.add_counter(session.energy_snapshots.get(car_id), session.created)
-            session.useful.add_counter(self.manager.accounting.car_energy(car_id), now)
+            session.energy.useful.add_counter(session.energy.snapshots.get(car_id), session.created)
+            session.energy.useful.add_counter(self.manager.accounting.car_energy(car_id), now)
             self.manager.telemetry.poll(car_id, now)
 
     @callback

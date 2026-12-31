@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from ..models import Session
+from ..session import Session
 
 if TYPE_CHECKING:
     from ..manager import ChargingManager

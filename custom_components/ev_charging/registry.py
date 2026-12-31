@@ -8,7 +8,9 @@ converts entities registered by older versions, always with their IDs and histor
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from types import MappingProxyType
+from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
@@ -116,10 +118,10 @@ def _place_sessions(hass: HomeAssistant, manager: ChargingManager) -> None:
                         entities.async_remove(entity_id)
         if holder:
             _move(hass, entry, manager.holder_subentry(holder), holder.identifier[1], kept)
-        elif device := devices.async_get_device_by_identifier(
+        elif unused := devices.async_get_device_by_identifier(
             (DOMAIN, f"{owner_id}_session"), entry.entry_id
         ):
-            devices.async_remove_device(device.id)
+            devices.async_remove_device(unused.id)
     # The common group of 0.6.1
     for subentry in list(entry.subentries.values()):
         if subentry.subentry_type == SUBENTRY_SESSIONS:
@@ -157,7 +159,8 @@ def _show_watts(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for entity in er.async_entries_for_config_entry(entities, entry.entry_id):
         if entity.original_device_class != SensorDeviceClass.POWER:
             continue
-        kept = entity.options.get("sensor.private", {}).get("suggested_unit_of_measurement")
+        private: Mapping[str, Any] = entity.options.get("sensor.private", {})
+        kept = private.get("suggested_unit_of_measurement")
         if UnitOfPower.KILO_WATT in (kept, entity.unit_of_measurement):
             entities.async_update_entity_options(
                 entity.entity_id, "sensor.private", {"suggested_unit_of_measurement": UnitOfPower.WATT}

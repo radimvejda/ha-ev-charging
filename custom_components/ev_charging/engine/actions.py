@@ -14,15 +14,18 @@ from homeassistant.util import dt as dt_util
 
 from .. import readings
 from ..const import (
-    ORIGIN_MANUAL,
     RECENT_TELEMETRY,
     SIGNAL_UPDATE,
     TELEMETRY_START_WAIT,
     AssignMode,
+    EndReason,
+    Origin,
     SessionState,
+    Side,
 )
 from ..errors import charger_error, user_error
-from ..models import Charger, Session
+from ..models import Charger
+from ..session import Session
 from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,11 +68,11 @@ class Actions(Part):
         self.manager.guests.forget_refusal(charger_id)
         # A pending stop is replaced by the new request.
         self.store.stopping.discard(charger_id)
-        session = self.manager.lifecycle.create(charger_id, ORIGIN_MANUAL, now)
+        session = self.manager.lifecycle.create(charger_id, Origin.MANUAL, now)
         session.target_soc = target_soc
         session.target_energy = target_energy
         if by_car and session.car_id and self.cars[session.car_id].has("start_button"):
-            session.started_by = "car"
+            session.started_by = Side.CAR
         async_dispatcher_send(self.hass, SIGNAL_UPDATE)
         if session.car_id:
             await self._wait_for_telemetry(session)
@@ -105,7 +108,7 @@ class Actions(Part):
         try:
             self.manager.targets.check(car_id, session.target_soc)
         except ServiceValidationError:
-            self.async_stop(session.charger_id, "target_reached")
+            self.async_stop(session.charger_id, EndReason.TARGET_REACHED)
             raise
 
     def _possible_chargers(self, car_id: str) -> list[str]:
@@ -188,7 +191,7 @@ class Actions(Part):
             self.manager.commands.stop_charger(
                 charger_id, now
             )  # nothing to stop in the car, only to prevent a start
-        self.manager.lifecycle.end(session, "stopped", now, commanded=True)
+        self.manager.lifecycle.end(session, EndReason.STOPPED, now, commanded=True)
         self.manager.evaluate(now)
 
     async def _wait_for_telemetry(self, session: Session) -> None:
@@ -217,13 +220,13 @@ class Actions(Part):
             _LOGGER.debug("%s did not deliver fresh data before the start", car.name)
 
     @callback
-    def async_stop(self, charger_id: str, reason: str = "stopped") -> None:
+    def async_stop(self, charger_id: str, reason: EndReason = EndReason.STOPPED) -> None:
         """Stop charging on user's request."""
         charger = self.chargers[charger_id]
         now = dt_util.utcnow()
         if session := self.sessions.get(charger_id):
             if session.state is SessionState.PREPARING:
-                session.end_reason = reason
+                session.progress.end_reason = reason
                 self.manager.commands.stop_charger(charger_id, now)
                 self.manager.lifecycle.end(session, reason, now, commanded=charger.can_stop)
             elif not self.manager.lifecycle.request_stop(session, reason, now):

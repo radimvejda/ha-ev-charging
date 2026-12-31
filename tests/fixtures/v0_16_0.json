@@ -1,0 +1,408 @@
+{
+  "entry": {
+    "entry_id": "01MB4TB22Y5ZSZVKD90VP377VW",
+    "version": 2,
+    "minor_version": 4,
+    "options": {},
+    "subentries": [
+      {
+        "subentry_id": "01MB4TB22YBMZDD1TKE0606A2P",
+        "subentry_type": "car",
+        "title": "ONE",
+        "unique_id": null,
+        "data": {
+          "entities": {
+            "soc": "sensor.one_soc",
+            "plugged_in": "binary_sensor.one_plug",
+            "charging": "binary_sensor.one_charging",
+            "fault": "binary_sensor.one_fault",
+            "force_poll": "button.one_poll",
+            "telemetry": "sensor.one_time",
+            "battery_power": "sensor.one_power"
+          },
+          "states": {
+            "plugged_in_connected": [
+              "on"
+            ],
+            "plugged_in_disconnected": [
+              "off"
+            ],
+            "charging_charging": [
+              "on"
+            ],
+            "fault_fault": [
+              "on"
+            ]
+          },
+          "settings": {
+            "battery_capacity_kwh": 40,
+            "phases": 3
+          }
+        }
+      },
+      {
+        "subentry_id": "01MB4TB22YE1TM02NADZWN0R0R",
+        "subentry_type": "car",
+        "title": "TWO",
+        "unique_id": null,
+        "data": {
+          "entities": {
+            "soc": "sensor.two_soc",
+            "plugged_in": "binary_sensor.two_plug",
+            "charging": "binary_sensor.two_charging",
+            "fault": "binary_sensor.two_fault",
+            "force_poll": "button.two_poll",
+            "telemetry": "sensor.two_time",
+            "battery_power": "sensor.two_power"
+          },
+          "states": {
+            "plugged_in_connected": [
+              "on"
+            ],
+            "plugged_in_disconnected": [
+              "off"
+            ],
+            "charging_charging": [
+              "on"
+            ],
+            "fault_fault": [
+              "on"
+            ]
+          },
+          "settings": {
+            "battery_capacity_kwh": 40,
+            "phases": 3
+          }
+        }
+      },
+      {
+        "subentry_id": "01MB4TB22Y779X6K1FZCKW4FSD",
+        "subentry_type": "charger",
+        "title": "A",
+        "unique_id": null,
+        "data": {
+          "entities": {
+            "switch": "switch.a",
+            "connection": "sensor.a_state",
+            "state": "sensor.a_state",
+            "power": "sensor.a_power",
+            "energy_total": "sensor.a_energy",
+            "current_limit": "number.a_limit"
+          },
+          "states": {
+            "connection_disconnected": [
+              "free"
+            ],
+            "connection_connected": [
+              "insert",
+              "pause",
+              "charging",
+              "end"
+            ],
+            "state_charging": [
+              "charging"
+            ],
+            "state_complete": [
+              "end"
+            ],
+            "state_fault": [
+              "fault",
+              "leak"
+            ]
+          },
+          "settings": {
+            "phases": 3,
+            "max_current": 16,
+            "current_control": true
+          }
+        }
+      },
+      {
+        "subentry_id": "01MB4TB22YTNJ0XMD4YB813AXW",
+        "subentry_type": "charger",
+        "title": "B",
+        "unique_id": null,
+        "data": {
+          "entities": {
+            "switch": "switch.b",
+            "connection": "sensor.b_state",
+            "state": "sensor.b_state",
+            "power": "sensor.b_power",
+            "energy_total": "sensor.b_energy",
+            "current_limit": "number.b_limit"
+          },
+          "states": {
+            "connection_disconnected": [
+              "free"
+            ],
+            "connection_connected": [
+              "insert",
+              "pause",
+              "charging",
+              "end"
+            ],
+            "state_charging": [
+              "charging"
+            ],
+            "state_complete": [
+              "end"
+            ],
+            "state_fault": [
+              "fault",
+              "leak"
+            ]
+          },
+          "settings": {
+            "phases": 3,
+            "max_current": 16,
+            "current_control": true
+          }
+        }
+      },
+      {
+        "subentry_id": "01MB4TB23CN63A8JY4CMA1QZ64",
+        "subentry_type": "guest",
+        "title": "Guest",
+        "unique_id": "guest",
+        "data": {}
+      }
+    ]
+  },
+  "storage": {
+    "ev_charging_runtime": {
+      "version": 2,
+      "minor_version": 1,
+      "key": "ev_charging_runtime",
+      "data": {
+        "sessions": {
+          "01MB4TB22Y779X6K1FZCKW4FSD": {
+            "charger_id": "01MB4TB22Y779X6K1FZCKW4FSD",
+            "origin": "manual",
+            "created": "2026-12-30T10:20:20+00:00",
+            "state": "charging",
+            "id": "80aedefb2fea4e64bc1c909e801ce7cf",
+            "car_id": "01MB4TB22YBMZDD1TKE0606A2P",
+            "guest": false,
+            "target_soc": null,
+            "target_energy": null,
+            "enabled_at": "2026-12-30T10:20:20+00:00",
+            "enabled_seen": true,
+            "charging_started": "2026-12-30T10:20:20+00:00",
+            "charging_seconds": 1200.0,
+            "idle_since": null,
+            "accounted_at": "2026-12-30T10:40:20+00:00",
+            "began": null,
+            "stopping_at": null,
+            "stop_repeated": null,
+            "ended": null,
+            "quiet_since": null,
+            "lost_at": null,
+            "returned_at": null,
+            "energy_doubtful": false,
+            "end_reason": null,
+            "snapshots": {
+              "01MB4TB22YBMZDD1TKE0606A2P": 50.0,
+              "01MB4TB22YE1TM02NADZWN0R0R": 50.0
+            },
+            "energy_snapshots": {},
+            "start_soc": 50.0,
+            "start_soc_verified": true,
+            "end_soc": null,
+            "end_soc_verified": false,
+            "provided": {
+              "counter": 3.5,
+              "integral": 3.666666666666657,
+              "last_value": 105.5,
+              "last_change": "2026-12-30T10:40:20+00:00",
+              "last_power_at": "2026-12-30T10:40:20+00:00"
+            },
+            "useful": {
+              "counter": 0.0,
+              "integral": 0.0,
+              "last_value": null,
+              "last_change": null,
+              "last_power_at": null
+            },
+            "unmeasured": 3.666666666666657,
+            "original_limit": null,
+            "car_start_sent": false,
+            "charger_start_sent": true,
+            "stop_announced": false,
+            "guest_refused": false,
+            "waiting_for": null,
+            "started_by": "charger",
+            "interrupted_by": null,
+            "restart_since": null,
+            "restarts": 0,
+            "restart_failed": false,
+            "original_phases": null,
+            "fitted_phases": null
+          }
+        },
+        "settling": [
+          {
+            "charger_id": "01MB4TB22YTNJ0XMD4YB813AXW",
+            "origin": "manual",
+            "created": "2026-12-30T10:20:20+00:00",
+            "state": "settling",
+            "id": "f87bb9d2b1854af2a6ade9f261af7377",
+            "car_id": "01MB4TB22YE1TM02NADZWN0R0R",
+            "guest": false,
+            "target_soc": null,
+            "target_energy": null,
+            "enabled_at": "2026-12-30T10:20:20+00:00",
+            "enabled_seen": true,
+            "charging_started": "2026-12-30T10:20:20+00:00",
+            "charging_seconds": 1200.0,
+            "idle_since": null,
+            "accounted_at": "2026-12-30T10:40:20+00:00",
+            "began": null,
+            "stopping_at": "2026-12-30T10:40:20+00:00",
+            "stop_repeated": null,
+            "ended": "2026-12-30T10:40:20+00:00",
+            "quiet_since": "2026-12-30T10:40:20+00:00",
+            "lost_at": null,
+            "returned_at": null,
+            "energy_doubtful": false,
+            "end_reason": "stopped",
+            "snapshots": {
+              "01MB4TB22YBMZDD1TKE0606A2P": 50.0,
+              "01MB4TB22YE1TM02NADZWN0R0R": 50.0
+            },
+            "energy_snapshots": {},
+            "start_soc": 50.0,
+            "start_soc_verified": true,
+            "end_soc": null,
+            "end_soc_verified": false,
+            "provided": {
+              "counter": 3.5,
+              "integral": 3.666666666666657,
+              "last_value": 103.5,
+              "last_change": "2026-12-30T10:40:20+00:00",
+              "last_power_at": null
+            },
+            "useful": {
+              "counter": 0.0,
+              "integral": 0.0,
+              "last_value": null,
+              "last_change": null,
+              "last_power_at": null
+            },
+            "unmeasured": 3.666666666666657,
+            "original_limit": null,
+            "car_start_sent": false,
+            "charger_start_sent": true,
+            "stop_announced": false,
+            "guest_refused": false,
+            "waiting_for": null,
+            "started_by": "charger",
+            "interrupted_by": null,
+            "restart_since": null,
+            "restarts": 0,
+            "restart_failed": false,
+            "original_phases": null,
+            "fitted_phases": null
+          }
+        ],
+        "assignments": {
+          "01MB4TB22Y779X6K1FZCKW4FSD": {
+            "car": "01MB4TB22YBMZDD1TKE0606A2P",
+            "mode": "auto",
+            "since": "2026-12-30T10:00:00+00:00"
+          },
+          "01MB4TB22YTNJ0XMD4YB813AXW": {
+            "car": "01MB4TB22YE1TM02NADZWN0R0R",
+            "mode": "auto",
+            "since": "2026-12-30T10:20:20+00:00"
+          }
+        },
+        "targets": {},
+        "requested": {
+          "01MB4TB22Y779X6K1FZCKW4FSD": 16.0,
+          "01MB4TB22YTNJ0XMD4YB813AXW": 16.0
+        },
+        "phase_change": {},
+        "phase_restore": [],
+        "known": {
+          "01MB4TB22YBMZDD1TKE0606A2P": {
+            "idle_soc": 50.0
+          },
+          "01MB4TB22YE1TM02NADZWN0R0R": {
+            "idle_soc": 50.0
+          }
+        },
+        "idle": {
+          "01MB4TB22Y779X6K1FZCKW4FSD": {
+            "entity_id": "sensor.a_energy",
+            "base": 105.5,
+            "value": 105.5,
+            "seen": "2026-12-30T10:40:20+00:00",
+            "grown": null
+          },
+          "01MB4TB22YTNJ0XMD4YB813AXW": {
+            "entity_id": "sensor.b_energy",
+            "base": 103.5,
+            "value": 103.5,
+            "seen": "2026-12-30T10:40:20+00:00",
+            "grown": null
+          }
+        },
+        "paused": [],
+        "owned": [
+          "01MB4TB22Y779X6K1FZCKW4FSD"
+        ],
+        "stopping": [],
+        "refused": {},
+        "car_stop": {},
+        "held_faults": {},
+        "past_faults": {},
+        "history": [
+          {
+            "session_id": "f7d3584a44954e839aebcd8f57adb2ea",
+            "charger_id": "01MB4TB22Y779X6K1FZCKW4FSD",
+            "charger": "A",
+            "car_id": "01MB4TB22YBMZDD1TKE0606A2P",
+            "car": "ONE",
+            "guest": false,
+            "origin": "manual",
+            "start": "2026-12-30T10:00:00+00:00",
+            "end": "2026-12-30T10:10:00+00:00",
+            "end_reason": "stopped",
+            "charging_minutes": 10.0,
+            "start_soc": 50.0,
+            "start_soc_verified": true,
+            "end_soc": 50.0,
+            "end_soc_verified": true,
+            "target_soc": null,
+            "energy_provided": 2.0,
+            "energy_provided_verified": false,
+            "energy_useful": 0.0,
+            "energy_useful_source": "soc",
+            "efficiency": 0.0
+          }
+        ],
+        "totals": {
+          "guest": {
+            "sessions": 0,
+            "energy_provided": 0.0,
+            "energy_useful": 0.0,
+            "charging_minutes": 0.0
+          },
+          "01MB4TB22YBMZDD1TKE0606A2P": {
+            "sessions": 1,
+            "energy_provided": 2.0,
+            "energy_useful": 0.0,
+            "charging_minutes": 10.0
+          },
+          "01MB4TB22Y779X6K1FZCKW4FSD": {
+            "sessions": 1,
+            "energy_provided": 2.0,
+            "energy_useful": 0.0,
+            "charging_minutes": 10.0
+          }
+        },
+        "notified": {}
+      }
+    }
+  }
+}

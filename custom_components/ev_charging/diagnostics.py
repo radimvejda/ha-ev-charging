@@ -9,6 +9,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import EVChargingConfigEntry
+from .stored import to_stored
 
 
 async def async_get_config_entry_diagnostics(
@@ -37,9 +38,9 @@ async def async_get_config_entry_diagnostics(
             for charger in manager.chargers.values()
         ],
         "assignments": manager.store.assignments,
-        "sessions": [session.as_dict() for session in manager.sessions.values()],
-        "finishing": [session.as_dict() for session in manager.closing.finishing],
-        "idle_counters": {key: idle.as_dict() for key, idle in manager.store.idle.items()},
+        "sessions": [to_stored(session) for session in manager.sessions.values()],
+        "finishing": [to_stored(session) for session in manager.closing.finishing],
+        "idle_counters": {key: to_stored(idle) for key, idle in manager.store.idle.items()},
         "requested_current": manager.store.requested,
         "phase_change": manager.store.phase_change,
         "last_known": manager.store.known,

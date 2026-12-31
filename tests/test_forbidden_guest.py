@@ -131,7 +131,7 @@ async def test_charger_that_cannot_be_stopped(hass, world):
     await world.charge(None)
     await world.wait(700)
     session = world.session()
-    assert session and session.stop_announced and _issue(hass, world, "guest_not_stopped")
+    assert session and session.sent.stop_announced and _issue(hass, world, "guest_not_stopped")
     await world.act("assign_car", charger="A", car="ONE")
-    assert world.session() is session and not session.stop_announced
+    assert world.session() is session and not session.sent.stop_announced
     assert not _issue(hass, world, "guest_not_stopped")

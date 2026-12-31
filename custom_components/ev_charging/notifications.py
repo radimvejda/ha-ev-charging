@@ -36,9 +36,11 @@ from .const import (
     NOTIFY_START,
     NOTIFY_STOP_REQUIRED,
     NOTIFY_TARGETS,
+    EndReason,
 )
-from .models import Device, Session
+from .models import Device
 from .preview import async_texts
+from .session import Session
 
 if TYPE_CHECKING:
     from .manager import ChargingManager
@@ -111,11 +113,11 @@ class Notifier:
                 valid.add(f"{DOMAIN}_session_{charger_id}")
             if session is None:
                 session = next(iter(self._manager.closing.stopping_at(charger_id)), None)
-            if session and session.stop_announced and NOTIFY_STOP_REQUIRED in self._events:
+            if session and session.sent.stop_announced and NOTIFY_STOP_REQUIRED in self._events:
                 tag = f"{DOMAIN}_stop_{charger_id}"
                 self._show(tag, session.id, *self._stop_text(session))
                 valid.add(tag)
-            if session and session.restart_failed and NOTIFY_FAULT in self._events:
+            if session and session.interruption.restart_failed and NOTIFY_FAULT in self._events:
                 tag = f"{DOMAIN}_restart_{charger_id}"
                 title = self._text("restart_title")
                 self._show(tag, session.id, title, self._text("restart", **self._names(session)))
@@ -160,7 +162,7 @@ class Notifier:
     def _update_session(self, charger_id: str, session: Session | None, now: datetime) -> bool:
         """Report a start; return whether the notification of the charger's session stays."""
         tag = f"{DOMAIN}_session_{charger_id}"
-        if session and session.charging_started:
+        if session and session.progress.charging_started:
             external = NOTIFY_EXTERNAL in self._events and self._manager.matcher.started_outside(session, now)
             if NOTIFY_START not in self._events and not external:
                 return False
@@ -216,8 +218,9 @@ class Notifier:
             (
                 s
                 for s in self._store.settling
-                if (s.end_reason, device.id) in (("fault", s.charger_id), ("car_fault", s.car_id))
-                and s.charging_started
+                if (s.progress.end_reason, device.id)
+                in ((EndReason.FAULT, s.charger_id), (EndReason.CAR_FAULT, s.car_id))
+                and s.progress.charging_started
             ),
             None,
         )
@@ -269,7 +272,7 @@ class Notifier:
     def _stop_text(self, session: Session) -> tuple[str, str]:
         record = self._manager.results.describe(session)
         parts = [self._text("stop", charger=record["charger"])]
-        if session.guest_refused:
+        if session.sent.guest_refused:
             parts.append(self._text("reason_unidentified"))
         if self._info:
             parts.append(self._energy(record))

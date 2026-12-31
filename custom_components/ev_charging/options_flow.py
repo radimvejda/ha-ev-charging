@@ -12,7 +12,7 @@ from homeassistant.data_entry_flow import Required as RequiredField
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.helpers.field_visibility import FieldCondition
-import voluptuous as vol
+import probatio as vol
 
 from .const import (
     CONF_ALLOW_GUEST,

@@ -14,7 +14,8 @@ from homeassistant.util import dt as dt_util
 
 from .. import readings
 from ..const import CAR_START_DELAY, COMMAND_RETRY, DOMAIN, RUNNING
-from ..models import Car, Charger, Session
+from ..models import Car, Charger
+from ..session import Session
 from . import issues
 from .part import Part
 

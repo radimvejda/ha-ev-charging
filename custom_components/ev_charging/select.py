@@ -136,27 +136,34 @@ class SessionPhases(SessionEntity, SelectEntity):
     """Phases of the charger with the running session; the same value as at the charger."""
 
     @property
+    def _charger_id(self) -> str | None:
+        """Return the charger with the session when its phases can be changed."""
+        session = self.session
+        if session is None or not self.manager.chargers[session.charger_id].controls_phases:
+            return None
+        return session.charger_id
+
+    @property
     def available(self) -> bool:
         """Return whether a session is running at a charger whose phases can be changed."""
-        return (session := self.session) is not None and self.manager.chargers[
-            session.charger_id
-        ].controls_phases
+        return self._charger_id is not None
 
     @property
     def options(self) -> list[str]:
         """Return numbers of phases that can be set."""
-        chargers = [self.session.charger_id] if self.available else self.manager.chargers
+        charger_id = self._charger_id
+        chargers = [charger_id] if charger_id else list(self.manager.chargers)
         return _phase_options(self.manager, chargers)
 
     @property
     def current_option(self) -> str | None:
         """Return the number of phases."""
-        if not self.available:
+        if (charger_id := self._charger_id) is None:
             return None
-        chosen = str(self.manager.phases.chosen(self.session.charger_id))
+        chosen = str(self.manager.phases.chosen(charger_id))
         return chosen if chosen in self.options else None
 
     async def async_select_option(self, option: str) -> None:
         """Change the number of phases."""
-        if self.available:
-            self.manager.phases.async_set(self.session.charger_id, int(option))
+        if charger_id := self._charger_id:
+            self.manager.phases.async_set(charger_id, int(option))

@@ -17,7 +17,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ev_charging import readings
-from custom_components.ev_charging.models import Energy
+from custom_components.ev_charging.metering import Energy
 from custom_components.ev_charging.states import guess
 
 from .conftest import SECTIONS, car, charger, fields_of, filled, offered

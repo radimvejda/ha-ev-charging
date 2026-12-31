@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from ..const import GUEST_ID, SessionState
 from ..holders import session_of, shown_session_of
-from ..models import Session
+from ..session import Session
 from .part import Part
 
 

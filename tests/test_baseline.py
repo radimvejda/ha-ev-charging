@@ -8,6 +8,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 
 from custom_components.ev_charging.baseline import IdleCounter, start_of_growth
+from custom_components.ev_charging.stored import from_stored, to_stored
 
 from .conftest import car, charger
 
@@ -47,16 +48,16 @@ async def test_growth_before_charging_is_reported(world):
     await world.wait(60)
     await world.charge()
     session = world.session()
-    assert session.origin == "external" and session.provided.kwh == pytest.approx(0.6)
-    assert abs((session.began - grown).total_seconds()) <= 10
-    assert session.charging_seconds == pytest.approx(180, abs=10)
+    assert session.origin == "external" and session.energy.provided.kwh == pytest.approx(0.6)
+    assert abs((session.progress.began - grown).total_seconds()) <= 10
+    assert session.progress.charging_seconds == pytest.approx(180, abs=10)
 
 
 async def test_growth_together_with_charging(world):
     await _ready(world)
     _energy(world, 100.3)
     await world.charge()
-    assert world.session().provided.kwh == pytest.approx(0.3)
+    assert world.session().energy.provided.kwh == pytest.approx(0.3)
 
 
 async def test_growth_without_charging_is_dropped(world):
@@ -64,7 +65,7 @@ async def test_growth_without_charging_is_dropped(world):
     _energy(world, 100.3)
     await world.wait(700)
     await world.charge()
-    assert world.session().provided.kwh in (None, 0)
+    assert world.session().energy.provided.kwh in (None, 0)
 
 
 async def test_late_state_of_charge(world):
@@ -74,7 +75,7 @@ async def test_late_state_of_charge(world):
     world.set("sensor.one_soc", 51)
     world.fresh("one")
     await world.charge()
-    assert world.session().start_soc == 50
+    assert world.session().battery.start_soc == 50
 
 
 async def test_charger_away_at_rest(world):
@@ -87,10 +88,10 @@ async def test_charger_away_at_rest(world):
     _energy(world, 120)
     await world.wait(60)
     await world.charge()
-    assert world.session().provided.kwh in (None, 0)
+    assert world.session().energy.provided.kwh in (None, 0)
     _energy(world, 120.5)
     await world.settle()
-    assert world.session().provided.kwh == pytest.approx(0.5)
+    assert world.session().energy.provided.kwh == pytest.approx(0.5)
 
 
 async def _outage(world, seconds, **back):
@@ -109,7 +110,7 @@ async def _outage(world, seconds, **back):
 async def test_still_charging_after_an_outage(world):
     await _outage(world, 3600, energy=112, state="charging", switch="on", watts=11000)
     await world.wait(60)
-    assert world.session().provided.kwh == pytest.approx(12)
+    assert world.session().energy.provided.kwh == pytest.approx(12)
 
 
 async def test_car_stayed_connected(world):
@@ -120,7 +121,7 @@ async def test_car_stayed_connected(world):
     world.fresh("one")
     await world.wait(60)
     session = world.session() or m.closing.finishing[0]
-    assert session.provided.kwh == pytest.approx(12) and not session.energy_doubtful
+    assert session.energy.provided.kwh == pytest.approx(12) and not session.energy.doubtful
 
 
 async def test_charger_was_used_elsewhere(world):
@@ -163,7 +164,7 @@ async def test_guest_after_an_outage(world):
 async def test_short_outage_changes_nothing(world):
     await _outage(world, 120, energy=101.4, state="charging", switch="on", watts=11000)
     await world.wait(30)
-    assert world.session().provided.kwh == pytest.approx(1.4)
+    assert world.session().energy.provided.kwh == pytest.approx(1.4)
 
 
 def _points(*pairs):
@@ -192,7 +193,7 @@ def test_impossible_growth_is_another_value():
     counter = IdleCounter("sensor.x", 100, 100, NOW)
     counter.observe(150, NOW + timedelta(minutes=1), 22)
     assert counter.grown is None and counter.base == 150
-    assert IdleCounter.from_dict(counter.as_dict()) == counter
+    assert from_stored(IdleCounter, to_stored(counter)) == counter
 
 
 async def test_start_found_in_history(hass, world, monkeypatch):
@@ -228,5 +229,5 @@ async def test_start_found_in_history(hass, world, monkeypatch):
     await world.setup(car(), charger())
     await world.wait(20)
     session = world.session()
-    assert session.provided.kwh == pytest.approx(2)
-    assert session.began == now - timedelta(minutes=12)
+    assert session.energy.provided.kwh == pytest.approx(2)
+    assert session.progress.began == now - timedelta(minutes=12)

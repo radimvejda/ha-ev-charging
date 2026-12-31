@@ -48,9 +48,10 @@ from .engine.status import Status
 from .engine.targets import Targets
 from .engine.telemetry import Telemetry
 from .holders import Holder, session_holders
-from .models import Car, Charger, Session, guests_allowed
+from .models import Car, Charger, guests_allowed
 from .notifications import Notifier
 from .runtime import CarRuntime, ChargerRuntime
+from .session import Session
 from .storage import SessionStore
 
 
@@ -219,6 +220,8 @@ class ChargingManager:
         self.notifier.update(now)
         if tick:
             self.telemetry.poll_regularly(now)
+            if any(self.charger_rt[charger_id].charging for charger_id in self.sessions):
+                self.store.save_progress(now)
 
     def assigned_car(self, charger_id: str) -> str | None:
         """Return the car on a charger."""

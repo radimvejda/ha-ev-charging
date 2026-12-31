@@ -13,7 +13,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector
-import voluptuous as vol
+import probatio as vol
 
 from .const import CONF_ENTITIES, CONF_STATES
 from .form_fields import PHASE_COUNTS, choice_field, is_binary

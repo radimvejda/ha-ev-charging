@@ -20,8 +20,12 @@ PLATFORMS: Final = [
     Platform.SWITCH,
 ]
 
-STORAGE_KEY: Final = "ev_charging_runtime"
-STORAGE_VERSION: Final = 2
+STATE_KEY: Final = "ev_charging.state"
+HISTORY_KEY: Final = "ev_charging.history"
+STORAGE_VERSION: Final = 1
+# The only file before 0.17.0
+FORMER_STORAGE_KEY: Final = "ev_charging_runtime"
+FORMER_STORAGE_VERSION: Final = 2
 
 SUBENTRY_CAR: Final = "car"
 SUBENTRY_CHARGER: Final = "charger"
@@ -167,6 +171,8 @@ RESTART_TIMEOUT: Final = timedelta(minutes=10)
 LIMIT_ENTITY_GRACE: Final = timedelta(seconds=60)
 
 HISTORY_LIMIT: Final = 2000
+# A power cut loses at most this much of a running session.
+SAVE_INTERVAL: Final = timedelta(minutes=5)
 
 
 class SessionState(StrEnum):
@@ -186,9 +192,50 @@ class SessionState(StrEnum):
 # Sessions in which the charger is turned on
 RUNNING: Final = (SessionState.STARTING, SessionState.CHARGING, SessionState.PAUSED)
 
-# How a session began: noticed from the entities, or started by this integration
-ORIGIN_EXTERNAL: Final = "external"
-ORIGIN_MANUAL: Final = "manual"
+
+class Origin(StrEnum):
+    """How a session began."""
+
+    # Noticed from the entities
+    EXTERNAL = "external"
+    # Started by this integration
+    MANUAL = "manual"
+
+
+class EndReason(StrEnum):
+    """Why a session ended. Records in the history and automations use these values."""
+
+    TARGET_REACHED = "target_reached"
+    # By the energy provided, because the car sent nothing
+    TARGET_ESTIMATED = "target_estimated"
+    TARGET_ENERGY = "target_energy"
+    TIME_LIMIT = "time_limit"
+    COMPLETE = "complete"
+    IDLE = "idle"
+    STOPPED = "stopped"
+    SWITCHED_OFF = "switched_off"
+    DISCONNECTED = "disconnected"
+    CAR_CHANGED = "car_changed"
+    CONNECTION_LOST = "connection_lost"
+    UNIDENTIFIED = "unidentified"
+    START_FAILED = "start_failed"
+    FAULT = "fault"
+    CAR_FAULT = "car_fault"
+
+
+class WaitReason(StrEnum):
+    """What a session held back by the integration waits for."""
+
+    LIMIT = "limit"
+    PERMISSION = "permission"
+    PHASES = "phases"
+
+
+class Side(StrEnum):
+    """Side that starts or stops charging."""
+
+    CHARGER = "charger"
+    CAR = "car"
 
 
 class AssignMode(StrEnum):

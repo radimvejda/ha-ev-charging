@@ -106,7 +106,14 @@ async def test_guest_moves_among_cars(hass, world, caplog):
 
 
 async def test_totals_from_older_history(hass, hass_storage, world):
-    record = {"energy_provided": 5.0, "energy_useful": None, "charging_minutes": 30.0, "charger_id": "x"}
+    record = {
+        "session_id": "s",
+        "start": "2026-12-01T11:30:00+00:00",
+        "energy_provided": 5.0,
+        "energy_useful": None,
+        "charging_minutes": 30.0,
+        "charger_id": "x",
+    }
     hass_storage["ev_charging_runtime"] = {
         "version": 2,
         "minor_version": 1,

@@ -137,33 +137,45 @@ class SessionCurrent(SessionEntity, NumberEntity):
     _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
 
     @property
+    def _charger_id(self) -> str | None:
+        """Return the charger with the session when its current can be changed."""
+        session = self.session
+        if session is None or not self.manager.chargers[session.charger_id].controls_current:
+            return None
+        return session.charger_id
+
+    @property
     def available(self) -> bool:
         """Return whether a session is running at a charger whose current can be changed."""
-        return (session := self.session) is not None and self.manager.chargers[
-            session.charger_id
-        ].controls_current
+        return self._charger_id is not None
+
+    @property
+    def _range(self) -> tuple[float, float, float]:
+        """Return lowest and highest current and its step."""
+        charger_id = self._charger_id
+        return self.manager.current.allowed_range(charger_id) if charger_id else (6, 32, 1)
 
     @property
     def native_min_value(self) -> float:
         """Return the minimum of the control entity."""
-        return self.manager.current.allowed_range(self.session.charger_id)[0] if self.available else 6
+        return self._range[0]
 
     @property
     def native_max_value(self) -> float:
         """Return the maximum of the control entity."""
-        return self.manager.current.allowed_range(self.session.charger_id)[1] if self.available else 32
+        return self._range[1]
 
     @property
     def native_step(self) -> float:
         """Return the step of the control entity."""
-        return self.manager.current.allowed_range(self.session.charger_id)[2] if self.available else 1
+        return self._range[2]
 
     @property
     def native_value(self) -> float | None:
         """Return the requested current."""
-        return self.manager.current.requested(self.session.charger_id) if self.available else None
+        return self.manager.current.requested(charger_id) if (charger_id := self._charger_id) else None
 
     async def async_set_native_value(self, value: float) -> None:
         """Set the current."""
-        if self.available:
-            self.manager.current.async_request(self.session.charger_id, value)
+        if charger_id := self._charger_id:
+            self.manager.current.async_request(charger_id, value)
