@@ -9,7 +9,7 @@ import logging
 
 from homeassistant.util import dt as dt_util
 
-from ..const import CLEAR_TIMEOUT, COMMAND_RETRY, REFUSE_FOR, REFUSED_STARTS_REPORT, AssignMode
+from ..const import COMMAND_RETRY, REFUSE_FOR, REFUSED_STARTS_REPORT, AssignMode
 from ..errors import charger_error
 from ..models import Charger
 from ..session import Session
@@ -59,7 +59,7 @@ class Guests(Part):
         if rt.refused_starts == REFUSED_STARTS_REPORT:
             issues.report(self.hass, self.chargers[charger_id], "guest_repeated")
         # Power may drop later than the switch; that is not another start.
-        rt.clear_until = now + CLEAR_TIMEOUT
+        self.manager.leftover.expect(charger_id, now)
         self.manager.commands.stop_charger(charger_id, now)
         return True
 

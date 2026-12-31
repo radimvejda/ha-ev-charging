@@ -60,13 +60,14 @@ The manager holds the common data and creates the parts. Each part is a class de
 | **Input** | |
 | `observer` | Facts from entities: connected, charging, turned on, the counter at rest |
 | `faults` | Which fault prevents charging, faults retained until they are cleared |
-| `telemetry` | Asking cars for fresh data, not too often |
+| `telemetry` | Asking cars and chargers for fresh data, not too often |
 | **Who is where** | |
 | `matcher` | Assigning cars to chargers, automatically and by hand |
 | `guests` | Cars that are not recognized, refusing them where they are forbidden |
 | **Sessions** | |
 | `lifecycle` | Creating, following and ending sessions, reasons for the end |
 | `closing` | From the command to stop to the record in the history |
+| `leftover` | Chargers that keep reporting charging after the end, what proves new charging |
 | `accounting` | Energy and time of a session |
 | `targets` | Target state of charge |
 | **Control** | |

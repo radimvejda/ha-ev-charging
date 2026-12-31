@@ -122,10 +122,12 @@ Reached target, stop, the switch turned off, a disconnected cable, completed cha
 The end has steps, and the status is **Finishing** until the last one:
 
 1. The target is reached or somebody presses stop. The integration turns charging off, energy is still counted.
-2. The charger or the car reports that charging has stopped, whichever comes first. This is the end time of the session. When neither confirms it, turning off is repeated and the session stays open.
-3. The session is closed once both the car and the charger have sent new data, 10 minutes after charging stopped at the latest. Only then it goes to the history and the notification is sent. Many chargers report their counter only once in several minutes, so energy that comes late is not lost.
+2. The charger or the car reports that charging has stopped, whichever comes first. The power to the battery dropping to zero counts too. This is the end time of the session; if the charger still reports charging then although its switch is off, the end is the time the switch turned off. After 5 minutes, the switch being off is enough. When neither confirms it, turning off is repeated and the session stays open.
+3. The session is closed once both the car and the charger have sent new data, 10 minutes after charging stopped at the latest. While the charger still reports charging, its data are old and the whole 10 minutes are used. Only then it goes to the history and the notification is sent. Many chargers report their counter only once in several minutes, so energy that comes late is not lost.
 
 When the data do not come in time, the last known ones are used and `energy_provided_verified` in the record is `false`. New charging closes the previous session at once and is always a new session, except for breaks made by the integration itself, for example to change phases.
+
+A charger that keeps reporting charging after the end does not start another session. New charging has to be proved: the charger has reported the end meanwhile, its switch was turned on again, the car or the power of the charger shows it, or the counter keeps growing.
 
 ## Start from outside
 

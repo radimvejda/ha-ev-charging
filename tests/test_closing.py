@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """End of a session: charging stops first, the last data come later."""
 
+from homeassistant.util import dt as dt_util
 import pytest
+from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.ev_charging.const import EVENT_SESSION_FINISHED, EVENT_STOP_REQUIRED
 
@@ -199,3 +201,126 @@ async def test_totals_grow_during_a_session(hass, world):
     _energy(world, 110)
     await world.wait(60)
     assert _total(hass, m, a) == _total(hass, m, one) == 0.5
+
+
+async def _stuck(world, *drop):
+    """Stop a charger that turns off, but whose state stays at charging."""
+    box = charger(only=("switch", "connection", "state", "power", "energy_total"))
+    m = await _started(world, car(drop=drop), box)
+    world.set("sensor.one_power", -5000, unit_of_measurement="W")
+    world.silent.add("button.one_poll")
+    await world.wait(300)
+    _energy(world, 101)
+    await world.wait(120)
+    await world.act("stop_charging", charger="A")
+    return m, dt_util.utcnow()
+
+
+async def test_charger_that_sends_the_end_late(hass, world):
+    """Real case: the car stopped in a minute, the charger said so after 12.5 minutes."""
+    m, stopped = await _stuck(world)
+    refreshed = async_mock_service(hass, "homeassistant", "update_entity")
+    a = world.id("A")
+    await world.wait(60)
+    world.set("sensor.one_power", 0, unit_of_measurement="W")
+    world.fresh("one")
+    await world.settle()
+    ((old),) = m.closing.finishing
+    assert old.state == "settling" and old.progress.ended == stopped
+    await world.wait(390)
+    _energy(world, 101.4)
+    await world.wait(120)
+    assert world.session() is None and m.status.of_charger(a) == "stopping" and not m.store.history
+    assert m.results.provided_power(a) == 0
+    await world.wait(180)
+    (record,) = m.store.history
+    assert "sensor.a_state" in refreshed[0].data["entity_id"] and 5 <= len(refreshed) <= 13
+    # The last part came after the session was closed; it does not belong to the next one.
+    _energy(world, 101.6)
+    await world.pause(None)
+    await world.wait(130)
+    assert record["energy_provided"] == 1.4 and record["energy_provided_verified"]
+    # It ended when the switch turned off.
+    assert record["end"] == stopped.isoformat() and record["charging_minutes"] == pytest.approx(7, abs=0.2)
+    assert world.session() is None and len(m.store.history) == 1
+    await world.charge()
+    assert not world.session().energy.provided.kwh
+    assert world.session().origin == "external" and "stale_charging" not in m.store.known.get(a, {})
+
+
+async def test_stuck_charger_is_not_another_session(hass, world):
+    """Neither the car nor the charger ever reports the end."""
+    m, stopped = await _stuck(world, "battery_power")
+    a = world.id("A")
+    await world.wait(590)
+    assert not m.store.history
+    await world.wait(20)
+    (record,) = m.store.history
+    assert record["end"] == stopped.isoformat() and not record["energy_provided_verified"]
+    # One late report is not new charging.
+    await world.wait(600)
+    _energy(world, 101.5)
+    await world.wait(3600)
+    assert (
+        world.session() is None and m.status.of_charger(a) == "connected" and m.results.provided_power(a) == 0
+    )
+    # Neither is a restart of Home Assistant.
+    assert await hass.config_entries.async_reload(world.entry.entry_id)
+    await world.wait(900)
+    assert world.session() is None and len(world.manager.store.history) == 1
+
+
+@pytest.mark.parametrize("proof", ["switch", "power of the car", "car", "counter", "power", "restart"])
+async def test_new_charging_at_a_stuck_charger(hass, world, proof):
+    m, _ = await _stuck(world, *(() if proof == "power of the car" else ("battery_power",)))
+    if proof == "power of the car":
+        world.set("sensor.one_power", 0, unit_of_measurement="W")
+    await world.wait(1800)
+    assert world.session() is None and len(m.store.history) == 1
+    if proof == "switch":
+        world.set("switch.a", "on")
+    elif proof == "power of the car":
+        world.set("sensor.one_power", -5000, unit_of_measurement="W")
+    elif proof == "car":
+        world.set("binary_sensor.one_charging", "off")
+        await world.wait(60)
+        world.set("binary_sensor.one_charging", "on")
+    elif proof == "counter":
+        for value in (101.4, 101.8):
+            await world.wait(300)
+            _energy(world, value)
+            await world.settle()
+    elif proof == "power":
+        world.set("sensor.a_power", 10800, unit_of_measurement="W")
+    else:
+        # Turned on while Home Assistant was off
+        assert await hass.config_entries.async_unload(world.entry.entry_id)
+        world.set("switch.a", "on")
+        assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await world.wait(10)
+    assert world.session() and world.session().origin == "external"
+    if proof == "counter":
+        # The first growth may be a late report.
+        assert world.session().energy.provided.kwh == pytest.approx(0.4)
+
+
+async def test_counter_does_not_outvote_the_car(world):
+    m, _ = await _stuck(world)
+    world.set("sensor.one_power", 0, unit_of_measurement="W")
+    await world.wait(1800)
+    for value in (101.4, 101.8, 102):
+        await world.wait(300)
+        _energy(world, value)
+        await world.settle()
+    assert world.session() is None and len(m.store.history) == 1
+
+
+async def test_energy_still_flowing_with_the_switch_off(world):
+    """The switch says off, but the counter goes on, so the end is not confirmed."""
+    m, _ = await _stuck(world)
+    for step in range(1, 9):
+        await world.wait(60)
+        _energy(world, round(101 + step * 0.2, 1))
+        await world.settle()
+    ((old),) = m.closing.finishing
+    assert old.state == "stopping" and old.energy.provided.kwh == pytest.approx(2.6)

@@ -6,6 +6,20 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.17.1 (2026-12-31)
+
+### Changed
+
+- The car also confirms the end of charging by a drop of the power to its battery. It is asked for fresh data until the end is confirmed.
+- When the switch of the charger is off and the charger still reports charging, the end of the session is the time the switch turned off. Time and old power after it are not counted.
+- While the charger still reports charging after the end, the session waits for its data the whole 10 minutes and is not closed by the first late counter.
+- A charger that has not reported the end yet is asked for fresh data every minute. This helps only with integrations that can read them on request.
+
+### Fixed
+
+- A charger that kept reporting charging for more than 5 minutes after the end started another session. New charging now needs a proof: the charger has reported the end meanwhile, its switch was turned on again, the car or the power of the charger shows it, or the counter keeps growing. This also applies after a restart of Home Assistant.
+- Energy reported late, after a session was closed, was added to the next session.
+
 ## 0.17.0 (2026-12-31)
 
 Entities, settings, actions and records in the history stay the same. **Back up Home Assistant before the update.** Stored data are converted by themselves. The former file `ev_charging_runtime` is kept unchanged as a backup, so after a return to an older version the data are as they were at the update.

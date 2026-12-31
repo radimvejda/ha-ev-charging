@@ -46,7 +46,7 @@ class Matcher(Part):
             )
             if not disconnected:
                 # The cable is in another car, which may already be charging.
-                self.charger_rt[charger_id].clear_until = None
+                self.charger_rt[charger_id].stale_since = None
         if disconnected and charger_id in self.store.owned and charger_id not in self.store.stopping:
             self.manager.commands.stop_charger(charger_id, now)
         if disconnected:

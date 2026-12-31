@@ -8,10 +8,12 @@ from datetime import datetime
 
 from .. import readings
 from ..const import (
+    CHARGING_POWER_KW,
     CLEAR_TIMEOUT,
     COUNTER_SETTLED,
     EVENT_SESSION_FINISHED,
     EVENT_STOP_REQUIRED,
+    REFRESH_EVERY,
     SETTLE_SHORTEST,
     SETTLE_TIMEOUT,
     SessionState,
@@ -50,8 +52,29 @@ class Closing(Part):
         session.state = SessionState.SETTLING
         session.progress.ended = now
         session.progress.quiet_since = idle_since or now
-        # The charger may report charging for a while; do not take it for another start.
-        rt.clear_until = now + CLEAR_TIMEOUT if rt.charging else None
+        # The charger may report charging for long after; do not take it for another start.
+        if rt.charging:
+            self.manager.leftover.expect(session.charger_id, now)
+        else:
+            rt.stale_since = None
+
+    def _off_since(self, session: Session) -> datetime | None:
+        """Return when the switch turned off after the command to stop."""
+        rt, asked = self.charger_rt[session.charger_id], session.progress.stopping_at
+        if asked is None or rt.enabled is not False:
+            return None
+        return max(asked, rt.disabled_at or asked)
+
+    def outdated(self, session: Session) -> bool:
+        """Return whether reported charging is older than the moment the switch turned off.
+
+        An unchanged value may be written again without any news from the charger.
+        """
+        if session.state is not SessionState.STOPPING or (off := self._off_since(session)) is None:
+            return False
+        entities = self.chargers[session.charger_id].entities
+        states = [readings.state_of(self.hass, entities.get(key)) for key in ("state", "power", "current")]
+        return not any(state and state.last_changed > off for state in states)
 
     def _stop_confirmed(self, session: Session, now: datetime) -> bool:
         """Return whether the charger or the car says that charging has stopped."""
@@ -60,9 +83,25 @@ class Closing(Part):
             return True
         if rt.enabled_at and rt.enabled_at > asked:
             return True  # turned off and on again
+        if self._car_stopped(session, asked):
+            return True
         if rt.enabled is False and now - asked >= CLEAR_TIMEOUT:
-            return True  # an entity that did not notice it
-        if (car := self.cars.get(session.car_id or "")) is None or not car.has("charging"):
+            # An entity that did not notice it, unless energy still flows.
+            changed = session.energy.provided.last_change
+            return not (changed and changed > asked and now - changed < COUNTER_SETTLED)
+        return False
+
+    def _car_stopped(self, session: Session, asked: datetime) -> bool:
+        """Return whether the car says that charging has stopped after a command."""
+        if (car := self.cars.get(session.car_id or "")) is None:
+            return False
+        # The power may drop long before the car or the charger reports another state.
+        power = readings.power_kw(self.hass, car.entities.get("battery_power"))
+        if power is not None and abs(power) < CHARGING_POWER_KW:
+            state = readings.state_of(self.hass, car.entities["battery_power"])
+            if state and state.last_changed > asked:
+                return True
+        if not car.has("charging"):
             return False
         car_rt, sent = self.car_rt[car.id], readings.telemetry_time(self.hass, car)
         # A slow car may not have noticed yet that charging started.
@@ -100,20 +139,29 @@ class Closing(Part):
                 continue
             self.manager.accounting.add(session, now)
             if session.state is SessionState.STOPPING:
+                self.manager.telemetry.refresh_charger(session.charger_id, now, REFRESH_EVERY)
                 if not self._stop_confirmed(session, now):
+                    if session.car_id:
+                        self.manager.telemetry.poll(session.car_id, now)
                     self._repeat_car_stop(session, now)
                     continue
                 at, asked = self.charger_rt[session.charger_id].enabled_at, session.progress.stopping_at
                 restarted = at and asked and at > asked
+                outdated = self.charger_rt[session.charger_id].charging and self.outdated(session)
                 self.charging_ended(session, now)
+                if outdated and (off := self._off_since(session)):
+                    session.progress.ended = session.progress.quiet_since = off
                 if restarted:
-                    self.charger_rt[session.charger_id].clear_until = None
+                    self.charger_rt[session.charger_id].stale_since = None
                 if session.car_id:
                     self.manager.telemetry.poll(session.car_id, now, force=True)
                 self.store.save()
             if session.progress.charging_started is None or self._data_complete(session, now):
                 self._finish(session, now)
-            elif session.car_id:
+                continue
+            if self.charger_rt[session.charger_id].stale_since:
+                self.manager.telemetry.refresh_charger(session.charger_id, now, REFRESH_EVERY)
+            if session.car_id:
                 self.manager.telemetry.poll(session.car_id, now)
 
     def _data_complete(self, session: Session, now: datetime) -> bool:
@@ -126,10 +174,19 @@ class Closing(Part):
             return False  # decided soon
         if now - since >= SETTLE_TIMEOUT:
             return True
+        rt, counted = (
+            self.charger_rt[session.charger_id],
+            self.chargers[session.charger_id].has("energy_total"),
+        )
+        if counted and rt.stale_since:
+            return False  # the charger still sends data from before the end
+        if counted and rt.charging is False and rt.charging_since and rt.charging_since > since:
+            if now - rt.charging_since < COUNTER_SETTLED:
+                return False  # its counter comes a moment later
         car, provided = self.cars.get(session.car_id or ""), session.energy.provided
         if car and car.has("soc") and not ((at := readings.telemetry_time(self.hass, car)) and at > since):
             return False
-        if not self.chargers[session.charger_id].has("energy_total"):
+        if not counted:
             return True
         # A repeated value may be only another entity of the device, so a change is needed.
         return bool(

@@ -38,6 +38,7 @@ from .engine.commands import Commands
 from .engine.current import Current
 from .engine.faults import Faults
 from .engine.guests import Guests
+from .engine.leftover import Leftover
 from .engine.lifecycle import Lifecycle
 from .engine.matcher import Matcher
 from .engine.observer import Observer
@@ -95,6 +96,7 @@ class ChargingManager:
         # Sessions
         self.lifecycle = Lifecycle(self)
         self.closing = Closing(self)
+        self.leftover = Leftover(self)
         self.accounting = Accounting(self)
         self.targets = Targets(self)
         # Control of chargers and cars
@@ -126,6 +128,7 @@ class ChargingManager:
         now = dt_util.utcnow()
         for charger_id in self.chargers:
             self.observer.charger(charger_id, now, first=True)
+            self.leftover.restore(charger_id, now)
         for car_id in self.cars:
             self.observer.car(car_id, now, first=True)
 
@@ -211,6 +214,8 @@ class ChargingManager:
             self.commands.follow_car_stop(charger_id, now)
             self.commands.confirm_stop(charger_id, now)
         self.closing.update(now)
+        for charger_id in self.chargers:
+            self.leftover.remember(charger_id)
         self.power_limit.update_budget(now)
         for charger_id in self.chargers:
             self.current.sync(charger_id, now)

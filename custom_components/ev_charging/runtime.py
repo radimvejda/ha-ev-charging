@@ -19,8 +19,9 @@ class ChargerRuntime:
     connected: bool | None = None
     charging: bool | None = None
     enabled: bool | None = None
-    # When the charger was turned on
+    # When the charger was turned on and off
     enabled_at: datetime | None = None
+    disabled_at: datetime | None = None
     # The counter of energy was read, it was not available since, it is back
     counter_seen: bool = False
     counter_lost: bool = False
@@ -38,8 +39,13 @@ class ChargerRuntime:
     # The entity with faults was available, and then it was not
     fault_seen: bool = False
     fault_lost: bool = False
-    # After a session the charger may report charging for a while; do not start another one.
-    clear_until: datetime | None = None
+    # Since when reported charging is only left from the last session
+    stale_since: datetime | None = None
+    # The counter once late reports are over, and how many times it has grown since
+    stale_counter: float | None = None
+    stale_growths: int = 0
+    # When the charger was asked for fresh data
+    refreshed_at: datetime | None = None
     command_at: datetime | None = None
     failed_stops: int = 0
     limit_sent: float | None = None

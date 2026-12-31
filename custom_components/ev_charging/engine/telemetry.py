@@ -1,6 +1,6 @@
 # Copyright (C) 2026 radimvejda
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Asking cars for fresh data."""
+"""Asking cars and chargers for fresh data."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Telemetry(Part):
-    """Press the refresh buttons of cars, not too often."""
+    """Press the refresh buttons of cars and update entities of chargers, not too often."""
 
     def poll(self, car_id: str, now: datetime, force: bool = False) -> None:
         """Ask one car for fresh data. A failure never affects other cars."""
@@ -38,6 +38,23 @@ class Telemetry(Part):
                 rt.polling = False
 
         self.manager.commands.run(poll(), f"poll {car.name}")
+
+    def refresh_charger(self, charger_id: str, now: datetime, every: timedelta) -> None:
+        """Ask the integration of a charger for fresh data. Those that only wait for them ignore it."""
+        charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        keys = ("switch", "connection", "state", "power", "current", "energy_total")
+        entities = sorted({charger.entities[key] for key in keys if charger.has(key)})
+        if not entities or (rt.refreshed_at and now - rt.refreshed_at < every):
+            return
+        if not self.hass.services.has_service("homeassistant", "update_entity"):
+            return
+        rt.refreshed_at = now
+        self.manager.commands.run(
+            self.hass.services.async_call(
+                "homeassistant", "update_entity", {"entity_id": entities}, blocking=True
+            ),
+            f"refresh data of {charger.name}",
+        )
 
     def poll_candidates(self, charger_id: str, now: datetime) -> None:
         """Ask the car of a charger, or every car that may be the one."""

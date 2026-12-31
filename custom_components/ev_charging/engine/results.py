@@ -30,6 +30,8 @@ class Results(Part):
     def provided_power(self, charger_id: str) -> float | None:
         """Return power delivered by the charger in kW, measured or calculated from its counter."""
         charger, rt = self.chargers[charger_id], self.charger_rt[charger_id]
+        if rt.stale_since and charger_id not in self.sessions:
+            return 0.0
         power = readings.power_kw(self.hass, charger.entities.get("power"))
         if power is not None or not charger.has("energy_total") or rt.charging is None:
             return power

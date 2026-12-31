@@ -104,11 +104,12 @@ class Accounting(Part):
         rt = self.charger_rt[session.charger_id]
         before = session.energy.provided.kwh or 0.0
         session.energy.provided.add_counter(self._counter_of(session, now), now)
+        charging = rt.charging and not self.manager.closing.outdated(session)
         if session.progress.ended is None:
             session.energy.provided.add_power(
-                readings.power_kw(self.hass, charger.entities.get("power")) if rt.charging else None, now
+                readings.power_kw(self.hass, charger.entities.get("power")) if charging else None, now
             )
-            if rt.charging and session.progress.accounted_at:
+            if charging and session.progress.accounted_at:
                 seconds = (now - session.progress.accounted_at).total_seconds()
                 if 0 < seconds <= 120:
                     session.progress.charging_seconds += seconds
@@ -120,9 +121,9 @@ class Accounting(Part):
             if rt.charging:
                 rt.useful_meter.add(self.car_energy(car.id), now)
             covered = session.energy.useful.add_power(
-                self._charging_power(car, now) if rt.charging else None, now
+                self._charging_power(car, now) if charging else None, now
             )
-            if rt.charging and not covered:
+            if charging and not covered:
                 session.energy.unmeasured += max(0.0, (session.energy.provided.kwh or 0.0) - before)
         if not session.battery.start_soc_verified and session.progress.ended is None:
             soc = readings.number(self.hass, car.entities.get("soc"))
@@ -220,6 +221,11 @@ class Accounting(Part):
         if charger is None or not charger.has("energy_total"):
             return charger is not None
         state = readings.state_of(self.hass, charger.entities["energy_total"])
-        return bool(
-            state and session.progress.quiet_since and state.last_reported > session.progress.quiet_since
-        )
+        since = session.progress.quiet_since
+        if state is None or since is None:
+            return False
+        refreshed = self.charger_rt[charger.id].refreshed_at
+        if refreshed and refreshed > since:
+            # Our own request may have only written the old value again.
+            return state.last_changed > since
+        return state.last_reported > since

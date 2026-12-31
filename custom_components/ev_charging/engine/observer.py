@@ -12,7 +12,7 @@ import logging
 
 from .. import readings
 from ..baseline import IdleCounter
-from ..const import DISCONNECT_DEBOUNCE, GROWTH_WINDOW, IDENTIFY_WINDOW, POWER_TOLERANCE
+from ..const import COUNTER_SETTLED, DISCONNECT_DEBOUNCE, GROWTH_WINDOW, IDENTIFY_WINDOW, POWER_TOLERANCE
 from .part import Part
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,10 +44,12 @@ class Observer(Part):
         if connected is True and rt.connected is False and not first:
             rt.connected_at = now
         if enabled is True and rt.enabled is False:
-            rt.clear_until = None
+            rt.stale_since = None
             rt.enabled_at = now
+        if enabled is False and rt.enabled:
+            rt.disabled_at = now
         if charging is False:
-            rt.clear_until = None
+            rt.stale_since = None
         if connected is False:
             rt.disconnected_since = rt.disconnected_since or now
         else:
@@ -100,6 +102,9 @@ class Observer(Part):
         elif (
             charger_id in self.sessions
             or any(session.charger_id == charger_id for session in self.store.settling)
+            # A late report of the charging that has ended does not belong to the next one.
+            or (rt.stale_since and not rt.stale_growths)
+            or (rt.charging is False and rt.charging_since and now - rt.charging_since < COUNTER_SETTLED)
             # Used while Home Assistant was off, or away; the first value after a return may still be old.
             or (not rt.charging and (first or (rt.counter_back and now - rt.counter_back < GROWTH_WINDOW)))
         ):

@@ -25,7 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 class Commands(Part):
     """Call actions of Home Assistant and repeat turning off until it is confirmed."""
 
-    def run(self, coro: Coroutine[Any, Any, None], what: str) -> None:
+    def run(self, coro: Coroutine[Any, Any, object], what: str) -> None:
         """Run a command in the background. A failure is logged and the next pass sees that nothing changed."""
 
         async def guarded() -> None:

@@ -50,7 +50,7 @@ class Lifecycle(Part):
             self.manager.accounting.start_from_rest(session, now)
         session.energy.provided.add_counter(self.manager.accounting.charger_energy(charger_id), now)
         self.store.past_faults.pop(charger_id, None)
-        self.charger_rt[charger_id].clear_until = None
+        self.charger_rt[charger_id].stale_since = None
         session.guest = self.manager.assign_mode(charger_id) == AssignMode.GUEST
         if car_id := self.manager.assigned_car(charger_id):
             self.manager.matcher.set_session_car(session, car_id)
@@ -104,14 +104,13 @@ class Lifecycle(Part):
         rt = self.charger_rt[charger_id]
         if self.manager.closing.stopping_at(charger_id):
             return None  # the same charging, it has not stopped yet
-        if rt.clear_until and now >= rt.clear_until:
-            rt.clear_until = None
+        self.manager.leftover.update(charger_id, now)
         if self.manager.faults.preventing(charger_id, self.manager.assigned_car(charger_id)):
             return None
         if (
             not rt.charging
             or not rt.charging_reported
-            or rt.clear_until is not None
+            or rt.stale_since is not None
             or charger_id in self.store.stopping
         ):
             return None
@@ -314,7 +313,7 @@ class Lifecycle(Part):
         session.progress.end_reason = session.progress.end_reason or reason
         if commanded and rt.charging:
             session.state = SessionState.STOPPING
-            rt.clear_until = None
+            rt.stale_since = None
         else:
             self.manager.closing.charging_ended(session, now, session.progress.idle_since if paused else None)
         # First of all, because commands below may be confirmed at once.

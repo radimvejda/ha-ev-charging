@@ -149,6 +149,8 @@ SWITCH_CONFIRM: Final = timedelta(seconds=60)
 COMMAND_RETRY: Final = timedelta(seconds=30)
 CAR_START_DELAY: Final = timedelta(seconds=45)
 CLEAR_TIMEOUT: Final = timedelta(minutes=5)
+# How often a charger is asked for fresh data at the end of a session
+REFRESH_EVERY: Final = timedelta(seconds=60)
 
 LIMIT_SUSPEND_AFTER: Final = timedelta(seconds=30)
 LIMIT_RESUME_AFTER: Final = timedelta(seconds=120)
