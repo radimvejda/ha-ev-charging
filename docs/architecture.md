@@ -1,6 +1,6 @@
 # Architecture
 
-How the integration is built and where to look for what. How to use it is described in the [README](../README.md), how to work on it in [Development](development.md).
+How the integration is built and where to look for what. What it does is described in [How it works](how-it-works.md), how to work on it in [Development](development.md).
 
 ## The idea
 
@@ -13,7 +13,7 @@ Three kinds of data follow from this:
 | Data | Where | After a restart |
 | --- | --- | --- |
 | Settings: cars, chargers, common options | config entry and its subentries, read into `Car` and `Charger` | kept |
-| Stored data: sessions, history, totals, targets | `SessionStore` in `storage.py` | kept |
+| Stored data: sessions, history, totals, targets | `SessionStore` in `storage.py`, see [Stored data](#stored-data) | kept |
 | Volatile facts: connected, charging since, last command | `ChargerRuntime` and `CarRuntime` in `runtime.py` | found out again |
 
 When a new value is needed, the first question is which of the three it belongs to. What must not be lost during charging belongs to the stored data.
@@ -108,7 +108,39 @@ stateDiagram-v2
 - Ended sessions (`stopping`, `settling`) are moved from `store.sessions` to `store.settling`, so another session may begin at the charger. Energy is still added to them.
 - A session in which nothing was charged is not written to the history.
 
+The data of a session are in groups in `session.py`:
+
+| Group | Contents | Changed mostly by |
+| --- | --- | --- |
+| the session itself | charger, car or guest, state, target, who started it | `lifecycle`, `actions`, `matcher` |
+| `progress` | start, charging time, stopping, the end and its reason | `lifecycle`, `closing`, `accounting` |
+| `energy` | energy provided and stored, outages of the counter | `accounting` |
+| `battery` | state of charge at the start and at the end | `accounting`, `closing` |
+| `interruption` | a break for a change of phases, the original current and phases | `breaks`, `current`, `phases` |
+| `sent` | what the car, the charger and the user have already been told | `lifecycle`, `closing` |
+
+Reasons, sides and origins are enumerations in `const.py`. Their values are stored and used in automations.
+
 `Lifecycle._end_reason` lists the reasons why charging ended by itself, `Lifecycle._stop_reason` the reasons why the integration stops it.
+
+## Stored data
+
+There are two files in `.storage`, by how often they change:
+
+| File | Contents | Written |
+| --- | --- | --- |
+| `ev_charging.state` | running and closing sessions, assignments, targets, counters at rest | 2 seconds after a change, and every 5 minutes while charging |
+| `ev_charging.history` | up to 2000 finished sessions and the totals | when a session is finished |
+
+A power cut may come between the two writes, so **a finished session must be found in at least one of them and counted only once**:
+
+1. `add_history` puts the record also among `unwritten` in the state. It leaves it only after the history is written.
+2. On loading, `unwritten` records that the history does not have are added to it.
+3. A session of the state that is already in the history is dropped.
+
+Damaged data are left out one by one and written to the log, the rest is used. Records of the history that cannot be read stay in the file under `unreadable`. `stored.py` converts dataclasses to stored data and back and checks the types of the values.
+
+Before 0.17.0 there was one file, `ev_charging_runtime`. `storage_migration.py` reads it when the two files do not exist yet, and never changes it, so it remains as a backup.
 
 ## Matching of cars
 
@@ -125,9 +157,11 @@ When more pairs remain possible, nothing is assigned. A wrong car in the history
 | --- | --- |
 | `__init__.py` | Setup and unloading |
 | `manager.py` | Common data, the pass, simple lookups |
-| `models.py` | `Car`, `Charger`, `Session`, counting of energy |
+| `models.py` | `Car` and `Charger` |
+| `session.py` | `Session` and its groups |
+| `metering.py` | Energy from a counter or from power, power from a counter |
 | `runtime.py` | Volatile facts |
-| `storage.py` | Stored data, history and totals |
+| `storage.py`, `stored.py` | Stored data, history and totals; conversion of objects |
 | `const.py` | Keys, times and limits with the reasons for them |
 | `errors.py` | Translated errors |
 | **Reading** | |
@@ -153,7 +187,7 @@ When more pairs remain possible, nothing is assigned. A wrong car in the history
 | `services.py` | Actions |
 | `notifications.py` | Notifications to phones and the panel |
 | `diagnostics.py` | Diagnostics without identifying data |
-| `migration.py` | Settings of older versions |
+| `migration.py`, `storage_migration.py` | Settings and stored data of older versions |
 
 ## Compatibility
 
@@ -162,6 +196,6 @@ Installations are updated without a new setup. These things therefore must not c
 - **Keys of settings** in subentries and options (`CONF_…` in `const.py`, `form_fields.py`). They are flat; sections exist only in the forms. A conversion belongs to `migration.py` together with a raised `MINOR_VERSION` in `config_flow.py`.
 - **`unique_id` of entities** and identifiers of devices. They are made from the ID of the subentry and the key of the entity, see `entity.py`.
 - **Names of actions, their fields, events and keys of a record** in the history (`Results.describe`). Automations use them.
-- **Stored data** (`SessionStore._as_dict`). A new field needs a default value, both in `Session` and in `async_load`. A field that is no longer known is left out when a session is read.
+- **Stored data** (`SessionStore`). A new field of a session needs a default value. A field that is no longer known is left out when a session is read. A renamed or moved field needs a conversion.
 
-Code that seems unused may be a conversion of older data: `migration.py`, `_import_legacy` in `storage.py`, `SUBENTRY_SESSIONS` in `const.py`. `tests/test_upgrade.py` loads data saved by an older version.
+Code that seems unused may be a conversion of older data: `migration.py`, `storage_migration.py`, `SUBENTRY_SESSIONS` in `const.py`. `tests/test_upgrade.py` and `tests/test_storage.py` load data saved by older versions.

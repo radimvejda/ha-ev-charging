@@ -14,9 +14,10 @@ uv pip install --no-deps -r tests/requirements.txt
 .venv/bin/python tests/run.py tests/test_limiter.py    # one file
 .venv/bin/ruff format custom_components tests
 .venv/bin/ruff check custom_components tests
+.venv/bin/mypy                                         # types
 ```
 
-Run the tests with `tests/run.py`, not with `pytest` directly: it adapts the test plugin to a newer Home Assistant. GitHub runs the same checks, plus the validation by Home Assistant (hassfest) and HACS, for every push to `dev` and `main` and for pull requests.
+Run the tests with `tests/run.py`, not with `pytest` directly: it adapts the test plugin to a newer Home Assistant. GitHub runs the same checks, plus the validation by Home Assistant (hassfest) and HACS, for every push to `dev` and `main` and for pull requests. The two validations always use the newest rules, so they are not a part of making a release: before one, check that **Validate** passed for the branch.
 
 ## Tests
 
@@ -37,6 +38,8 @@ async def test_session_is_stopped(hass, world):
 
 - `car(drop=…)` and `charger(only=…)` create devices without some entities. Most mistakes come from missing or slow entities, so try a change with them as well.
 - `world.wait` moves the time in steps, because the integration depends on a pass every 10 seconds.
+- `tests/test_random.py` does random things, including power cuts, and checks rules that must always apply. When it fails, it prints the steps. After a bigger change, raise `SCENARIOS` for one run.
+- `tests/test_storage.py` simulates a power cut by loading files as they were at another moment.
 - Simulated tests cannot prove that a real charger behaves the same.
 
 ## Where to change what
@@ -47,7 +50,9 @@ async def test_session_is_stopped(hass, world):
 
 **A new mapped entity:** its domains in `CAR_ENTITIES` or `CHARGER_ENTITIES` in `form_fields.py`, its section, texts, reading in `readings.py`. All entities are optional, so decide what happens without it. It is watched automatically.
 
-**A new reason for the end of charging:** `_end_reason` or `_stop_reason` in `engine/lifecycle.py`, and its text `reason_…` in both translations; without it the notification does not say why charging ended.
+**A new reason for the end of charging:** `EndReason` in `const.py`, `_end_reason` or `_stop_reason` in `engine/lifecycle.py`, and its text `reason_…` in both translations; without it the notification does not say why charging ended.
+
+**A new value of a session:** the group in `session.py` it belongs to, with a default value. It is stored by itself. When nothing else saves the state at that moment, call `self.store.save()`.
 
 **A new action:** `services.py`, `services.yaml`, `icons.json` and both translations. The work itself belongs to `engine/actions.py`.
 
@@ -61,6 +66,7 @@ async def test_session_is_stopped(hass, world):
 - A method that begins with `async_` in the engine and is not a coroutine is called from the event loop on a request of the user, as is usual in Home Assistant.
 - Comments say why, not what. Code, comments and documentation are in English.
 - Both translations have the same keys.
+- Descriptions of behaviour for users are in `how-it-works.md`, `entities.md` and `automation.md`; change them together with the code.
 - Read [Compatibility](architecture.md#compatibility) before renaming a key or an ID.
 
 ## Changelog and releases

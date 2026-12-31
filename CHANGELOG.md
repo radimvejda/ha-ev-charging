@@ -6,6 +6,26 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.17.0 (2026-12-31)
+
+Entities, settings, actions and records in the history stay the same. **Back up Home Assistant before the update.** Stored data are converted by themselves. The former file `ev_charging_runtime` is kept unchanged as a backup, so after a return to an older version the data are as they were at the update.
+
+### Added
+
+- Running sessions are saved every 5 minutes. A power cut loses at most 5 minutes of the charging time, and of the energy where the charger has no counter. Until now it was everything since the last change.
+- Damaged stored data no longer prevent the integration from starting. What cannot be read is left out and written to the log, the rest is used.
+
+### Changed
+
+- The history and totals are in a file of their own, written only when a session is finished. Everything else writes only the small file with the present state. A session that ends right before a power cut is neither lost nor counted twice.
+- The data of a session are divided into groups in the code and in the stored state. Diagnostics show the same groups.
+- The README is shorter, the details are in the folder `docs`.
+
+### Development
+
+- Types are checked by mypy, and random scenarios with power cuts are a part of the tests.
+- The validations by Home Assistant and HACS run for every change, but no longer when a release is made.
+
 ## 0.16.1 (2026-12-31)
 
 Internal changes only. The behaviour, entities, settings, actions and stored data stay the same.

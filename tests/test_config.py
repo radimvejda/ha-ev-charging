@@ -343,8 +343,8 @@ async def test_history_action_and_entities(hass, world):
         for s in hass.states.async_all()
         if s.entity_id.split(".")[1].startswith(("a_", "one_", "ev_"))
     }
-    readme = (Path(__file__).parent.parent / "README.md").read_text()
-    card = readme.split("content: |\n")[1].split("```")[0].replace("\n  ", "\n")
+    guide = (Path(__file__).parent.parent / "docs" / "automation.md").read_text()
+    card = guide.split("content: |\n")[1].split("```")[0].replace("\n  ", "\n")
     rendered = Template(card, hass).async_render()
     assert rendered.count("| ONE | A |") == 2
     seen = []

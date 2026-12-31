@@ -1,5 +1,5 @@
 name: Checks
-description: Formatting, lint, tests and the validation of the integration by Home Assistant
+description: Formatting, lint, types and tests
 
 runs:
   using: composite
@@ -17,7 +17,9 @@ runs:
       run: |
         ruff format --check custom_components tests
         ruff check custom_components tests
+    - name: Types
+      shell: bash
+      run: mypy
     - name: Tests
       shell: bash
       run: python tests/run.py
-    - uses: home-assistant/actions/hassfest@master
