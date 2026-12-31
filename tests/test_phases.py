@@ -523,3 +523,49 @@ async def test_limits_only_in_calculations(world):
     load = m.power_limit._load(world.id("A"))
     assert round(load.max_current * load.kw_per_amp, 1) == 7.5 and ("turn_on", "switch.a") in world.calls
     assert not [call for call in world.calls if call[0] == "set"]
+
+
+async def test_changes_during_charging_do_not_reload(hass, world, phases):
+    """Only saved settings load the integration again. Nothing becomes unavailable by using its controls."""
+    m = await world.setup(car(), _box())
+    await world.plug()
+    await world.act("start_charging", charger="A", car="ONE")
+    await world.charge()
+    session, lost = world.session(), []
+    ours = {
+        entity.entity_id
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), world.entry.entry_id)
+    }
+    always = {entity_id for entity_id in ours if hass.states.get(entity_id).state != "unavailable"}
+
+    def watch(event):
+        state = event.data["new_state"]
+        if event.data["entity_id"] in always and (state is None or state.state == "unavailable"):
+            lost.append(event.data["entity_id"])
+
+    hass.bus.async_listen("state_changed", watch)
+    for owner, key, value in (
+        ("A", "requested_current", 10),
+        ("ONE", "session_current", 12),
+        ("ONE", "target_soc", 85),
+        ("ONE", "session_target_soc", 90),
+    ):
+        entity = _find(hass, world, "number", owner, key)
+        assert entity, key
+        await entity.async_set_native_value(value)
+        await world.wait(60)
+    # The same at the charger itself
+    world.set("number.a_limit", 9, min=8, max=16, step=1)
+    await world.wait(60)
+    await _find(hass, world, "select", "ONE", "session_phases").async_select_option("1")
+    await world.wait(30)
+    await world.pause()
+    await world.wait(60)
+    await world.charge()
+    await world.wait(60)
+    assert m.phases.present(world.id("A")) == 1 and m.targets.of_session(session) == 90
+    assert not lost and world.manager is m and not m.stopped and world.session() is session
+    # Saved settings do it, and the session goes on.
+    hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "poll_minutes": 7})
+    await world.settle()
+    assert lost and world.manager is not m and world.session().id == session.id
