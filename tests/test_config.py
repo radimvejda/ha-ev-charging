@@ -199,7 +199,6 @@ async def test_add_devices_over_http(hass, hass_client, world):
         "limit_mode": "entity",
         "limit_includes_charging": True,
         "limit_reserve_kw": 0.5,
-        "poll_minutes": 5,
         "allow_guest": True,
         "guest_pause_for_phases": True,
         "session_at": "car",
@@ -221,7 +220,6 @@ async def test_add_devices_over_http(hass, hass_client, world):
             dict(entry.options)
             == {
                 "limit_mode": mode,
-                "poll_minutes": 5,
                 "allow_guest": True,
                 "guest_pause_for_phases": True,
                 "session_at": "car",
@@ -238,7 +236,7 @@ async def test_add_devices_over_http(hass, hass_client, world):
     }
     flow = await post("options/flow", {"handler": entry_id})
     url = f"options/flow/{flow['flow_id']}"
-    off = {"limit_mode": "off", "poll_minutes": 5, "allow_guest": True, "session_at": "car"}
+    off = {"limit_mode": "off", "allow_guest": True, "session_at": "car"}
     assert (await post(url, filled("options", **off, notify=group)))["errors"] == {
         "notify": "recipient_required"
     }
@@ -307,7 +305,7 @@ async def test_migration(hass, hass_storage, world):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await world.settle()
     m = entry.runtime_data
-    assert (entry.version, entry.minor_version, dict(entry.options)) == (2, 4, {})
+    assert (entry.version, entry.minor_version, dict(entry.options)) == (2, 5, {})
     one, wallbox = next(iter(m.cars.values())), next(iter(m.chargers.values()))
     assert one.entities["telemetry"] == "sensor.one_time" and one.states["plugged_in_disconnected"] == ["off"]
     # One entity answered both questions, so it is used for both.
@@ -578,7 +576,7 @@ async def test_stored_crossing_is_corrected(hass, world):
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    assert entry.minor_version == 4
+    assert entry.minor_version == 5
     states = {sub.title: dict(sub.data.get("states", {})) for sub in entry.subentries.values()}
     assert states["ONE"] == {
         "plugged_in_connected": ["in", "both"],

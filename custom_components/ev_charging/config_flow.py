@@ -24,7 +24,7 @@ class EVChargingConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single entry."""
 
     VERSION = 2
-    MINOR_VERSION = 4
+    MINOR_VERSION = 5
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Confirm the setup."""

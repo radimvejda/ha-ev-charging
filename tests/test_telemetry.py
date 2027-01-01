@@ -4,12 +4,12 @@
 
 import pytest
 
-from .conftest import car, charger
+from .conftest import car, charger, filled
 
 
-async def _charging(world, **options):
+async def _charging(world, **settings):
     """Charge for a while, so that the requests at the start are over."""
-    m = await world.setup(car(), charger(), **options)
+    m = await world.setup(car(**settings), charger())
     await world.plug()
     await world.act("start_charging", charger="A")
     await world.charge()
@@ -61,7 +61,7 @@ async def test_changing_power_does_not_ask_too_often(world):
 
 async def test_start_and_pause(world):
     """A break of the charger is followed even with the regular requests turned off."""
-    await world.setup(car(), charger(), poll_minutes=0)
+    await world.setup(car(poll_minutes=0), charger())
     await world.plug()
     world.set("switch.a", "on")
     await world.wait(900)
@@ -97,7 +97,7 @@ async def test_charger_is_asked_at_start_and_end(world, shown):
     """The switch is turned on, whatever it shows. It returns by itself, or was on before, so it is not turned off."""
     world.silent.add("switch.a_live")
     world.set("switch.a_live", shown)
-    await world.setup(car(), _refreshing(), poll_minutes=0)
+    await world.setup(car(poll_minutes=0), _refreshing())
     await world.plug()
     await world.wait(600)
     assert _asked(world) == 0
@@ -188,3 +188,77 @@ async def test_switch_that_cannot_be_turned_off(world):
     await world.wait(30)
     world.silent.add("switch.a_live")
     assert await _switched(world, 3600) == ["turn_off"] * 3
+
+
+ACTIVITY = ["binary_sensor.one_on", "lock.one"]
+
+
+async def test_car_in_use(world):
+    """A car in use is asked at its interval although it sends nothing new, and once after that."""
+    world.silent.add("button.one_poll")
+    world.set("lock.one", "locked")
+    await world.setup(car(poll_minutes=5, activity=ACTIVITY), car("TWO"), charger())
+    assert await _polls(world, 1200) == 0
+    world.set("lock.one", "unlocked")
+    assert await _polls(world, 20) == 1
+    assert await _polls(world, 1200) == 4
+    world.set("lock.one", "locked")
+    assert await _polls(world, 1200) == 1
+    # Used again and again, it is not asked more often.
+    before = world.polls
+    for step in range(60):
+        world.set("binary_sensor.one_on", "off" if step % 2 else "on")
+        await world.wait(20)
+    assert 3 <= world.polls - before <= 5
+
+
+async def test_car_in_use_sends_data_by_itself(world):
+    world.set("binary_sensor.one_on", "on")
+    await world.setup(car(activity=ACTIVITY), charger())
+    before = world.polls
+    for _ in range(20):
+        world.fresh("one")
+        await world.wait(60)
+    assert world.polls == before
+
+
+async def test_car_in_use_without_refreshing(world):
+    world.set("binary_sensor.one_on", "on")
+    await world.setup(car(poll_minutes=0, activity=ACTIVITY), charger())
+    assert await _polls(world, 1200) == 0
+
+
+async def test_every_car_has_its_interval(world):
+    for name in ("one", "two"):
+        world.silent.add(f"button.{name}_poll")
+        world.set(f"binary_sensor.{name}_on", "on")
+    await world.setup(
+        car(poll_minutes=5, activity=["binary_sensor.one_on"]),
+        car("TWO", poll_minutes=20, activity=["binary_sensor.two_on"]),
+        charger(),
+    )
+    await world.wait(1500)
+    world.calls.clear()
+    await world.wait(3600)
+    pressed = [entity_id for _, entity_id in world.calls]
+    assert (pressed.count("button.one_poll"), pressed.count("button.two_poll")) == (12, 3)
+
+
+async def test_form(hass, world):
+    """The interval has a default and the entities can be taken away again."""
+    await world.setup(car(), charger())
+    flows = hass.config_entries.subentries
+    values = {"name": "ONE", "phases": "3", "soc": "sensor.one_soc", "force_poll": "button.one_poll"}
+
+    async def submit(**changes):
+        context = {"source": "reconfigure", "subentry_id": world.id("ONE")}
+        flow = await flows.async_init((world.entry.entry_id, "car"), context=context)
+        result = await flows.async_configure(flow["flow_id"], filled("car", **values, **changes))
+        assert result["reason"] == "reconfigure_successful"
+        await world.settle()
+        return world.manager.cars[world.id("ONE")]
+
+    device = await submit(poll_minutes=10, activity=ACTIVITY)
+    assert device.settings["poll_minutes"] == 10 and device.activity == ACTIVITY
+    device = await submit()
+    assert device.settings["poll_minutes"] == 5 and device.activity == []

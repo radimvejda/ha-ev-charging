@@ -23,9 +23,7 @@ from .const import (
     CONF_LIMIT_MODE,
     CONF_LIMIT_RESERVE_KW,
     CONF_NOTIFY,
-    CONF_POLL_MINUTES,
     CONF_SESSION_AT,
-    DEFAULT_POLL_MINUTES,
     LIMIT_ENTITY,
     LIMIT_FIXED,
     LIMIT_OFF,
@@ -116,7 +114,6 @@ class EVChargingOptionsFlow(OptionsFlow):
                 OptionalField(
                     CONF_LIMIT_MAX_KW, visible=when(CONF_LIMIT_MODE, LIMIT_FIXED, LIMIT_ENTITY)
                 ): number_field(0, 200, 0.1, "kW"),
-                vol.Required(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES): number_field(0, 120, 1, "min"),
                 vol.Required(CONF_ALLOW_GUEST, default=guests_allowed(self.config_entry)): (
                     selector.BooleanSelector()
                 ),

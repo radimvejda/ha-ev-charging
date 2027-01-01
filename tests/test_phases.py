@@ -566,7 +566,7 @@ async def test_changes_during_charging_do_not_reload(hass, world, phases):
     assert m.phases.present(world.id("A")) == 1 and m.targets.of_session(session) == 90
     assert not lost and world.manager is m and not m.stopped and world.session() is session
     # Saved settings do it, and the session goes on.
-    hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "poll_minutes": 7})
+    hass.config_entries.async_update_entry(world.entry, options={**world.entry.options, "session_at": "both"})
     await world.settle()
     assert lost and world.manager is not m and world.session().id == session.id
 

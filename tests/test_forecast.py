@@ -164,7 +164,7 @@ async def test_time_goes_on_with_a_target_in_energy(world):
 @pytest.mark.parametrize(("interval", "minutes"), [(5, 15), (1, 10), (20, 60), (0, 30)])
 async def test_missing_state_of_charge(world, interval, minutes):
     """The last value is used for three requests for data, or for half an hour without them."""
-    m = await _charging(world, poll_minutes=interval)
+    m = await _charging(world, car(poll_minutes=interval), charger())
     session = world.session()
     needed = m.forecast.needed(session)
     world.set("sensor.one_soc", "unavailable")

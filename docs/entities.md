@@ -17,7 +17,9 @@ Below each selected entity the form shows its current value, so you can see that
 | Battery power | power to the battery | `sensor.car_battery_power` |
 | Counter of energy charged to the battery | energy to the battery | `sensor.car_charged_energy`; leave empty if the car does not have it |
 | Time of last telemetry | recognizes outdated data | `sensor.car_last_updated` |
-| Refresh telemetry | fresh data on connection, start and end, regularly while charging, and when the power of the charger changes | `button.car_refresh` |
+| Refresh telemetry | fresh data on connection, start and end, regularly while charging or in use, and when the power of the charger changes | `button.car_refresh` |
+| Refresh data every | how often a car that is charging or in use is asked for data; 0 turns it off | 5 min |
+| Refresh also when the car is in use | optional; entities that are on, or a lock that is unlocked, while the car is used | `binary_sensor.car_on`, `lock.car` |
 | Location | optional zone check, see below | leaving it empty is recommended |
 | Start charging | optional, see [Start](how-it-works.md#start) | `button.car_start_charging` |
 | Stop charging | optional, see [Start and stop at the car](how-it-works.md#start-and-stop-at-the-car) | `button.car_stop_charging` |

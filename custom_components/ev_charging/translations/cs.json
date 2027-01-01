@@ -93,11 +93,15 @@
               "data": {
                 "telemetry": "Čas poslední telemetrie",
                 "force_poll": "Vynutit aktualizaci dat",
+                "poll_minutes": "Aktualizovat data každých",
+                "activity": "Aktualizovat i při používání vozidla",
                 "response_seconds": "Nejdelší odezva"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
                 "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+                "poll_minutes": "Platí při nabíjení a při používání vozidla. Častěji se vozidlo pravidelně neptá, ani když nová data nepřijdou. 0 pravidelné aktualizace vypne.",
+                "activity": "Nepovinné. Entity, které poznají používání: zapnuté vozidlo, odemčený zámek, telefon připojený k vozidlu. Stačí jedna aktivní. Po skončení se data aktualizují ještě jednou.",
                 "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
               }
             },
@@ -190,11 +194,15 @@
               "data": {
                 "telemetry": "Čas poslední telemetrie",
                 "force_poll": "Vynutit aktualizaci dat",
+                "poll_minutes": "Aktualizovat data každých",
+                "activity": "Aktualizovat i při používání vozidla",
                 "response_seconds": "Nejdelší odezva"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
                 "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+                "poll_minutes": "Platí při nabíjení a při používání vozidla. Častěji se vozidlo pravidelně neptá, ani když nová data nepřijdou. 0 pravidelné aktualizace vypne.",
+                "activity": "Nepovinné. Entity, které poznají používání: zapnuté vozidlo, odemčený zámek, telefon připojený k vozidlu. Stačí jedna aktivní. Po skončení se data aktualizují ještě jednou.",
                 "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
               }
             },
@@ -597,14 +605,12 @@
           },
           "sessions": {
             "name": "Nabíjecí relace",
-            "description": "Kde se ukazují a jak často se obnovují data vozidla.",
+            "description": "Kde se ukazují.",
             "data": {
-              "session_at": "Kde ukázat nabíjecí relaci",
-              "poll_minutes": "Při nabíjení aktualizovat data vozidla každých"
+              "session_at": "Kde ukázat nabíjecí relaci"
             },
             "data_description": {
-              "session_at": "Relace má vlastní zařízení hned vedle svého vozidla nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozidla relace ukazuje nabíjení na kterékoli nabíječce.",
-              "poll_minutes": "0 funkci vypne."
+              "session_at": "Relace má vlastní zařízení hned vedle svého vozidla nebo nabíječky. „U obou“ vytvoří stejné senzory dvakrát a databáze je i dvakrát ukládá. U vozidla relace ukazuje nabíjení na kterékoli nabíječce."
             }
           },
           "guests": {

@@ -248,6 +248,12 @@ def power_time(hass: HomeAssistant, car: Car) -> datetime | None:
     return state.last_reported if state else None
 
 
+def in_use(hass: HomeAssistant, car: Car) -> bool:
+    """Return whether any of the selected entities says that the car is in use."""
+    states = [state_of(hass, entity_id) for entity_id in car.activity]
+    return any(state is not None and state.state in ("on", "unlocked") for state in states)
+
+
 def telemetry_time(hass: HomeAssistant, car: Car) -> datetime | None:
     """Return when the car last delivered its state of charge."""
     if car.has("telemetry"):

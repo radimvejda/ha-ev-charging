@@ -130,6 +130,8 @@ class CarRuntime:
     fault_seen: bool = False
     fault_lost: bool = False
     last_poll: datetime | None = None
+    # The car was in use, and has not been asked for data since then
+    in_use: bool = False
     # The last measured power and when it was available last
     power_known: float | None = None
     power_known_at: datetime | None = None

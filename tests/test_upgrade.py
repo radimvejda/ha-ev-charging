@@ -54,7 +54,8 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
     m = world.manager
 
     # Settings
-    assert dict(entry.options) == old["options"] | {"session_at": "charger"}
+    options = {key: value for key, value in old["options"].items() if key != "poll_minutes"}
+    assert dict(entry.options) == options | {"session_at": "charger"}
     assert [
         dict(sub.data) for sub in entry.subentries.values() if sub.subentry_type in ("car", "charger")
     ] == [
@@ -65,7 +66,7 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
         | (
             {"settings": sub["data"]["settings"] | {"current_control": True}}
             if "current_limit" in sub["data"]["entities"]
-            else {}
+            else {"settings": sub["data"]["settings"] | {"poll_minutes": 5}}  # it was common to all cars
         )
         for sub in old["subentries"]
     ]

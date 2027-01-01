@@ -6,6 +6,17 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.21.0 (unreleased)
+
+### Added
+
+- **Refresh also when the car is in use**, an optional field of a car with entities such as the car turned on, its lock, or a phone connected to it. While any of them is active, the car is asked for data at its interval, and once more after the use ends. This replaces own automations that press the refresh button.
+
+### Changed
+
+- The interval between regular requests for data is now set for every car, in **Freshness of data**, instead of once for all cars in the main settings. The value used so far is moved to all cars. The default is still 5 minutes and 0 still turns regular requests off.
+- A regular request is left out when the car has sent data by itself during the last interval, if the time of its telemetry is selected.
+
 ## 0.20.0 (2026-12-31)
 
 ### Changed

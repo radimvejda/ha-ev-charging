@@ -12,6 +12,7 @@ from typing import Any, Self
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 
 from .const import (
+    CONF_ACTIVITY,
     CONF_ALLOW_GUEST,
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
@@ -94,6 +95,11 @@ class Car(Device):
     def phases(self) -> int:
         """Return how many phases the on-board charger uses."""
         return int(self.settings.get("phases") or 3)
+
+    @property
+    def activity(self) -> list[str]:
+        """Return entities that tell when the car is in use."""
+        return list(self.settings.get(CONF_ACTIVITY) or [])
 
     def max_amps(self, kw_per_amp: float) -> float | None:
         """Return the highest current the car can take, None when it is not limited."""

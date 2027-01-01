@@ -93,11 +93,15 @@
               "data": {
                 "telemetry": "Time of last telemetry",
                 "force_poll": "Refresh telemetry",
+                "poll_minutes": "Refresh data every",
+                "activity": "Refresh also when the car is in use",
                 "response_seconds": "Longest response time"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
                 "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+                "poll_minutes": "Used while the car is charging or in use. The car is not regularly asked more often, even when no new data come. 0 turns regular refreshing off.",
+                "activity": "Optional. Entities that tell when the car is used: the car turned on, its lock unlocked, a phone connected to it. One active entity is enough. After the use ends, the data are refreshed once more.",
                 "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
               }
             },
@@ -190,11 +194,15 @@
               "data": {
                 "telemetry": "Time of last telemetry",
                 "force_poll": "Refresh telemetry",
+                "poll_minutes": "Refresh data every",
+                "activity": "Refresh also when the car is in use",
                 "response_seconds": "Longest response time"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
                 "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+                "poll_minutes": "Used while the car is charging or in use. The car is not regularly asked more often, even when no new data come. 0 turns regular refreshing off.",
+                "activity": "Optional. Entities that tell when the car is used: the car turned on, its lock unlocked, a phone connected to it. One active entity is enough. After the use ends, the data are refreshed once more.",
                 "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
               }
             },
@@ -597,14 +605,12 @@
           },
           "sessions": {
             "name": "Charging sessions",
-            "description": "Where they are shown and how often the data of the car are refreshed.",
+            "description": "Where they are shown.",
             "data": {
-              "session_at": "Where to show the charging session",
-              "poll_minutes": "Refresh car data while charging every"
+              "session_at": "Where to show the charging session"
             },
             "data_description": {
-              "session_at": "The session has its own device next to its car or charger. \"At both\" creates the same sensors twice and the database stores them twice. At the car, the session shows charging on any charger.",
-              "poll_minutes": "0 turns it off."
+              "session_at": "The session has its own device next to its car or charger. \"At both\" creates the same sensors twice and the database stores them twice. At the car, the session shows charging on any charger."
             }
           },
           "guests": {

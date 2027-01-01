@@ -16,7 +16,7 @@ CAR_SECTIONS = {
     "detection": ["plugged_in", "charging", "fault", "fault_retain"],
     "limits": ["phases", "max_power_kw", "max_current", "pause_for_phases"],
     "control": ["start_button", "stop_button"],
-    "telemetry_data": ["telemetry", "force_poll", "response_seconds"],
+    "telemetry_data": ["telemetry", "force_poll", "poll_minutes", "activity", "response_seconds"],
     "more": ["source_device", "tracker"],
 }
 CHARGER_SECTIONS = {
@@ -35,7 +35,7 @@ OPTION_SECTIONS = {
         "limit_reserve_kw",
         "limit_max_kw",
     ],
-    "sessions": ["session_at", "poll_minutes"],
+    "sessions": ["session_at"],
     "guests": ["allow_guest", "guest_pause_for_phases"],
 }
 

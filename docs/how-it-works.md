@@ -125,7 +125,9 @@ More power cannot reach the battery than the charger provides. When a new value 
 
 ## Fresh data from the car
 
-Many cars send their data rarely, so the integration presses their refresh button: on connection, at the start and at the end, regularly while charging (**Refresh car data while charging every** in the settings), and when the charger reports a start, an end or a noticeably different power. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. When the regular refresh is set to 0, changes of power are left out too.
+Many cars send their data rarely, so the integration presses their refresh button: on connection, at the start and at the end, regularly while charging (**Refresh data every** of the car, 5 minutes by default), and when the charger reports a start, an end or a noticeably different power. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. When the regular refresh is set to 0, changes of power are left out too.
+
+The car can be refreshed at the same interval also outside charging, when entities that tell its use are selected in **Refresh also when the car is in use**, for example the car turned on, an unlocked lock, or a phone connected to it. One active entity is enough. After the use ends, the car is asked once more. A regular request is sent only when neither the last request nor the last data, if the time of telemetry is selected, are younger than the interval. So the car is not asked more often when it sends nothing new, or when it is used again and again. Remove your own automations that press the same button, otherwise the car is asked twice.
 
 The values of the car and of the charger still need not be from the same moment. Some chargers send their data through a cloud many minutes late.
 

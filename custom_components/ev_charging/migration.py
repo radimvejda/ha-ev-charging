@@ -20,6 +20,7 @@ from .const import (
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
     CONF_LEGACY_ID,
+    CONF_POLL_MINUTES,
     CONF_SETTINGS,
     CONF_STATES,
     SUBENTRY_CAR,
@@ -70,6 +71,17 @@ async def async_migrate(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     entry, subentry, data={**subentry.data, CONF_SETTINGS: settings}
                 )
         hass.config_entries.async_update_entry(entry, minor_version=4)
+    if entry.minor_version < 5:
+        # Until 0.21.0 all cars were asked for data equally often.
+        options = dict(entry.options)
+        minutes = options.pop(CONF_POLL_MINUTES, None)
+        for subentry in list(entry.subentries.values()):
+            if minutes is not None and subentry.subentry_type == SUBENTRY_CAR:
+                settings = {CONF_POLL_MINUTES: minutes, **subentry.data.get(CONF_SETTINGS, {})}
+                hass.config_entries.async_update_subentry(
+                    entry, subentry, data={**subentry.data, CONF_SETTINGS: settings}
+                )
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=5)
     return True
 
 

@@ -13,12 +13,15 @@ from homeassistant.helpers.field_visibility import ConditionOperator, FieldCondi
 import probatio as vol
 
 from .const import (
+    CONF_ACTIVITY,
     CONF_CURRENT_CONTROL,
     CONF_FAULT_RETAIN,
     CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
+    CONF_POLL_MINUTES,
     CONF_SOURCE_DEVICE,
     DEFAULT_IDLE_MINUTES,
+    DEFAULT_POLL_MINUTES,
     DEFAULT_RESPONSE_SECONDS,
     HOME_ZONE,
 )
@@ -151,7 +154,16 @@ RETAIN = RequiredField(
     CONF_FAULT_RETAIN, default=False, visible={"field": "fault", "operator": ConditionOperator.EXISTS}
 )
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
+# A car in use; a lock counts when it is unlocked.
+ACTIVITY = ["binary_sensor", "input_boolean", "switch", "lock"]
+REFRESHED: FieldCondition = {"field": "force_poll", "operator": ConditionOperator.EXISTS}
 CAR_SETTINGS: dict[Any, Any] = {
+    RequiredField(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES, visible=REFRESHED): number_field(
+        0, 120, 1, "min"
+    ),
+    OptionalField(CONF_ACTIVITY, visible=REFRESHED): selector.EntitySelector(
+        selector.EntitySelectorConfig(domain=ACTIVITY, multiple=True)
+    ),
     vol.Optional("battery_capacity"): _entity_or(
         CAR_ENTITIES["battery_capacity"], number_field(1, 250, 0.1, "kWh")
     ),

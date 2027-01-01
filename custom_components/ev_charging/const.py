@@ -73,6 +73,7 @@ CONF_LIMIT_ENTITY: Final = "limit_entity"
 CONF_LIMIT_INCLUDES_CHARGING: Final = "limit_includes_charging"
 CONF_LIMIT_RESERVE_KW: Final = "limit_reserve_kw"
 CONF_POLL_MINUTES: Final = "poll_minutes"
+CONF_ACTIVITY: Final = "activity"
 
 # Notification options, stored as one group
 CONF_NOTIFY: Final = "notify"
