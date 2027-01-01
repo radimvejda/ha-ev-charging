@@ -16,14 +16,16 @@ from .const import (
     CONF_ACTIVITY,
     CONF_CURRENT_CONTROL,
     CONF_FAULT_RETAIN,
+    CONF_HELPER_ENTITY,
+    CONF_HOME_ENTITY,
+    CONF_HOME_ZONE,
     CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
-    CONF_POLL_MINUTES,
     CONF_SOURCE_DEVICE,
     DEFAULT_IDLE_MINUTES,
-    DEFAULT_POLL_MINUTES,
     DEFAULT_RESPONSE_SECONDS,
     HOME_ZONE,
+    Situation,
 )
 
 CONF_NAME = "name"
@@ -154,16 +156,39 @@ RETAIN = RequiredField(
     CONF_FAULT_RETAIN, default=False, visible={"field": "fault", "operator": ConditionOperator.EXISTS}
 )
 RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
+ON_OFF = ["binary_sensor", "input_boolean", "switch", "schedule"]
 # A car in use; a lock counts when it is unlocked.
 ACTIVITY = ["binary_sensor", "input_boolean", "switch", "lock"]
-REFRESHED: FieldCondition = {"field": "force_poll", "operator": ConditionOperator.EXISTS}
+LOCATIONS = ["device_tracker", "person", "binary_sensor", "input_boolean"]
+
+
+def _filled(field: str) -> FieldCondition:
+    """Return a condition: another field is not empty."""
+    return {"field": field, "operator": ConditionOperator.EXISTS}
+
+
+def _interval(situation: Situation) -> dict[Any, Any]:
+    """Return a field with how often a car is asked in a situation."""
+    return {OptionalField(situation.setting, visible=_filled("force_poll")): number_field(0, 1440, 1, "min")}
+
+
+def _entities(domains: list[str], multiple: bool = False) -> selector.EntitySelector:
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domains, multiple=multiple))
+
+
 CAR_SETTINGS: dict[Any, Any] = {
-    RequiredField(CONF_POLL_MINUTES, default=DEFAULT_POLL_MINUTES, visible=REFRESHED): number_field(
-        0, 120, 1, "min"
+    **_interval(Situation.HELPER),
+    OptionalField(CONF_HELPER_ENTITY, visible=_filled(Situation.HELPER.setting)): _entities(ON_OFF),
+    **_interval(Situation.CHARGING),
+    **_interval(Situation.IN_USE),
+    OptionalField(CONF_ACTIVITY, visible=_filled("force_poll")): _entities(ACTIVITY, multiple=True),
+    **_interval(Situation.HOME),
+    OptionalField(CONF_HOME_ENTITY, visible=_filled(Situation.HOME.setting)): _entities(LOCATIONS),
+    RequiredField(CONF_HOME_ZONE, default=HOME_ZONE, visible=_filled(Situation.HOME.setting)): _entities(
+        ["zone"]
     ),
-    OptionalField(CONF_ACTIVITY, visible=REFRESHED): selector.EntitySelector(
-        selector.EntitySelectorConfig(domain=ACTIVITY, multiple=True)
-    ),
+    **_interval(Situation.UNUSED),
+    **_interval(Situation.OTHER),
     vol.Optional("battery_capacity"): _entity_or(
         CAR_ENTITIES["battery_capacity"], number_field(1, 250, 0.1, "kWh")
     ),

@@ -10,11 +10,13 @@ So far the versions have only passed simulated tests, not operation with real de
 
 ### Added
 
-- **Refresh also when the car is in use**, an optional field of a car with entities such as the car turned on, its lock, or a phone connected to it. While any of them is active, the car is asked for data at its interval, and once more after the use ends. This replaces own automations that press the refresh button.
+- **How often to refresh data**, a new section of a car with an interval for every situation: when a selected entity is on, while charging, while driving or in use, at home, when not used, and a default. The first filled row whose situation applies is used. An empty row is skipped and 0 means that the car is not asked regularly. After the use of the car ends, the data are refreshed once more. This replaces own automations that press the refresh button.
+- A message in the form when a situation is filled in only partly, for example an interval at home without an entity that tells it.
 
 ### Changed
 
-- The interval between regular requests for data is now set for every car, in **Freshness of data**, instead of once for all cars in the main settings. The value used so far is moved to all cars. The default is still 5 minutes and 0 still turns regular requests off.
+- The interval between regular requests is set for every car instead of once for all cars in the main settings. The value used so far is moved to **While charging** of all cars. Without other intervals nothing changes; a new car has 5 minutes while charging.
+- The interval while charging is used also when the car reports charging without a session, for example at a public charger.
 - A regular request is left out when the car has sent data by itself during the last interval, if the time of its telemetry is selected.
 
 ## 0.20.0 (2026-12-31)

@@ -4,7 +4,7 @@
 
 import pytest
 
-from .conftest import car, charger, filled
+from .conftest import car, charger, fields_of, filled
 
 
 async def _charging(world, **settings):
@@ -27,9 +27,9 @@ def _power(world, watts):
     world.set("sensor.a_power", watts, unit_of_measurement="W")
 
 
-@pytest.mark.parametrize(("poll_minutes", "asked"), [(60, 1), (0, 0)])
-async def test_change_of_power(world, poll_minutes, asked):
-    await _charging(world, poll_minutes=poll_minutes)
+@pytest.mark.parametrize(("poll_charging", "asked"), [(60, 1), (0, 0)])
+async def test_change_of_power(world, poll_charging, asked):
+    await _charging(world, poll_charging=poll_charging)
     assert await _polls(world, 600) == 0
     _power(world, 5500)
     assert await _polls(world, 10) == 0
@@ -38,7 +38,7 @@ async def test_change_of_power(world, poll_minutes, asked):
 
 
 async def test_small_and_short_changes_are_left_out(world):
-    await _charging(world, poll_minutes=60)
+    await _charging(world, poll_charging=60)
     before = world.polls
     for watts in (10700, 11300, 10200, 11000) * 10:
         _power(world, watts)
@@ -51,7 +51,7 @@ async def test_small_and_short_changes_are_left_out(world):
 
 
 async def test_changing_power_does_not_ask_too_often(world):
-    await _charging(world, poll_minutes=60)
+    await _charging(world, poll_charging=60)
     before = world.polls
     for step in range(60):
         _power(world, 4000 if step // 3 % 2 else 9000)
@@ -61,7 +61,7 @@ async def test_changing_power_does_not_ask_too_often(world):
 
 async def test_start_and_pause(world):
     """A break of the charger is followed even with the regular requests turned off."""
-    await world.setup(car(poll_minutes=0), charger())
+    await world.setup(car(poll_charging=0), charger())
     await world.plug()
     world.set("switch.a", "on")
     await world.wait(900)
@@ -74,7 +74,7 @@ async def test_start_and_pause(world):
 
 
 async def test_unavailable_charger_is_not_a_change(world):
-    await _charging(world, poll_minutes=60)
+    await _charging(world, poll_charging=60)
     world.set("sensor.a_state", "unavailable")
     world.set("sensor.a_power", "unavailable")
     assert await _polls(world, 200) == 0
@@ -97,7 +97,7 @@ async def test_charger_is_asked_at_start_and_end(world, shown):
     """The switch is turned on, whatever it shows. It returns by itself, or was on before, so it is not turned off."""
     world.silent.add("switch.a_live")
     world.set("switch.a_live", shown)
-    await world.setup(car(poll_minutes=0), _refreshing())
+    await world.setup(car(poll_charging=0), _refreshing())
     await world.plug()
     await world.wait(600)
     assert _asked(world) == 0
@@ -197,7 +197,7 @@ async def test_car_in_use(world):
     """A car in use is asked at its interval although it sends nothing new, and once after that."""
     world.silent.add("button.one_poll")
     world.set("lock.one", "locked")
-    await world.setup(car(poll_minutes=5, activity=ACTIVITY), car("TWO"), charger())
+    await world.setup(car(poll_in_use=5, activity=ACTIVITY), car("TWO"), charger())
     assert await _polls(world, 1200) == 0
     world.set("lock.one", "unlocked")
     assert await _polls(world, 20) == 1
@@ -212,9 +212,8 @@ async def test_car_in_use(world):
     assert 3 <= world.polls - before <= 5
 
 
-async def test_car_in_use_sends_data_by_itself(world):
-    world.set("binary_sensor.one_on", "on")
-    await world.setup(car(activity=ACTIVITY), charger())
+async def test_car_sends_data_by_itself(world):
+    await world.setup(car(poll_other=5), charger())
     before = world.polls
     for _ in range(20):
         world.fresh("one")
@@ -222,21 +221,10 @@ async def test_car_in_use_sends_data_by_itself(world):
     assert world.polls == before
 
 
-async def test_car_in_use_without_refreshing(world):
-    world.set("binary_sensor.one_on", "on")
-    await world.setup(car(poll_minutes=0, activity=ACTIVITY), charger())
-    assert await _polls(world, 1200) == 0
-
-
 async def test_every_car_has_its_interval(world):
     for name in ("one", "two"):
         world.silent.add(f"button.{name}_poll")
-        world.set(f"binary_sensor.{name}_on", "on")
-    await world.setup(
-        car(poll_minutes=5, activity=["binary_sensor.one_on"]),
-        car("TWO", poll_minutes=20, activity=["binary_sensor.two_on"]),
-        charger(),
-    )
+    await world.setup(car(poll_other=5), car("TWO", poll_other=20), charger())
     await world.wait(1500)
     world.calls.clear()
     await world.wait(3600)
@@ -244,8 +232,75 @@ async def test_every_car_has_its_interval(world):
     assert (pressed.count("button.one_poll"), pressed.count("button.two_poll")) == (12, 3)
 
 
+SITUATIONS = {
+    "poll_helper": 1,
+    "poll_helper_entity": "input_boolean.often",
+    "poll_charging": 2,
+    "poll_in_use": 3,
+    "activity": ["binary_sensor.one_on"],
+    "poll_home": 4,
+    "poll_home_entity": "device_tracker.one",
+    "poll_unused": 5,
+    "poll_other": 6,
+}
+
+
+@pytest.mark.parametrize(
+    ("states", "empty", "minutes"),
+    [
+        ({}, (), 6),
+        ({}, ("poll_other",), None),
+        ({"binary_sensor.one_on": "off"}, (), 5),
+        ({"binary_sensor.one_on": "unavailable"}, (), 6),
+        ({"binary_sensor.one_on": "off", "device_tracker.one": "home"}, (), 4),
+        ({"binary_sensor.one_on": "off", "device_tracker.one": "home"}, ("poll_home",), 5),
+        ({"binary_sensor.one_on": "on", "device_tracker.one": "home"}, (), 3),
+        ({"binary_sensor.one_on": "on", "binary_sensor.one_charging": "on"}, (), 2),
+        ({"binary_sensor.one_charging": "on", "input_boolean.often": "on"}, (), 1),
+        ({"binary_sensor.one_charging": "on"}, ("poll_charging",), 6),
+    ],
+)
+async def test_situations(world, states, empty, minutes):
+    """The first situation that applies and has an interval decides."""
+    world.silent.add("button.one_poll")
+    for entity_id, state in states.items():
+        world.set(entity_id, state)
+    settings = {key: None if key in empty else value for key, value in SITUATIONS.items()}
+    await world.setup(car(**settings), charger())
+    await world.wait(600)
+    assert await _polls(world, 3600) == (60 / minutes if minutes else 0)
+
+
+async def test_zero_means_never(world):
+    """Zero does not pass the decision on, and nothing follows after the use ends."""
+    world.silent.add("button.one_poll")
+    world.set("device_tracker.one", "home")
+    world.set("binary_sensor.one_on", "on")
+    await world.setup(car(**SITUATIONS | {"poll_home": 0}), charger())
+    assert await _polls(world, 1200) > 0
+    world.set("binary_sensor.one_on", "off")
+    assert await _polls(world, 3600) == 0
+
+
+@pytest.mark.parametrize(
+    ("place", "entity", "zone", "home"),
+    [
+        ({"latitude": 50.0, "longitude": 14.0}, "person.one", "zone.work", True),
+        ({"latitude": 51.0, "longitude": 14.0}, "person.one", "zone.work", False),
+        ({}, "binary_sensor.garage", "zone.work", True),
+    ],
+)
+async def test_home(hass, world, place, entity, zone, home):
+    world.silent.add("button.one_poll")
+    world.set(zone, 0, latitude=50.0, longitude=14.0, radius=100)
+    world.set(entity, "on" if entity.startswith("binary") else "not_home", **place)
+    await world.setup(car(poll_home=10, poll_home_entity=entity, poll_home_zone=zone), charger())
+    await world.wait(600)
+    assert await _polls(world, 3600) == (6 if home else 0)
+
+
 async def test_form(hass, world):
-    """The interval has a default and the entities can be taken away again."""
+    """A situation filled in only partly is refused, and an empty one is taken away."""
     await world.setup(car(), charger())
     flows = hass.config_entries.subentries
     values = {"name": "ONE", "phases": "3", "soc": "sensor.one_soc", "force_poll": "button.one_poll"}
@@ -253,12 +308,26 @@ async def test_form(hass, world):
     async def submit(**changes):
         context = {"source": "reconfigure", "subentry_id": world.id("ONE")}
         flow = await flows.async_init((world.entry.entry_id, "car"), context=context)
-        result = await flows.async_configure(flow["flow_id"], filled("car", **values, **changes))
-        assert result["reason"] == "reconfigure_successful"
+        result = await flows.async_configure(flow["flow_id"], filled("car", **values | changes))
         await world.settle()
-        return world.manager.cars[world.id("ONE")]
+        return result.get("errors") or {
+            key: value
+            for key, value in world.manager.cars[world.id("ONE")].settings.items()
+            if key.startswith("poll_") or key == "activity"
+        }
 
-    device = await submit(poll_minutes=10, activity=ACTIVITY)
-    assert device.settings["poll_minutes"] == 10 and device.activity == ACTIVITY
-    device = await submit()
-    assert device.settings["poll_minutes"] == 5 and device.activity == []
+    assert await submit(poll_helper=1) == {"refresh": "helper_entity_required"}
+    assert await submit(poll_home=0) == {"refresh": "home_entity_required"}
+    assert await submit(poll_in_use=5) == {"refresh": "activity_required"}
+    assert await submit(poll_unused=60) == {"refresh": "activity_required"}
+    assert await submit(activity=ACTIVITY) == {"refresh": "activity_interval_required"}
+    everything = SITUATIONS | {"poll_home": 0, "poll_home_zone": "zone.home"}
+    assert await submit(**everything) == everything
+    assert await submit() == {}
+    # Without the button the intervals are hidden; the usual one is offered together with it again.
+    del values["force_poll"]
+    assert await submit(poll_charging=5) == {}
+    context = {"source": "reconfigure", "subentry_id": world.id("ONE")}
+    flow = await flows.async_init((world.entry.entry_id, "car"), context=context)
+    key, _ = fields_of(flow["data_schema"])["poll_charging"]
+    assert key.description["suggested_value"] == 5

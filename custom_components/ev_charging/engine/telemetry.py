@@ -11,8 +11,6 @@ import logging
 from .. import readings
 from ..const import (
     CHARGER_POLL_INTERVAL,
-    CONF_POLL_MINUTES,
-    DEFAULT_POLL_MINUTES,
     FOLLOW_AFTER,
     FOLLOW_POWER_INTERVAL,
     FOLLOW_POWER_KW,
@@ -24,6 +22,7 @@ from ..const import (
     REFRESH_OFF_AFTER,
     REFRESH_OFF_TRIES,
     SessionState,
+    Situation,
 )
 from ..models import Car, Charger
 from ..runtime import CarRuntime, ChargerRuntime
@@ -173,19 +172,21 @@ class Telemetry(Part):
         if rt.changed_since is None or now - rt.changed_since < FOLLOW_AFTER:
             return
         if not started_or_ended and (
-            not self._interval(self.cars[session.car_id]) or (last and now - last < FOLLOW_POWER_INTERVAL)
+            not self._interval(self.cars[session.car_id], True)
+            or (last and now - last < FOLLOW_POWER_INTERVAL)
         ):
             return
         if self.poll(session.car_id, now):
             rt.followed_charging, rt.followed_power, rt.changed_since = charging, power, None
 
-    def _interval(self, car: Car) -> timedelta:
-        """Return how often a car is asked while charging or in use, zero when it is not."""
-        return timedelta(minutes=float(car.settings.get(CONF_POLL_MINUTES, DEFAULT_POLL_MINUTES)))
+    def _interval(self, car: Car, charging: bool) -> timedelta | None:
+        """Return how often a car is asked now, zero when never, None when nothing is set for its situation."""
+        intervals = (car.interval(item) for item in readings.situations(self.hass, car, charging))
+        return next((interval for interval in intervals if interval is not None), None)
 
     def valid_for(self, car: Car) -> timedelta:
         """Return how long the last value from a car can be used, by how often the car is asked."""
-        interval = self._interval(car)
+        interval = self._interval(car, True)
         if not interval or not car.has("force_poll"):
             return HOLD_VALUE
         return max(HOLD_REQUESTS * interval, HOLD_VALUE_LEAST)
@@ -216,32 +217,37 @@ class Telemetry(Part):
         for car_id in self.manager.unassigned_cars():
             self.poll(car_id, now)
 
-    def _poll_active(self, car: Car, charging: bool, now: datetime) -> None:
-        """Ask a car that is charging or in use, and once more after it was used.
+    def _poll_by_situation(self, car: Car, charging: bool, now: datetime) -> None:
+        """Ask a car as often as its situation requires, and once more after it was used.
 
         The interval is kept even when the car sends nothing new, or is used again and again.
         """
-        interval, rt = self._interval(car), self.car_rt[car.id]
-        used = readings.in_use(self.hass, car)
-        rt.in_use = rt.in_use or used
-        if not interval or not (charging or rt.in_use):
+        interval, rt = self._interval(car, charging), self.car_rt[car.id]
+        using = car.interval(Situation.IN_USE)
+        if readings.in_use(self.hass, car):
+            rt.in_use = True
+        elif rt.in_use and using and interval != timedelta():
+            interval = min(using, interval or using)
+        else:
+            rt.in_use = False
+        if not interval:
             return
         # Data that the car has sent by itself count too.
         sent = readings.telemetry_time(self.hass, car)
         if any(at and timedelta() <= now - at < interval for at in (rt.last_poll, sent)):
             return
-        if self.poll(car.id, now) and not used:
-            rt.in_use = False
+        if self.poll(car.id, now):
+            rt.in_use = False  # it is set again while the car is used
 
     def poll_regularly(self, now: datetime) -> None:
-        """Ask cars while they charge or are in use, and shortly after something happened at a charger without a car."""
+        """Ask cars by their situation, and shortly after something happened at a charger without a car."""
         charging = {
             session.car_id
             for charger_id, session in self.sessions.items()
             if session.car_id and self.charger_rt[charger_id].charging
         }
         for car_id, car in self.cars.items():
-            self._poll_active(car, car_id in charging, now)
+            self._poll_by_situation(car, car_id in charging or bool(self.car_rt[car_id].charging), now)
         for charger_id, rt in self.charger_rt.items():
             session = self.sessions.get(charger_id)
             if session and session.car_id:

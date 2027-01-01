@@ -13,7 +13,15 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
 
-from .const import CHARGING_CURRENT_A, CHARGING_POWER_KW, HOME_ZONE
+from .const import (
+    CHARGING_CURRENT_A,
+    CHARGING_POWER_KW,
+    CONF_HELPER_ENTITY,
+    CONF_HOME_ENTITY,
+    CONF_HOME_ZONE,
+    HOME_ZONE,
+    Situation,
+)
 from .models import Car, Charger, Device
 from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT, IGNORED, OTHER, guess_phases
 
@@ -215,15 +223,15 @@ def car_charging(hass: HomeAssistant, car: Car) -> bool | None:
     return _reports_charging(hass, car, "charging")
 
 
-def _in_zone(hass: HomeAssistant, car: Car, charger: Charger) -> bool | None:
-    """Return whether the car is in the charger's zone, None when it is not known."""
-    if (state := state_of(hass, car.entities.get("tracker"))) is None:
+def _in_zone(hass: HomeAssistant, tracker: str | None, zone_id: str) -> bool | None:
+    """Return whether a tracker is in a zone, None when it is not known."""
+    if (state := state_of(hass, tracker)) is None:
         return None
     lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
     if lat is None or lon is None:
         # A tracker without coordinates tells only about home.
-        return {"home": True, "not_home": False}.get(state.state) if charger.zone == HOME_ZONE else None
-    zone = hass.states.get(charger.zone)
+        return {"home": True, "not_home": False}.get(state.state) if zone_id == HOME_ZONE else None
+    zone = hass.states.get(zone_id)
     return None if zone is None else in_zone(zone, lat, lon)
 
 
@@ -232,12 +240,12 @@ def car_away(hass: HomeAssistant, car: Car, charger: Charger) -> bool:
 
     A missing location or zone never excludes the car.
     """
-    return _in_zone(hass, car, charger) is False
+    return _in_zone(hass, car.entities.get("tracker"), charger.zone) is False
 
 
 def car_present(hass: HomeAssistant, car: Car, charger: Charger) -> bool:
     """Return True only when the car is known to be in the charger's zone."""
-    return _in_zone(hass, car, charger) is True
+    return _in_zone(hass, car.entities.get("tracker"), charger.zone) is True
 
 
 def power_time(hass: HomeAssistant, car: Car) -> datetime | None:
@@ -248,10 +256,38 @@ def power_time(hass: HomeAssistant, car: Car) -> datetime | None:
     return state.last_reported if state else None
 
 
-def in_use(hass: HomeAssistant, car: Car) -> bool:
-    """Return whether any of the selected entities says that the car is in use."""
+def in_use(hass: HomeAssistant, car: Car) -> bool | None:
+    """Return whether any of the selected entities says that the car is in use, None when it is not known."""
     states = [state_of(hass, entity_id) for entity_id in car.activity]
-    return any(state is not None and state.state in ("on", "unlocked") for state in states)
+    if any(state is not None and state.state in ("on", "unlocked") for state in states):
+        return True
+    return False if states and None not in states else None
+
+
+def _is_on(hass: HomeAssistant, entity_id: str | None) -> bool:
+    return (state := state_of(hass, entity_id)) is not None and state.state == "on"
+
+
+def _at_home(hass: HomeAssistant, car: Car) -> bool:
+    """Return whether the car is at home by the entity selected for it."""
+    entity_id = car.settings.get(CONF_HOME_ENTITY) or ""
+    if entity_id.startswith(("device_tracker.", "person.")):
+        return _in_zone(hass, entity_id, car.settings.get(CONF_HOME_ZONE) or HOME_ZONE) is True
+    return _is_on(hass, entity_id)
+
+
+def situations(hass: HomeAssistant, car: Car, charging: bool) -> list[Situation]:
+    """Return situations the car is in, the decisive one first."""
+    used = in_use(hass, car)
+    present = {
+        Situation.HELPER: _is_on(hass, car.settings.get(CONF_HELPER_ENTITY)),
+        Situation.CHARGING: charging,
+        Situation.IN_USE: used is True,
+        Situation.HOME: _at_home(hass, car),
+        Situation.UNUSED: used is False,
+        Situation.OTHER: True,
+    }
+    return [situation for situation in Situation if present[situation]]
 
 
 def telemetry_time(hass: HomeAssistant, car: Car) -> datetime | None:

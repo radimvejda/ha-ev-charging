@@ -26,6 +26,7 @@ from .const import (
     HOME_ZONE,
     POWER_TOLERANCE,
     SUBENTRY_CHARGER,
+    Situation,
 )
 
 
@@ -100,6 +101,11 @@ class Car(Device):
     def activity(self) -> list[str]:
         """Return entities that tell when the car is in use."""
         return list(self.settings.get(CONF_ACTIVITY) or [])
+
+    def interval(self, situation: Situation) -> timedelta | None:
+        """Return how often the car is asked in a situation, zero when never, None when it is not filled in."""
+        minutes = self.settings.get(situation.setting)
+        return None if minutes is None else timedelta(minutes=float(minutes))
 
     def max_amps(self, kw_per_amp: float) -> float | None:
         """Return the highest current the car can take, None when it is not limited."""

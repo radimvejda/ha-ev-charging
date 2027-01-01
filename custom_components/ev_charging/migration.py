@@ -20,11 +20,12 @@ from .const import (
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
     CONF_LEGACY_ID,
-    CONF_POLL_MINUTES,
     CONF_SETTINGS,
     CONF_STATES,
+    DEFAULT_POLL_MINUTES,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
+    Situation,
 )
 from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, single_meanings
 
@@ -72,12 +73,12 @@ async def async_migrate(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 )
         hass.config_entries.async_update_entry(entry, minor_version=4)
     if entry.minor_version < 5:
-        # Until 0.21.0 all cars were asked for data equally often.
+        # Until 0.21.0 all cars were asked for data equally often, and only while charging.
         options = dict(entry.options)
-        minutes = options.pop(CONF_POLL_MINUTES, None)
+        minutes = options.pop("poll_minutes", DEFAULT_POLL_MINUTES)
         for subentry in list(entry.subentries.values()):
-            if minutes is not None and subentry.subentry_type == SUBENTRY_CAR:
-                settings = {CONF_POLL_MINUTES: minutes, **subentry.data.get(CONF_SETTINGS, {})}
+            if subentry.subentry_type == SUBENTRY_CAR:
+                settings = {**subentry.data.get(CONF_SETTINGS, {}), Situation.CHARGING.setting: minutes}
                 hass.config_entries.async_update_subentry(
                     entry, subentry, data={**subentry.data, CONF_SETTINGS: settings}
                 )

@@ -89,20 +89,44 @@
             },
             "telemetry_data": {
               "name": "Aktuálnost dat",
-              "description": "Jak stará data vozidla jsou a jak si říct o nová.",
+              "description": "Jak stará data vozidla jsou.",
               "data": {
                 "telemetry": "Čas poslední telemetrie",
-                "force_poll": "Vynutit aktualizaci dat",
-                "poll_minutes": "Aktualizovat data každých",
-                "activity": "Aktualizovat i při používání vozidla",
                 "response_seconds": "Nejdelší odezva"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
-                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
-                "poll_minutes": "Platí při nabíjení a při používání vozidla. Častěji se vozidlo pravidelně neptá, ani když nová data nepřijdou. 0 pravidelné aktualizace vypne.",
-                "activity": "Nepovinné. Entity, které poznají používání: zapnuté vozidlo, odemčený zámek, telefon připojený k vozidlu. Stačí jedna aktivní. Po skončení se data aktualizují ještě jednou.",
                 "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
+              }
+            },
+            "refresh": {
+              "name": "Jak často aktualizovat data",
+              "description": "Platí první vyplněný řádek shora, jehož situace právě nastala. Prázdný řádek se přeskočí, 0 znamená v té situaci se pravidelně neptat. Při připojení, spuštění a konci nabíjení se data aktualizují vždy.",
+              "data": {
+                "force_poll": "Vynutit aktualizaci dat",
+                "poll_helper": "Když je zapnutá vybraná entita",
+                "poll_helper_entity": "Která entita",
+                "poll_charging": "Při nabíjení",
+                "poll_in_use": "Při jízdě a používání",
+                "activity": "Podle čeho se pozná používání",
+                "poll_home": "Doma",
+                "poll_home_entity": "Podle čeho se pozná, že je doma",
+                "poll_home_zone": "Zóna",
+                "poll_unused": "Když se nepoužívá",
+                "poll_other": "Výchozí"
+              },
+              "data_description": {
+                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+                "poll_helper": "Má přednost před vším ostatním. Hodí se pro vlastní pomocník, plán nebo automatizaci.",
+                "poll_helper_entity": "Platí, dokud je zapnutá.",
+                "poll_charging": "Doporučeno 5 minut. Používá se i pro odhad zbývajícího času.",
+                "poll_in_use": "Platí, dokud je aktivní některá z entit v dalším poli. Po skončení se data aktualizují ještě jednou.",
+                "activity": "Například zapnuté vozidlo, odemčený zámek nebo telefon připojený k vozidlu. Potřebné pro řádky „Při jízdě a používání“ a „Když se nepoužívá“.",
+                "poll_home": "Platí i pro zaparkované vozidlo, které se právě nepoužívá.",
+                "poll_home_entity": "Sledování polohy vozidla, osoba, nebo entita, která je doma zapnutá.",
+                "poll_home_zone": "Jen pro sledování polohy a osobu.",
+                "poll_unused": "Žádná z entit používání není aktivní, vozidlo nenabíjí a řádek „Doma“ neplatí nebo je prázdný.",
+                "poll_other": "Když neplatí nic z předchozího. Bez vyplnění se integrace sama neptá a data chodí jen tak, jak je posílá původní integrace vozidla."
               }
             },
             "more": {
@@ -190,20 +214,44 @@
             },
             "telemetry_data": {
               "name": "Aktuálnost dat",
-              "description": "Jak stará data vozidla jsou a jak si říct o nová.",
+              "description": "Jak stará data vozidla jsou.",
               "data": {
                 "telemetry": "Čas poslední telemetrie",
-                "force_poll": "Vynutit aktualizaci dat",
-                "poll_minutes": "Aktualizovat data každých",
-                "activity": "Aktualizovat i při používání vozidla",
                 "response_seconds": "Nejdelší odezva"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
-                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
-                "poll_minutes": "Platí při nabíjení a při používání vozidla. Častěji se vozidlo pravidelně neptá, ani když nová data nepřijdou. 0 pravidelné aktualizace vypne.",
-                "activity": "Nepovinné. Entity, které poznají používání: zapnuté vozidlo, odemčený zámek, telefon připojený k vozidlu. Stačí jedna aktivní. Po skončení se data aktualizují ještě jednou.",
                 "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
+              }
+            },
+            "refresh": {
+              "name": "Jak často aktualizovat data",
+              "description": "Platí první vyplněný řádek shora, jehož situace právě nastala. Prázdný řádek se přeskočí, 0 znamená v té situaci se pravidelně neptat. Při připojení, spuštění a konci nabíjení se data aktualizují vždy.",
+              "data": {
+                "force_poll": "Vynutit aktualizaci dat",
+                "poll_helper": "Když je zapnutá vybraná entita",
+                "poll_helper_entity": "Která entita",
+                "poll_charging": "Při nabíjení",
+                "poll_in_use": "Při jízdě a používání",
+                "activity": "Podle čeho se pozná používání",
+                "poll_home": "Doma",
+                "poll_home_entity": "Podle čeho se pozná, že je doma",
+                "poll_home_zone": "Zóna",
+                "poll_unused": "Když se nepoužívá",
+                "poll_other": "Výchozí"
+              },
+              "data_description": {
+                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
+                "poll_helper": "Má přednost před vším ostatním. Hodí se pro vlastní pomocník, plán nebo automatizaci.",
+                "poll_helper_entity": "Platí, dokud je zapnutá.",
+                "poll_charging": "Doporučeno 5 minut. Používá se i pro odhad zbývajícího času.",
+                "poll_in_use": "Platí, dokud je aktivní některá z entit v dalším poli. Po skončení se data aktualizují ještě jednou.",
+                "activity": "Například zapnuté vozidlo, odemčený zámek nebo telefon připojený k vozidlu. Potřebné pro řádky „Při jízdě a používání“ a „Když se nepoužívá“.",
+                "poll_home": "Platí i pro zaparkované vozidlo, které se právě nepoužívá.",
+                "poll_home_entity": "Sledování polohy vozidla, osoba, nebo entita, která je doma zapnutá.",
+                "poll_home_zone": "Jen pro sledování polohy a osobu.",
+                "poll_unused": "Žádná z entit používání není aktivní, vozidlo nenabíjí a řádek „Doma“ neplatí nebo je prázdný.",
+                "poll_other": "Když neplatí nic z předchozího. Bez vyplnění se integrace sama neptá a data chodí jen tak, jak je posílá původní integrace vozidla."
               }
             },
             "more": {
@@ -281,7 +329,11 @@
         "device_used": "Toto zařízení už je vybrané u jiného vozidla nebo nabíječky.",
         "capacity_unit": "Vyber entitu v kWh nebo Wh, případně zdraví baterie v %.",
         "capacity_required": "Entita udává zdraví baterie v %. Doplň i kapacitu nové baterie.",
-        "fault_required": "Vyber alespoň jeden chybový stav, nebo u ostatních stavů zvol chybu."
+        "fault_required": "Vyber alespoň jeden chybový stav, nebo u ostatních stavů zvol chybu.",
+        "helper_entity_required": "Vyplnil jsi interval pro vybranou entitu. Vyber i tu entitu, nebo interval smaž.",
+        "home_entity_required": "Vyplnil jsi interval „Doma“. Vyber i podle čeho se pozná, že je vozidlo doma, nebo interval smaž.",
+        "activity_required": "Interval při používání nebo nepoužívání potřebuje entity, podle kterých se používání pozná.",
+        "activity_interval_required": "Vybral jsi entity používání. Vyplň i interval „Při jízdě a používání“ nebo „Když se nepoužívá“, nebo entity odeber."
       }
     },
     "charger": {

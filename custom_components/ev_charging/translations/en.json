@@ -89,20 +89,44 @@
             },
             "telemetry_data": {
               "name": "Freshness of data",
-              "description": "How old the data of the car are and how to ask for new ones.",
+              "description": "How old the data of the car are.",
               "data": {
                 "telemetry": "Time of last telemetry",
-                "force_poll": "Refresh telemetry",
-                "poll_minutes": "Refresh data every",
-                "activity": "Refresh also when the car is in use",
                 "response_seconds": "Longest response time"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
-                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
-                "poll_minutes": "Used while the car is charging or in use. The car is not regularly asked more often, even when no new data come. 0 turns regular refreshing off.",
-                "activity": "Optional. Entities that tell when the car is used: the car turned on, its lock unlocked, a phone connected to it. One active entity is enough. After the use ends, the data are refreshed once more.",
                 "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+              }
+            },
+            "refresh": {
+              "name": "How often to refresh data",
+              "description": "The first filled row from the top whose situation applies is used. An empty row is skipped, 0 means not to ask regularly in that situation. Data are always refreshed on connection, at the start and at the end of charging.",
+              "data": {
+                "force_poll": "Refresh telemetry",
+                "poll_helper": "When the selected entity is on",
+                "poll_helper_entity": "Which entity",
+                "poll_charging": "While charging",
+                "poll_in_use": "While driving or in use",
+                "activity": "What tells that the car is used",
+                "poll_home": "At home",
+                "poll_home_entity": "What tells that the car is at home",
+                "poll_home_zone": "Zone",
+                "poll_unused": "When not used",
+                "poll_other": "Default"
+              },
+              "data_description": {
+                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+                "poll_helper": "Takes precedence over everything else. Useful for your own helper, schedule or automation.",
+                "poll_helper_entity": "Applies while it is on.",
+                "poll_charging": "5 minutes are recommended. The estimate of the remaining time uses it too.",
+                "poll_in_use": "Applies while any entity in the next field is active. After that the data are refreshed once more.",
+                "activity": "For example the car turned on, an unlocked lock or a phone connected to the car. Needed for the rows \"While driving or in use\" and \"When not used\".",
+                "poll_home": "Applies also to a parked car that is not being used.",
+                "poll_home_entity": "A tracker of the car, a person, or an entity that is on at home.",
+                "poll_home_zone": "Only for a tracker and a person.",
+                "poll_unused": "No entity of use is active, the car is not charging, and the row \"At home\" does not apply or is empty.",
+                "poll_other": "When nothing above applies. When empty, the integration does not ask by itself and data come only as the integration of the car sends them."
               }
             },
             "more": {
@@ -190,20 +214,44 @@
             },
             "telemetry_data": {
               "name": "Freshness of data",
-              "description": "How old the data of the car are and how to ask for new ones.",
+              "description": "How old the data of the car are.",
               "data": {
                 "telemetry": "Time of last telemetry",
-                "force_poll": "Refresh telemetry",
-                "poll_minutes": "Refresh data every",
-                "activity": "Refresh also when the car is in use",
                 "response_seconds": "Longest response time"
               },
               "data_description": {
                 "telemetry": "{telemetry_value}",
-                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
-                "poll_minutes": "Used while the car is charging or in use. The car is not regularly asked more often, even when no new data come. 0 turns regular refreshing off.",
-                "activity": "Optional. Entities that tell when the car is used: the car turned on, its lock unlocked, a phone connected to it. One active entity is enough. After the use ends, the data are refreshed once more.",
                 "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
+              }
+            },
+            "refresh": {
+              "name": "How often to refresh data",
+              "description": "The first filled row from the top whose situation applies is used. An empty row is skipped, 0 means not to ask regularly in that situation. Data are always refreshed on connection, at the start and at the end of charging.",
+              "data": {
+                "force_poll": "Refresh telemetry",
+                "poll_helper": "When the selected entity is on",
+                "poll_helper_entity": "Which entity",
+                "poll_charging": "While charging",
+                "poll_in_use": "While driving or in use",
+                "activity": "What tells that the car is used",
+                "poll_home": "At home",
+                "poll_home_entity": "What tells that the car is at home",
+                "poll_home_zone": "Zone",
+                "poll_unused": "When not used",
+                "poll_other": "Default"
+              },
+              "data_description": {
+                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
+                "poll_helper": "Takes precedence over everything else. Useful for your own helper, schedule or automation.",
+                "poll_helper_entity": "Applies while it is on.",
+                "poll_charging": "5 minutes are recommended. The estimate of the remaining time uses it too.",
+                "poll_in_use": "Applies while any entity in the next field is active. After that the data are refreshed once more.",
+                "activity": "For example the car turned on, an unlocked lock or a phone connected to the car. Needed for the rows \"While driving or in use\" and \"When not used\".",
+                "poll_home": "Applies also to a parked car that is not being used.",
+                "poll_home_entity": "A tracker of the car, a person, or an entity that is on at home.",
+                "poll_home_zone": "Only for a tracker and a person.",
+                "poll_unused": "No entity of use is active, the car is not charging, and the row \"At home\" does not apply or is empty.",
+                "poll_other": "When nothing above applies. When empty, the integration does not ask by itself and data come only as the integration of the car sends them."
               }
             },
             "more": {
@@ -281,7 +329,11 @@
         "device_used": "This device is already selected for another car or charger.",
         "capacity_unit": "Select an entity in kWh or Wh, or the health of the battery in %.",
         "capacity_required": "The entity gives the health of the battery in %. Fill in the capacity of the new battery too.",
-        "fault_required": "Choose at least one state with a fault, or choose a fault for the other states."
+        "fault_required": "Choose at least one state with a fault, or choose a fault for the other states.",
+        "helper_entity_required": "There is an interval for a selected entity. Select the entity too, or delete the interval.",
+        "home_entity_required": "There is an interval \"At home\". Select also what tells that the car is at home, or delete the interval.",
+        "activity_required": "The interval for a car in use or not used needs entities that tell when it is used.",
+        "activity_interval_required": "Entities of use are selected. Fill in also the interval \"While driving or in use\" or \"When not used\", or remove the entities."
       }
     },
     "charger": {

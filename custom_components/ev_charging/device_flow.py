@@ -17,13 +17,18 @@ from homeassistant.util.unit_conversion import EnergyConverter
 import probatio as vol
 
 from .const import (
+    CONF_ACTIVITY,
     CONF_ENTITIES,
+    CONF_HELPER_ENTITY,
+    CONF_HOME_ENTITY,
     CONF_LEGACY_ID,
     CONF_PHASES_CONTROL,
     CONF_SETTINGS,
     CONF_SOURCE_DEVICE,
     CONF_STATES,
+    DEFAULT_POLL_MINUTES,
     DOMAIN,
+    Situation,
 )
 from .form_fields import (
     BUTTONS,
@@ -76,6 +81,10 @@ class DeviceFlow(ConfigSubentryFlow):
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Change an existing device; present values are filled in."""
+        return await self._step_entities("reconfigure", user_input, self._present())
+
+    def _present(self) -> dict[str, Any]:
+        """Return the present values of the form."""
         subentry = self._get_reconfigure_subentry()
         current = {
             CONF_NAME: subentry.title,
@@ -98,7 +107,7 @@ class DeviceFlow(ConfigSubentryFlow):
             current[CONF_SOURCE_DEVICE] = self._device_of(subentry.data.get(CONF_ENTITIES, {}))
         if not current[CONF_SOURCE_DEVICE]:
             del current[CONF_SOURCE_DEVICE]
-        return await self._step_entities("reconfigure", user_input, current)
+        return current
 
     def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
         return {}
@@ -328,7 +337,41 @@ class CarFlow(DeviceFlow):
         # The health of the battery is a share of the capacity it had when new.
         return key != CAPACITY_WHEN_NEW or self._capacity_unit(values) == PERCENTAGE
 
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Add a new car; only the interval while charging is offered."""
+        return await self._step_entities("user", user_input, self._refreshing({}))
+
+    def _present(self) -> dict[str, Any]:
+        return self._refreshing(super()._present())
+
+    def _refreshing(self, values: dict[str, Any]) -> dict[str, Any]:
+        """Offer an interval to a car without a refresh button, whose intervals are hidden."""
+        if not values.get("force_poll"):
+            values.setdefault(Situation.CHARGING.setting, DEFAULT_POLL_MINUTES)
+        return values
+
+    def _check_refresh(self, values: Mapping[str, Any]) -> dict[str, str]:
+        """Refuse a situation that is filled in only partly."""
+
+        def has(situation: Situation) -> bool:
+            return values.get(situation.setting) is not None
+
+        if has(Situation.HELPER) and not values.get(CONF_HELPER_ENTITY):
+            return {CONF_HELPER_ENTITY: "helper_entity_required"}
+        if has(Situation.HOME) and not values.get(CONF_HOME_ENTITY):
+            return {CONF_HOME_ENTITY: "home_entity_required"}
+        needs_activity = has(Situation.IN_USE) or has(Situation.UNUSED)
+        if needs_activity and not values.get(CONF_ACTIVITY):
+            return {CONF_ACTIVITY: "activity_required"}
+        if values.get(CONF_ACTIVITY) and not needs_activity:
+            return {CONF_ACTIVITY: "activity_interval_required"}
+        return {}
+
     def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
+        return self._check_capacity(user_input) or self._check_refresh(user_input)
+
+    def _check_capacity(self, user_input: dict[str, Any]) -> dict[str, str]:
+        """Refuse an entity whose unit is of no use, or a share without the whole."""
         unit = self._capacity_unit(user_input)
         if unit == PERCENTAGE:
             if not user_input.get(CAPACITY_WHEN_NEW):
