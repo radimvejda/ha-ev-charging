@@ -16,11 +16,11 @@ from homeassistant.helpers import selector
 from homeassistant.util.unit_conversion import EnergyConverter
 import probatio as vol
 
+from . import readings
 from .const import (
     CONF_ACTIVITY,
     CONF_ENTITIES,
-    CONF_HELPER_ENTITY,
-    CONF_HOME_ENTITY,
+    CONF_INTERVALS,
     CONF_LEGACY_ID,
     CONF_PHASES_CONTROL,
     CONF_SETTINGS,
@@ -43,12 +43,13 @@ from .form_fields import (
     DEFAULT_CURRENT,
     GUEST_SETTING,
     REFRESH,
+    intervals_field,
     is_entity,
     when_unset,
 )
 from .form_sections import CAR_SECTIONS, CHARGER_SECTIONS, arrange, flatten, section_errors, section_of
 from .links import is_own, main_device
-from .models import guests_allowed
+from .models import guests_allowed, interval
 from .preview import async_texts, async_values
 from .state_meanings import StateMeanings
 from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT, OTHER
@@ -142,7 +143,7 @@ class DeviceFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            user_input = flatten(self.sections, user_input)
+            user_input = self._received(flatten(self.sections, user_input))
             name = user_input[CONF_NAME].strip()
             own_id = self._reconfigure_subentry_id if self.source == SOURCE_RECONFIGURE else None
             if not name:
@@ -206,7 +207,7 @@ class DeviceFlow(ConfigSubentryFlow):
         expanded = {*self.expanded, *section_errors(self.sections, errors)}
         if "base" in errors:
             expanded.update(self.sections)
-        fields = self.add_suggested_values_to_schema(vol.Schema(schema), filled).schema
+        fields = self.add_suggested_values_to_schema(vol.Schema(schema), self._shown(filled)).schema
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema(arrange(self.sections, fields, expanded)),
@@ -216,6 +217,14 @@ class DeviceFlow(ConfigSubentryFlow):
             },
             errors=section_errors(self.sections, errors),
         )
+
+    def _received(self, values: dict[str, Any]) -> dict[str, Any]:
+        """Return values of the form in the shape in which they are stored."""
+        return values
+
+    def _shown(self, values: dict[str, Any]) -> dict[str, Any]:
+        """Return stored values in the shape in which the form shows them."""
+        return values
 
     def _unit_unknown(self) -> bool:
         """Return whether the entity with the capacity of the battery is not available now."""
@@ -337,6 +346,39 @@ class CarFlow(DeviceFlow):
         # The health of the battery is a share of the capacity it had when new.
         return key != CAPACITY_WHEN_NEW or self._capacity_unit(values) == PERCENTAGE
 
+    def __init__(self) -> None:
+        """Prepare names of situations, which the form shows as they are."""
+        super().__init__()
+        self._situations: dict[str, str] = {}
+
+    async def _step_entities(
+        self, step_id: str, user_input: dict[str, Any] | None, current: dict[str, Any]
+    ) -> SubentryFlowResult:
+        if not self._situations:
+            texts = await async_texts(self.hass, "selector")
+            self._situations = {item.value: texts[f"situation.options.{item.value}"] for item in Situation}
+        field = intervals_field(list(self._situations.values()))
+        self.settings = {
+            key: field if str(key) == CONF_INTERVALS else value for key, value in CAR_SETTINGS.items()
+        }
+        return await super()._step_entities(step_id, user_input, current)
+
+    def _received(self, values: dict[str, Any]) -> dict[str, Any]:
+        situations = {name: situation for situation, name in self._situations.items()}
+        rows = [
+            {key: value for key, value in row.items() if value not in (None, "")}
+            | {"situation": situations[row["situation"]]}
+            for row in values.get(CONF_INTERVALS) or []
+        ]
+        return {**values, CONF_INTERVALS: rows} if rows else values
+
+    def _shown(self, values: dict[str, Any]) -> dict[str, Any]:
+        rows = [
+            {**row, "situation": self._situations[row["situation"]]}
+            for row in values.get(CONF_INTERVALS) or []
+        ]
+        return {**values, CONF_INTERVALS: rows} if rows else values
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Add a new car; only the interval while charging is offered."""
         return await self._step_entities("user", user_input, self._refreshing({}))
@@ -347,28 +389,45 @@ class CarFlow(DeviceFlow):
     def _refreshing(self, values: dict[str, Any]) -> dict[str, Any]:
         """Offer an interval to a car without a refresh button, whose intervals are hidden."""
         if not values.get("force_poll"):
-            values.setdefault(Situation.CHARGING.setting, DEFAULT_POLL_MINUTES)
+            values.setdefault(CONF_INTERVALS, [interval(Situation.CHARGING, DEFAULT_POLL_MINUTES)])
         return values
 
-    def _check_refresh(self, values: Mapping[str, Any]) -> dict[str, str]:
-        """Refuse a situation that is filled in only partly."""
+    def _tells_duration(self, entity_id: str) -> bool:
+        """Return whether the value of an entity is usable, or not known now."""
+        return readings.state_of(self.hass, entity_id) is None or (
+            readings.duration_minutes(self.hass, entity_id) is not None
+        )
 
-        def has(situation: Situation) -> bool:
-            return values.get(situation.setting) is not None
-
-        if has(Situation.HELPER) and not values.get(CONF_HELPER_ENTITY):
-            return {CONF_HELPER_ENTITY: "helper_entity_required"}
-        if has(Situation.HOME) and not values.get(CONF_HOME_ENTITY):
-            return {CONF_HOME_ENTITY: "home_entity_required"}
-        needs_activity = has(Situation.IN_USE) or has(Situation.UNUSED)
-        if needs_activity and not values.get(CONF_ACTIVITY):
-            return {CONF_ACTIVITY: "activity_required"}
-        if values.get(CONF_ACTIVITY) and not needs_activity:
-            return {CONF_ACTIVITY: "activity_interval_required"}
+    def _check_intervals(self, values: dict[str, Any]) -> dict[str, str]:
+        """Refuse rows that could never apply or are not clear, and put the default one last."""
+        if not (rows := values.get(CONF_INTERVALS)):
+            return {}
+        seen: set[tuple[str, str | None]] = set()
+        for row in rows:
+            situation, entity_id = row["situation"], row.get("entity")
+            error = None
+            if situation == Situation.ENTITY and not entity_id:
+                error = "interval_entity_required"
+            elif situation != Situation.ENTITY and entity_id:
+                error = "interval_entity_unused"
+            elif (situation, entity_id) in seen:
+                error = "interval_twice"
+            elif situation in (Situation.IN_USE, Situation.UNUSED) and not values.get(CONF_ACTIVITY):
+                error = "activity_required"
+            elif situation == Situation.HOME and not values.get("tracker"):
+                error = "location_required"
+            elif ("minutes" in row) is ("minutes_entity" in row):
+                error = "interval_required"
+            elif (source := row.get("minutes_entity")) and not self._tells_duration(source):
+                error = "interval_entity_value"
+            if error:
+                return {CONF_INTERVALS: error}
+            seen.add((situation, entity_id))
+        values[CONF_INTERVALS] = sorted(rows, key=lambda row: row["situation"] == Situation.OTHER)
         return {}
 
     def _check(self, user_input: dict[str, Any]) -> dict[str, str]:
-        return self._check_capacity(user_input) or self._check_refresh(user_input)
+        return self._check_capacity(user_input) or self._check_intervals(user_input)
 
     def _check_capacity(self, user_input: dict[str, Any]) -> dict[str, str]:
         """Refuse an entity whose unit is of no use, or a share without the whole."""

@@ -24,7 +24,7 @@ from ..const import (
     SessionState,
     Situation,
 )
-from ..models import Car, Charger
+from ..models import Car, Charger, Interval
 from ..runtime import CarRuntime, ChargerRuntime
 from .part import Part
 
@@ -32,6 +32,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # Stored with the time and the ID of the switch
 REFRESH_ON = "refresh_on:"
+# The last interval told by an entity, stored with its ID
+INTERVAL = "interval:"
+LEAST_INTERVAL = timedelta(minutes=1)
 
 
 class Telemetry(Part):
@@ -179,10 +182,23 @@ class Telemetry(Part):
         if self.poll(session.car_id, now):
             rt.followed_charging, rt.followed_power, rt.changed_since = charging, power, None
 
+    def _every(self, car: Car, row: Interval) -> timedelta | None:
+        """Return the interval of a row, at least a minute; None until its entity tells it for the first time."""
+        minutes = row.minutes
+        if entity_id := row.minutes_entity:
+            value = readings.duration_minutes(self.hass, entity_id)
+            minutes = self.store.last_known(car.id, f"{INTERVAL}{entity_id}", value)
+        if minutes is None:
+            return None
+        return max(timedelta(minutes=minutes), LEAST_INTERVAL) if minutes else timedelta()
+
     def _interval(self, car: Car, charging: bool) -> timedelta | None:
         """Return how often a car is asked now, zero when never, None when nothing is set for its situation."""
-        intervals = (car.interval(item) for item in readings.situations(self.hass, car, charging))
-        return next((interval for interval in intervals if interval is not None), None)
+        for row in car.intervals:
+            if readings.applies(self.hass, car, row, self.chargers.values(), charging):
+                if (every := self._every(car, row)) is not None:
+                    return every
+        return None
 
     def valid_for(self, car: Car) -> timedelta:
         """Return how long the last value from a car can be used, by how often the car is asked."""
@@ -223,7 +239,9 @@ class Telemetry(Part):
         The interval is kept even when the car sends nothing new, or is used again and again.
         """
         interval, rt = self._interval(car, charging), self.car_rt[car.id]
-        using = car.interval(Situation.IN_USE)
+        using = next(
+            (self._every(car, row) for row in car.intervals if row.situation is Situation.IN_USE), None
+        )
         if readings.in_use(self.hass, car):
             rt.in_use = True
         elif rt.in_use and using and interval != timedelta():

@@ -13,24 +13,11 @@ import probatio as vol
 # A field must be in the same section as the one its visibility depends on.
 CAR_SECTIONS = {
     "battery": ["soc", "battery_capacity", "battery_capacity_kwh", "battery_power", "energy_total"],
-    "detection": ["plugged_in", "charging", "fault", "fault_retain"],
+    "detection": ["plugged_in", "charging", "fault", "fault_retain", "activity"],
     "limits": ["phases", "max_power_kw", "max_current", "pause_for_phases"],
     "control": ["start_button", "stop_button"],
     "telemetry_data": ["telemetry", "response_seconds"],
-    # In the order in which the situations are considered
-    "refresh": [
-        "force_poll",
-        "poll_helper",
-        "poll_helper_entity",
-        "poll_charging",
-        "poll_in_use",
-        "activity",
-        "poll_home",
-        "poll_home_entity",
-        "poll_home_zone",
-        "poll_unused",
-        "poll_other",
-    ],
+    "refresh": ["force_poll", "intervals"],
     "more": ["source_device", "tracker"],
 }
 CHARGER_SECTIONS = {

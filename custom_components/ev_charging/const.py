@@ -73,9 +73,7 @@ CONF_LIMIT_ENTITY: Final = "limit_entity"
 CONF_LIMIT_INCLUDES_CHARGING: Final = "limit_includes_charging"
 CONF_LIMIT_RESERVE_KW: Final = "limit_reserve_kw"
 CONF_ACTIVITY: Final = "activity"
-CONF_HELPER_ENTITY: Final = "poll_helper_entity"
-CONF_HOME_ENTITY: Final = "poll_home_entity"
-CONF_HOME_ZONE: Final = "poll_home_zone"
+CONF_INTERVALS: Final = "intervals"
 
 # Notification options, stored as one group
 CONF_NOTIFY: Final = "notify"
@@ -231,19 +229,14 @@ SAVE_INTERVAL: Final = timedelta(minutes=5)
 
 
 class Situation(StrEnum):
-    """What decides how often a car is asked for data; the first one that applies and has an interval."""
+    """What decides how often a car is asked for data."""
 
-    HELPER = "helper"
     CHARGING = "charging"
     IN_USE = "in_use"
     HOME = "home"
     UNUSED = "unused"
+    ENTITY = "entity"
     OTHER = "other"
-
-    @property
-    def setting(self) -> str:
-        """Return the name of the field with the interval."""
-        return f"poll_{self.value}"
 
 
 class SessionState(StrEnum):

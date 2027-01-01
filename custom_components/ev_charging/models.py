@@ -17,6 +17,7 @@ from .const import (
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
     CONF_FAULT_RETAIN,
+    CONF_INTERVALS,
     CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
     CONF_SETTINGS,
@@ -28,6 +29,22 @@ from .const import (
     SUBENTRY_CHARGER,
     Situation,
 )
+
+
+@dataclass(frozen=True)
+class Interval:
+    """How often a car is asked for data in a situation, zero when it is not. One of both values is set."""
+
+    situation: Situation
+    minutes: float | None
+    # The entity that tells the interval, and the one that is on in the situation
+    minutes_entity: str | None = None
+    entity_id: str | None = None
+
+
+def interval(situation: Situation, minutes: float) -> dict[str, Any]:
+    """Return a row with an interval in the shape in which it is stored."""
+    return {"situation": situation.value, "minutes": minutes}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -102,10 +119,15 @@ class Car(Device):
         """Return entities that tell when the car is in use."""
         return list(self.settings.get(CONF_ACTIVITY) or [])
 
-    def interval(self, situation: Situation) -> timedelta | None:
-        """Return how often the car is asked in a situation, zero when never, None when it is not filled in."""
-        minutes = self.settings.get(situation.setting)
-        return None if minutes is None else timedelta(minutes=float(minutes))
+    @property
+    def intervals(self) -> list[Interval]:
+        """Return how often the car is asked for data, the decisive row first."""
+        return [
+            Interval(
+                Situation(row["situation"]), row.get("minutes"), row.get("minutes_entity"), row.get("entity")
+            )
+            for row in self.settings.get(CONF_INTERVALS) or []
+        ]
 
     def max_amps(self, kw_per_amp: float) -> float | None:
         """Return the highest current the car can take, None when it is not limited."""

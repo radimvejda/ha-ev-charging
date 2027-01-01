@@ -19,6 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_CURRENT_CONTROL,
     CONF_ENTITIES,
+    CONF_INTERVALS,
     CONF_LEGACY_ID,
     CONF_SETTINGS,
     CONF_STATES,
@@ -27,6 +28,7 @@ from .const import (
     SUBENTRY_CHARGER,
     Situation,
 )
+from .models import interval
 from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, single_meanings
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,7 +80,10 @@ async def async_migrate(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         minutes = options.pop("poll_minutes", DEFAULT_POLL_MINUTES)
         for subentry in list(entry.subentries.values()):
             if subentry.subentry_type == SUBENTRY_CAR:
-                settings = {**subentry.data.get(CONF_SETTINGS, {}), Situation.CHARGING.setting: minutes}
+                settings = {
+                    **subentry.data.get(CONF_SETTINGS, {}),
+                    CONF_INTERVALS: [interval(Situation.CHARGING, minutes)],
+                }
                 hass.config_entries.async_update_subentry(
                     entry, subentry, data={**subentry.data, CONF_SETTINGS: settings}
                 )

@@ -44,19 +44,21 @@
               }
             },
             "detection": {
-              "name": "Cable and charging",
-              "description": "How the car reports a connected cable, charging and a fault.",
+              "name": "Cable, charging and use",
+              "description": "How the car reports a connected cable, charging, a fault and its use.",
               "data": {
                 "plugged_in": "Cable detection",
                 "charging": "Charging detection",
                 "fault": "Entity with a fault",
-                "fault_retain": "Retain a fault"
+                "fault_retain": "Retain a fault",
+                "activity": "Driving and use detection"
               },
               "data_description": {
                 "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
                 "charging": "{charging_value}Only decides whether charging is in progress.",
                 "fault": "{fault_value}Optional. When you select it, faults are taken only from it and are no longer offered at the cable and charging. The states that mean a fault are chosen in the next step. General faults of the car do not belong here.",
-                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut."
+                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut.",
+                "activity": "Optional, more entities are possible. The car is used when any of them is on, or a lock is unlocked. For example the car turned on, its lock, or a phone connected to it."
               }
             },
             "limits": {
@@ -101,32 +103,13 @@
             },
             "refresh": {
               "name": "How often to refresh data",
-              "description": "The first filled row from the top whose situation applies is used. An empty row is skipped, 0 means not to ask regularly in that situation. Data are always refreshed on connection, at the start and at the end of charging.",
+              "description": "The first row from the top whose situation applies is used. Drag the rows to change their order, the default one is always the last. 0 minutes means not to ask. When no row applies, data come only as the integration of the car sends them. They are always refreshed on connection, at the start and at the end of charging.",
               "data": {
                 "force_poll": "Refresh telemetry",
-                "poll_helper": "When the selected entity is on",
-                "poll_helper_entity": "Which entity",
-                "poll_charging": "While charging",
-                "poll_in_use": "While driving or in use",
-                "activity": "What tells that the car is used",
-                "poll_home": "At home",
-                "poll_home_entity": "What tells that the car is at home",
-                "poll_home_zone": "Zone",
-                "poll_unused": "When not used",
-                "poll_other": "Default"
+                "intervals": "Situations and intervals"
               },
               "data_description": {
-                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
-                "poll_helper": "Takes precedence over everything else. Useful for your own helper, schedule or automation.",
-                "poll_helper_entity": "Applies while it is on.",
-                "poll_charging": "5 minutes are recommended. The estimate of the remaining time uses it too.",
-                "poll_in_use": "Applies while any entity in the next field is active. After that the data are refreshed once more.",
-                "activity": "For example the car turned on, an unlocked lock or a phone connected to the car. Needed for the rows \"While driving or in use\" and \"When not used\".",
-                "poll_home": "Applies also to a parked car that is not being used.",
-                "poll_home_entity": "A tracker of the car, a person, or an entity that is on at home.",
-                "poll_home_zone": "Only for a tracker and a person.",
-                "poll_unused": "No entity of use is active, the car is not charging, and the row \"At home\" does not apply or is empty.",
-                "poll_other": "When nothing above applies. When empty, the integration does not ask by itself and data come only as the integration of the car sends them."
+                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data."
               }
             },
             "more": {
@@ -138,7 +121,7 @@
               },
               "data_description": {
                 "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
-                "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked."
+                "tracker": "{tracker_value}Optional. A car outside the zone of the charger is not assigned automatically. Without a location nothing is checked. The situation \"At home\" is recognized by it too."
               }
             }
           }
@@ -169,19 +152,21 @@
               }
             },
             "detection": {
-              "name": "Cable and charging",
-              "description": "How the car reports a connected cable, charging and a fault.",
+              "name": "Cable, charging and use",
+              "description": "How the car reports a connected cable, charging, a fault and its use.",
               "data": {
                 "plugged_in": "Cable detection",
                 "charging": "Charging detection",
                 "fault": "Entity with a fault",
-                "fault_retain": "Retain a fault"
+                "fault_retain": "Retain a fault",
+                "activity": "Driving and use detection"
               },
               "data_description": {
                 "plugged_in": "{plugged_in_value}Only decides whether the cable is connected.",
                 "charging": "{charging_value}Only decides whether charging is in progress.",
                 "fault": "{fault_value}Optional. When you select it, faults are taken only from it and are no longer offered at the cable and charging. The states that mean a fault are chosen in the next step. General faults of the car do not belong here.",
-                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut."
+                "fault_retain": "For entities that reset themselves after a fault. Even a short fault applies until you clear it with the Clear fault button, disconnect the cable, or the device disappears and comes back, for example after its power was cut.",
+                "activity": "Optional, more entities are possible. The car is used when any of them is on, or a lock is unlocked. For example the car turned on, its lock, or a phone connected to it."
               }
             },
             "limits": {
@@ -226,32 +211,13 @@
             },
             "refresh": {
               "name": "How often to refresh data",
-              "description": "The first filled row from the top whose situation applies is used. An empty row is skipped, 0 means not to ask regularly in that situation. Data are always refreshed on connection, at the start and at the end of charging.",
+              "description": "The first row from the top whose situation applies is used. Drag the rows to change their order, the default one is always the last. 0 minutes means not to ask. When no row applies, data come only as the integration of the car sends them. They are always refreshed on connection, at the start and at the end of charging.",
               "data": {
                 "force_poll": "Refresh telemetry",
-                "poll_helper": "When the selected entity is on",
-                "poll_helper_entity": "Which entity",
-                "poll_charging": "While charging",
-                "poll_in_use": "While driving or in use",
-                "activity": "What tells that the car is used",
-                "poll_home": "At home",
-                "poll_home_entity": "What tells that the car is at home",
-                "poll_home_zone": "Zone",
-                "poll_unused": "When not used",
-                "poll_other": "Default"
+                "intervals": "Situations and intervals"
               },
               "data_description": {
-                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data.",
-                "poll_helper": "Takes precedence over everything else. Useful for your own helper, schedule or automation.",
-                "poll_helper_entity": "Applies while it is on.",
-                "poll_charging": "5 minutes are recommended. The estimate of the remaining time uses it too.",
-                "poll_in_use": "Applies while any entity in the next field is active. After that the data are refreshed once more.",
-                "activity": "For example the car turned on, an unlocked lock or a phone connected to the car. Needed for the rows \"While driving or in use\" and \"When not used\".",
-                "poll_home": "Applies also to a parked car that is not being used.",
-                "poll_home_entity": "A tracker of the car, a person, or an entity that is on at home.",
-                "poll_home_zone": "Only for a tracker and a person.",
-                "poll_unused": "No entity of use is active, the car is not charging, and the row \"At home\" does not apply or is empty.",
-                "poll_other": "When nothing above applies. When empty, the integration does not ask by itself and data come only as the integration of the car sends them."
+                "force_poll": "{force_poll_value}Button or script that asks the car for fresh data."
               }
             },
             "more": {
@@ -263,7 +229,7 @@
               },
               "data_description": {
                 "source_device": "Optional. The device from the integration of the car. The pages of both devices then link to each other, and the manufacturer and model are taken over.",
-                "tracker": "{tracker_value}Optional. A car outside the charger's zone is not matched automatically. Without a location nothing is checked."
+                "tracker": "{tracker_value}Optional. A car outside the zone of the charger is not assigned automatically. Without a location nothing is checked. The situation \"At home\" is recognized by it too."
               }
             }
           }
@@ -330,10 +296,13 @@
         "capacity_unit": "Select an entity in kWh or Wh, or the health of the battery in %.",
         "capacity_required": "The entity gives the health of the battery in %. Fill in the capacity of the new battery too.",
         "fault_required": "Choose at least one state with a fault, or choose a fault for the other states.",
-        "helper_entity_required": "There is an interval for a selected entity. Select the entity too, or delete the interval.",
-        "home_entity_required": "There is an interval \"At home\". Select also what tells that the car is at home, or delete the interval.",
-        "activity_required": "The interval for a car in use or not used needs entities that tell when it is used.",
-        "activity_interval_required": "Entities of use are selected. Fill in also the interval \"While driving or in use\" or \"When not used\", or remove the entities."
+        "interval_entity_required": "Select also an entity for the situation \"Own entity\".",
+        "interval_entity_unused": "An entity belongs only to the situation \"Own entity\". Remove it from the others.",
+        "interval_twice": "The same situation is in the list twice. Remove one of the rows.",
+        "activity_required": "To tell whether the car is used, fill in \"Driving and use detection\" in \"Cable, charging and use\".",
+        "location_required": "To tell that the car is at home, fill in \"Location\" in \"More\".",
+        "interval_required": "Every row needs an interval: either a number or an entity, not both.",
+        "interval_entity_value": "The entity with the interval has no valid value. It must be a number with a unit of time or without one, or a time without a date."
       }
     },
     "charger": {
@@ -759,6 +728,36 @@
         "no_fault": "No fault",
         "1": "1 phase",
         "3": "3 phases"
+      }
+    },
+    "situation": {
+      "options": {
+        "charging": "While charging",
+        "in_use": "Driving or in use",
+        "home": "At home",
+        "unused": "Not used",
+        "entity": "Own entity",
+        "other": "Default"
+      }
+    },
+    "intervals": {
+      "fields": {
+        "situation": {
+          "name": "Situation",
+          "description": "Use is recognized by the entities in \"Cable, charging and use\". At home means in the zone of any charger by the field \"Location\"."
+        },
+        "minutes": {
+          "name": "Interval",
+          "description": "How often to refresh the data. 0 means not to ask in this situation. Leave it empty when an entity tells the interval."
+        },
+        "minutes_entity": {
+          "name": "Interval from an entity",
+          "description": "Instead of a fixed interval. A number without a unit is in minutes; seconds, hours or a time such as 00:30 can be used too."
+        },
+        "entity": {
+          "name": "Own entity",
+          "description": "Only for the situation \"Own entity\". It applies while the entity is on."
+        }
       }
     }
   },

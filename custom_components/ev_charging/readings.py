@@ -4,25 +4,23 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 import math
 
 from homeassistant.components.zone import in_zone
-from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE, UnitOfEnergy, UnitOfPower
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE, UnitOfEnergy, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import EnergyConverter, PowerConverter
+from homeassistant.util.unit_conversion import DurationConverter, EnergyConverter, PowerConverter
 
 from .const import (
     CHARGING_CURRENT_A,
     CHARGING_POWER_KW,
-    CONF_HELPER_ENTITY,
-    CONF_HOME_ENTITY,
-    CONF_HOME_ZONE,
     HOME_ZONE,
     Situation,
 )
-from .models import Car, Charger, Device
+from .models import Car, Charger, Device, Interval
 from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT, IGNORED, OTHER, guess_phases
 
 
@@ -264,30 +262,43 @@ def in_use(hass: HomeAssistant, car: Car) -> bool | None:
     return False if states and None not in states else None
 
 
-def _is_on(hass: HomeAssistant, entity_id: str | None) -> bool:
-    return (state := state_of(hass, entity_id)) is not None and state.state == "on"
+def duration_minutes(hass: HomeAssistant, entity_id: str) -> float | None:
+    """Return a duration in minutes from a number, which is in minutes without a unit, or from a time."""
+    if (state := state_of(hass, entity_id)) is None:
+        return None
+    if (value := number(hass, entity_id)) is not None:
+        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) or UnitOfTime.MINUTES
+        if unit not in DurationConverter.VALID_UNITS or value < 0:
+            return None
+        return DurationConverter.convert(value, unit, UnitOfTime.MINUTES)
+    if (time := dt_util.parse_time(state.state)) is None:
+        return None
+    return time.hour * 60 + time.minute + time.second / 60
 
 
-def _at_home(hass: HomeAssistant, car: Car) -> bool:
-    """Return whether the car is at home by the entity selected for it."""
-    entity_id = car.settings.get(CONF_HOME_ENTITY) or ""
-    if entity_id.startswith(("device_tracker.", "person.")):
-        return _in_zone(hass, entity_id, car.settings.get(CONF_HOME_ZONE) or HOME_ZONE) is True
-    return _is_on(hass, entity_id)
+def _at_home(hass: HomeAssistant, car: Car, chargers: Iterable[Charger]) -> bool:
+    """Return whether the car is in the zone of any charger, or at home when there is no charger."""
+    zones = {charger.zone for charger in chargers} or {HOME_ZONE}
+    return any(_in_zone(hass, car.entities.get("tracker"), zone) for zone in zones)
 
 
-def situations(hass: HomeAssistant, car: Car, charging: bool) -> list[Situation]:
-    """Return situations the car is in, the decisive one first."""
-    used = in_use(hass, car)
-    present = {
-        Situation.HELPER: _is_on(hass, car.settings.get(CONF_HELPER_ENTITY)),
-        Situation.CHARGING: charging,
-        Situation.IN_USE: used is True,
-        Situation.HOME: _at_home(hass, car),
-        Situation.UNUSED: used is False,
-        Situation.OTHER: True,
-    }
-    return [situation for situation in Situation if present[situation]]
+def applies(
+    hass: HomeAssistant, car: Car, row: Interval, chargers: Iterable[Charger], charging: bool
+) -> bool:
+    """Return whether a car is in the situation of a row with an interval."""
+    match row.situation:
+        case Situation.CHARGING:
+            return charging
+        case Situation.IN_USE:
+            return in_use(hass, car) is True
+        case Situation.UNUSED:
+            return in_use(hass, car) is False
+        case Situation.HOME:
+            return _at_home(hass, car, chargers)
+        case Situation.ENTITY:
+            return (state := state_of(hass, row.entity_id)) is not None and state.state == "on"
+        case Situation.OTHER:
+            return True
 
 
 def telemetry_time(hass: HomeAssistant, car: Car) -> datetime | None:

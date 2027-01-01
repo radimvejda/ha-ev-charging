@@ -40,6 +40,11 @@ def _enable(enable_custom_integrations):
     return
 
 
+def every(*rows, **minutes):
+    """Return rows with how often a car is asked for data by its situation."""
+    return [{"situation": situation, "minutes": value} for situation, value in minutes.items()] + list(rows)
+
+
 def car(name="ONE", *, drop=(), capacity=40, **settings):
     """Return a car subentry."""
     n = name.lower()
@@ -64,7 +69,12 @@ def car(name="ONE", *, drop=(), capacity=40, **settings):
                 "charging_charging": ["on"],
                 "fault_fault": ["on"],
             },
-            "settings": {"battery_capacity_kwh": capacity, "phases": 3, "poll_charging": 5, **settings},
+            "settings": {
+                "battery_capacity_kwh": capacity,
+                "phases": 3,
+                "intervals": every(charging=5),
+                **settings,
+            },
         },
     )
 

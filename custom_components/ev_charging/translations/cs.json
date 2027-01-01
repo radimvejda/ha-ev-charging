@@ -44,19 +44,21 @@
               }
             },
             "detection": {
-              "name": "Kabel a nabíjení",
-              "description": "Jak vozidlo hlásí připojený kabel, nabíjení a chybu.",
+              "name": "Kabel, nabíjení a používání",
+              "description": "Jak vozidlo hlásí připojený kabel, nabíjení, chybu a používání.",
               "data": {
                 "plugged_in": "Detekce kabelu",
                 "charging": "Detekce nabíjení",
                 "fault": "Entita s chybou",
-                "fault_retain": "Podržet chybu"
+                "fault_retain": "Podržet chybu",
+                "activity": "Detekce jízdy a používání"
               },
               "data_description": {
                 "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
                 "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
                 "fault": "{fault_value}Nepovinné. Když ji vybereš, chyby se berou jen z ní a u kabelu a nabíjení se už nenabízejí. Chybové stavy vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
-                "fault_retain": "Pro entity, které se po chybě samy vynulují. I krátká chyba platí, dokud ji nezrušíš tlačítkem Zrušit chybu, neodpojíš kabel, nebo dokud zařízení nezmizí a nevrátí se, například po odpojení napájení."
+                "fault_retain": "Pro entity, které se po chybě samy vynulují. I krátká chyba platí, dokud ji nezrušíš tlačítkem Zrušit chybu, neodpojíš kabel, nebo dokud zařízení nezmizí a nevrátí se, například po odpojení napájení.",
+                "activity": "Nepovinné, i více entit. Vozidlo se používá, když je některá zapnutá nebo zámek odemčený. Například zapnuté vozidlo, zámek nebo telefon připojený k vozidlu."
               }
             },
             "limits": {
@@ -101,32 +103,13 @@
             },
             "refresh": {
               "name": "Jak často aktualizovat data",
-              "description": "Platí první vyplněný řádek shora, jehož situace právě nastala. Prázdný řádek se přeskočí, 0 znamená v té situaci se pravidelně neptat. Při připojení, spuštění a konci nabíjení se data aktualizují vždy.",
+              "description": "Platí první řádek shora, jehož situace nastala. Pořadí změníš přetažením, výchozí je vždy poslední. 0 minut znamená neptat se. Když neplatí žádný řádek, data chodí jen tak, jak je posílá původní integrace vozidla. Při připojení, spuštění a konci nabíjení se aktualizují vždy.",
               "data": {
                 "force_poll": "Vynutit aktualizaci dat",
-                "poll_helper": "Když je zapnutá vybraná entita",
-                "poll_helper_entity": "Která entita",
-                "poll_charging": "Při nabíjení",
-                "poll_in_use": "Při jízdě a používání",
-                "activity": "Podle čeho se pozná používání",
-                "poll_home": "Doma",
-                "poll_home_entity": "Podle čeho se pozná, že je doma",
-                "poll_home_zone": "Zóna",
-                "poll_unused": "Když se nepoužívá",
-                "poll_other": "Výchozí"
+                "intervals": "Situace a intervaly"
               },
               "data_description": {
-                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
-                "poll_helper": "Má přednost před vším ostatním. Hodí se pro vlastní pomocník, plán nebo automatizaci.",
-                "poll_helper_entity": "Platí, dokud je zapnutá.",
-                "poll_charging": "Doporučeno 5 minut. Používá se i pro odhad zbývajícího času.",
-                "poll_in_use": "Platí, dokud je aktivní některá z entit v dalším poli. Po skončení se data aktualizují ještě jednou.",
-                "activity": "Například zapnuté vozidlo, odemčený zámek nebo telefon připojený k vozidlu. Potřebné pro řádky „Při jízdě a používání“ a „Když se nepoužívá“.",
-                "poll_home": "Platí i pro zaparkované vozidlo, které se právě nepoužívá.",
-                "poll_home_entity": "Sledování polohy vozidla, osoba, nebo entita, která je doma zapnutá.",
-                "poll_home_zone": "Jen pro sledování polohy a osobu.",
-                "poll_unused": "Žádná z entit používání není aktivní, vozidlo nenabíjí a řádek „Doma“ neplatí nebo je prázdný.",
-                "poll_other": "Když neplatí nic z předchozího. Bez vyplnění se integrace sama neptá a data chodí jen tak, jak je posílá původní integrace vozidla."
+                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data."
               }
             },
             "more": {
@@ -138,7 +121,7 @@
               },
               "data_description": {
                 "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
-                "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje."
+                "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje. Podle polohy se pozná i situace „Doma“."
               }
             }
           }
@@ -169,19 +152,21 @@
               }
             },
             "detection": {
-              "name": "Kabel a nabíjení",
-              "description": "Jak vozidlo hlásí připojený kabel, nabíjení a chybu.",
+              "name": "Kabel, nabíjení a používání",
+              "description": "Jak vozidlo hlásí připojený kabel, nabíjení, chybu a používání.",
               "data": {
                 "plugged_in": "Detekce kabelu",
                 "charging": "Detekce nabíjení",
                 "fault": "Entita s chybou",
-                "fault_retain": "Podržet chybu"
+                "fault_retain": "Podržet chybu",
+                "activity": "Detekce jízdy a používání"
               },
               "data_description": {
                 "plugged_in": "{plugged_in_value}Určuje jen to, zda je kabel připojený.",
                 "charging": "{charging_value}Určuje jen to, zda probíhá nabíjení.",
                 "fault": "{fault_value}Nepovinné. Když ji vybereš, chyby se berou jen z ní a u kabelu a nabíjení se už nenabízejí. Chybové stavy vybereš v dalším kroku. Obecné chyby vozidla sem nepatří.",
-                "fault_retain": "Pro entity, které se po chybě samy vynulují. I krátká chyba platí, dokud ji nezrušíš tlačítkem Zrušit chybu, neodpojíš kabel, nebo dokud zařízení nezmizí a nevrátí se, například po odpojení napájení."
+                "fault_retain": "Pro entity, které se po chybě samy vynulují. I krátká chyba platí, dokud ji nezrušíš tlačítkem Zrušit chybu, neodpojíš kabel, nebo dokud zařízení nezmizí a nevrátí se, například po odpojení napájení.",
+                "activity": "Nepovinné, i více entit. Vozidlo se používá, když je některá zapnutá nebo zámek odemčený. Například zapnuté vozidlo, zámek nebo telefon připojený k vozidlu."
               }
             },
             "limits": {
@@ -226,32 +211,13 @@
             },
             "refresh": {
               "name": "Jak často aktualizovat data",
-              "description": "Platí první vyplněný řádek shora, jehož situace právě nastala. Prázdný řádek se přeskočí, 0 znamená v té situaci se pravidelně neptat. Při připojení, spuštění a konci nabíjení se data aktualizují vždy.",
+              "description": "Platí první řádek shora, jehož situace nastala. Pořadí změníš přetažením, výchozí je vždy poslední. 0 minut znamená neptat se. Když neplatí žádný řádek, data chodí jen tak, jak je posílá původní integrace vozidla. Při připojení, spuštění a konci nabíjení se aktualizují vždy.",
               "data": {
                 "force_poll": "Vynutit aktualizaci dat",
-                "poll_helper": "Když je zapnutá vybraná entita",
-                "poll_helper_entity": "Která entita",
-                "poll_charging": "Při nabíjení",
-                "poll_in_use": "Při jízdě a používání",
-                "activity": "Podle čeho se pozná používání",
-                "poll_home": "Doma",
-                "poll_home_entity": "Podle čeho se pozná, že je doma",
-                "poll_home_zone": "Zóna",
-                "poll_unused": "Když se nepoužívá",
-                "poll_other": "Výchozí"
+                "intervals": "Situace a intervaly"
               },
               "data_description": {
-                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data.",
-                "poll_helper": "Má přednost před vším ostatním. Hodí se pro vlastní pomocník, plán nebo automatizaci.",
-                "poll_helper_entity": "Platí, dokud je zapnutá.",
-                "poll_charging": "Doporučeno 5 minut. Používá se i pro odhad zbývajícího času.",
-                "poll_in_use": "Platí, dokud je aktivní některá z entit v dalším poli. Po skončení se data aktualizují ještě jednou.",
-                "activity": "Například zapnuté vozidlo, odemčený zámek nebo telefon připojený k vozidlu. Potřebné pro řádky „Při jízdě a používání“ a „Když se nepoužívá“.",
-                "poll_home": "Platí i pro zaparkované vozidlo, které se právě nepoužívá.",
-                "poll_home_entity": "Sledování polohy vozidla, osoba, nebo entita, která je doma zapnutá.",
-                "poll_home_zone": "Jen pro sledování polohy a osobu.",
-                "poll_unused": "Žádná z entit používání není aktivní, vozidlo nenabíjí a řádek „Doma“ neplatí nebo je prázdný.",
-                "poll_other": "Když neplatí nic z předchozího. Bez vyplnění se integrace sama neptá a data chodí jen tak, jak je posílá původní integrace vozidla."
+                "force_poll": "{force_poll_value}Tlačítko nebo skript, který si od vozidla vyžádá čerstvá data."
               }
             },
             "more": {
@@ -263,7 +229,7 @@
               },
               "data_description": {
                 "source_device": "Nepovinné. Zařízení z integrace vozidla. Obě zařízení na sebe pak na svých stránkách odkazují a převezme se výrobce a model.",
-                "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje."
+                "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje. Podle polohy se pozná i situace „Doma“."
               }
             }
           }
@@ -330,10 +296,13 @@
         "capacity_unit": "Vyber entitu v kWh nebo Wh, případně zdraví baterie v %.",
         "capacity_required": "Entita udává zdraví baterie v %. Doplň i kapacitu nové baterie.",
         "fault_required": "Vyber alespoň jeden chybový stav, nebo u ostatních stavů zvol chybu.",
-        "helper_entity_required": "Vyplnil jsi interval pro vybranou entitu. Vyber i tu entitu, nebo interval smaž.",
-        "home_entity_required": "Vyplnil jsi interval „Doma“. Vyber i podle čeho se pozná, že je vozidlo doma, nebo interval smaž.",
-        "activity_required": "Interval při používání nebo nepoužívání potřebuje entity, podle kterých se používání pozná.",
-        "activity_interval_required": "Vybral jsi entity používání. Vyplň i interval „Při jízdě a používání“ nebo „Když se nepoužívá“, nebo entity odeber."
+        "interval_entity_required": "U situace „Vlastní entita“ vyber i entitu.",
+        "interval_entity_unused": "Entita patří jen k situaci „Vlastní entita“. U ostatních ji odeber.",
+        "interval_twice": "Stejná situace je v seznamu dvakrát. Jeden řádek odeber.",
+        "activity_required": "Aby šlo poznat, jestli se vozidlo používá, vyplň „Detekce jízdy a používání“ v části „Kabel, nabíjení a používání“.",
+        "location_required": "Aby šlo poznat, že je vozidlo doma, vyplň „Poloha“ v části „Další nastavení“.",
+        "interval_required": "Každý řádek potřebuje interval: buď číslo, nebo entitu, ne obojí.",
+        "interval_entity_value": "Entita s intervalem nemá platnou hodnotu. Musí to být číslo v jednotce času nebo bez jednotky, nebo čas bez data."
       }
     },
     "charger": {
@@ -759,6 +728,36 @@
         "no_fault": "Bez chyby",
         "1": "1 fáze",
         "3": "3 fáze"
+      }
+    },
+    "situation": {
+      "options": {
+        "charging": "Při nabíjení",
+        "in_use": "Jízda a používání",
+        "home": "Doma",
+        "unused": "Nepoužívá se",
+        "entity": "Vlastní entita",
+        "other": "Výchozí"
+      }
+    },
+    "intervals": {
+      "fields": {
+        "situation": {
+          "name": "Situace",
+          "description": "Používání se pozná podle entit v části „Kabel, nabíjení a používání“. Doma znamená v zóně některé nabíječky podle pole „Poloha“."
+        },
+        "minutes": {
+          "name": "Interval",
+          "description": "Jak často data aktualizovat. 0 znamená v této situaci se neptat. Nech prázdné, když interval určuje entita."
+        },
+        "minutes_entity": {
+          "name": "Interval podle entity",
+          "description": "Místo pevného intervalu. Číslo bez jednotky jsou minuty, použít lze i sekundy, hodiny nebo čas, třeba 00:30."
+        },
+        "entity": {
+          "name": "Vlastní entita",
+          "description": "Jen pro situaci „Vlastní entita“. Situace platí, dokud je entita zapnutá."
+        }
       }
     }
   },

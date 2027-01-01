@@ -14,12 +14,13 @@ Below each selected entity the form shows its current value, so you can see that
 | Cable detection | only whether the cable is connected | `binary_sensor.car_plug` |
 | Charging detection | only whether charging is in progress | `binary_sensor.car_charging` |
 | Entity with a fault | optional; replaces faults of the cable and charging entities, see [Faults](how-it-works.md#faults) | `sensor.car_fault` |
+| Driving and use detection | optional, more entities; for the intervals between requests for data | `binary_sensor.car_on`, `lock.car` |
 | Battery power | power to the battery | `sensor.car_battery_power` |
 | Counter of energy charged to the battery | energy to the battery | `sensor.car_charged_energy`; leave empty if the car does not have it |
 | Time of last telemetry | recognizes outdated data | `sensor.car_last_updated` |
 | Refresh telemetry | fresh data on connection, start and end, regularly by the situation of the car, and when the power of the charger changes | `button.car_refresh` |
 | How often to refresh data | intervals by the situation of the car, see [Fresh data from the car](how-it-works.md#fresh-data-from-the-car) | 5 min while charging |
-| Location | optional zone check, see below | leaving it empty is recommended |
+| Location | optional zone check, see below; also tells that the car is at home | leaving it empty is recommended |
 | Start charging | optional, see [Start](how-it-works.md#start) | `button.car_start_charging` |
 | Stop charging | optional, see [Start and stop at the car](how-it-works.md#start-and-stop-at-the-car) | `button.car_stop_charging` |
 | Device that the entities come from | optional; links the pages of both devices | the device of the car in its own integration |

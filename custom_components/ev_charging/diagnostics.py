@@ -9,7 +9,6 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import EVChargingConfigEntry
-from .const import CONF_HOME_ENTITY
 from .stored import to_stored
 
 
@@ -22,7 +21,7 @@ async def async_get_config_entry_diagnostics(
     def device(item: Any) -> dict[str, Any]:
         return {
             "id": item.id,
-            "settings": {key: value for key, value in item.settings.items() if key != CONF_HOME_ENTITY},
+            "settings": dict(item.settings),
             "meaning": dict(item.states),
             "entities": {
                 key: state.state if (state := hass.states.get(entity_id)) else None

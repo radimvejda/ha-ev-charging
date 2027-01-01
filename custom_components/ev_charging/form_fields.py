@@ -16,16 +16,13 @@ from .const import (
     CONF_ACTIVITY,
     CONF_CURRENT_CONTROL,
     CONF_FAULT_RETAIN,
-    CONF_HELPER_ENTITY,
-    CONF_HOME_ENTITY,
-    CONF_HOME_ZONE,
+    CONF_INTERVALS,
     CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
     CONF_SOURCE_DEVICE,
     DEFAULT_IDLE_MINUTES,
     DEFAULT_RESPONSE_SECONDS,
     HOME_ZONE,
-    Situation,
 )
 
 CONF_NAME = "name"
@@ -159,36 +156,48 @@ RESPONSE = vol.Required("response_seconds", default=DEFAULT_RESPONSE_SECONDS)
 ON_OFF = ["binary_sensor", "input_boolean", "switch", "schedule"]
 # A car in use; a lock counts when it is unlocked.
 ACTIVITY = ["binary_sensor", "input_boolean", "switch", "lock"]
-LOCATIONS = ["device_tracker", "person", "binary_sensor", "input_boolean"]
+# Besides numbers, also a time such as 00:30
+DURATIONS = [*NUMBERS, "input_datetime", "time"]
 
 
-def _filled(field: str) -> FieldCondition:
-    """Return a condition: another field is not empty."""
-    return {"field": field, "operator": ConditionOperator.EXISTS}
+def intervals_field(situations: list[str]) -> selector.ObjectSelector:
+    """Return a list with a button that adds a row. Rows can be moved, and the first one that applies decides.
 
+    A row shows the chosen situation as it is, without a translation, so the names themselves are the choices.
+    """
 
-def _interval(situation: Situation) -> dict[Any, Any]:
-    """Return a field with how often a car is asked in a situation."""
-    return {OptionalField(situation.setting, visible=_filled("force_poll")): number_field(0, 1440, 1, "min")}
+    def entity(domains: list[str]) -> selector.ObjectSelectorField:
+        return {"selector": selector.EntitySelector(selector.EntitySelectorConfig(domain=domains))}
 
-
-def _entities(domains: list[str], multiple: bool = False) -> selector.EntitySelector:
-    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domains, multiple=multiple))
+    return selector.ObjectSelector(
+        selector.ObjectSelectorConfig(
+            multiple=True,
+            translation_key="intervals",
+            fields={
+                "situation": {
+                    "required": True,
+                    "selector": selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=situations, mode=selector.SelectSelectorMode.DROPDOWN
+                        )
+                    ),
+                },
+                "minutes": {"selector": number_field(0, 1440, 1, "min")},
+                "minutes_entity": entity(DURATIONS),
+                # The last one, because a narrow screen cuts off the end of a row
+                "entity": entity(ON_OFF),
+            },
+        )
+    )
 
 
 CAR_SETTINGS: dict[Any, Any] = {
-    **_interval(Situation.HELPER),
-    OptionalField(CONF_HELPER_ENTITY, visible=_filled(Situation.HELPER.setting)): _entities(ON_OFF),
-    **_interval(Situation.CHARGING),
-    **_interval(Situation.IN_USE),
-    OptionalField(CONF_ACTIVITY, visible=_filled("force_poll")): _entities(ACTIVITY, multiple=True),
-    **_interval(Situation.HOME),
-    OptionalField(CONF_HOME_ENTITY, visible=_filled(Situation.HOME.setting)): _entities(LOCATIONS),
-    RequiredField(CONF_HOME_ZONE, default=HOME_ZONE, visible=_filled(Situation.HOME.setting)): _entities(
-        ["zone"]
+    OptionalField(CONF_ACTIVITY): selector.EntitySelector(
+        selector.EntitySelectorConfig(domain=ACTIVITY, multiple=True)
     ),
-    **_interval(Situation.UNUSED),
-    **_interval(Situation.OTHER),
+    OptionalField(
+        CONF_INTERVALS, visible={"field": "force_poll", "operator": ConditionOperator.EXISTS}
+    ): intervals_field([]),
     vol.Optional("battery_capacity"): _entity_or(
         CAR_ENTITIES["battery_capacity"], number_field(1, 250, 0.1, "kWh")
     ),

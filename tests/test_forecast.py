@@ -6,7 +6,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 import pytest
 
-from .conftest import car, charger
+from .conftest import car, charger, every
 
 
 def _watts(world, provided=None, stored=None):
@@ -164,7 +164,7 @@ async def test_time_goes_on_with_a_target_in_energy(world):
 @pytest.mark.parametrize(("interval", "minutes"), [(5, 15), (1, 10), (20, 60), (0, 30)])
 async def test_missing_state_of_charge(world, interval, minutes):
     """The last value is used for three requests for data, or for half an hour without them."""
-    m = await _charging(world, car(poll_charging=interval), charger())
+    m = await _charging(world, car(intervals=every(charging=interval)), charger())
     session = world.session()
     needed = m.forecast.needed(session)
     world.set("sensor.one_soc", "unavailable")

@@ -127,18 +127,22 @@ More power cannot reach the battery than the charger provides. When a new value 
 
 Many cars send their data rarely, so the integration presses their refresh button: on connection, at the start and at the end, regularly by the situation of the car, and when the charger reports a start, an end or a noticeably different power. A change of power counts from 0.5 kW and 10 %, has to last 20 seconds, and the car is asked for it at most once in 2 minutes. When the car is not asked regularly while charging, changes of power are left out too.
 
-How often a car is asked regularly is set at the car in **How often to refresh data**. The first row from the top that is filled in and whose situation applies is used:
+How often a car is asked regularly is set at the car in **How often to refresh data**. Every situation is one row of a list, and the first row from the top that applies is used. Drag the rows to change their order; the default one is always the last.
 
-| Row | Applies |
+| Situation | Applies |
 |---|---|
-| When the selected entity is on | while your helper, schedule or another entity is on |
 | While charging | while the car or its charger reports charging, with a session or without it |
-| While driving or in use | while any of the selected entities is on, or a lock is unlocked |
-| At home | while the tracker or person is in the zone, or the selected entity is on |
-| When not used | while none of the entities of use is active; an unavailable one does not count as not used |
-| Default | in all other cases |
+| Driving or in use | while any entity in **Driving and use detection** is on, or a lock is unlocked |
+| At home | while **Location** of the car is in the zone of any charger, or in the home zone when there is no charger |
+| Not used | while none of the entities of use is active; an unavailable one does not count as not used |
+| Own entity | while the entity selected in the row is on, for example a helper or a schedule; there can be more such rows |
+| Default | always |
 
-An empty row is skipped. 0 means that the car is not asked regularly in that situation and the rows below are not considered. When no row applies, the integration does not ask, and data come only as the integration of the car sends them. After the use ends, the car is asked once more, unless the row that applies then is 0.
+0 means that the car is not asked regularly in that situation and the rows below are not considered. When no row applies, the integration does not ask, and data come only as the integration of the car sends them. After the use ends, the car is asked once more, unless the interval that applies then is 0.
+
+The interval is a number of minutes, or an entity: a number in minutes, seconds, hours or another unit of time, a number without a unit, which means minutes, or a time without a date, such as 00:30 for half an hour. The shortest interval is a minute. A new value is used at once. While the entity is not available or its value is not valid, the last valid one is used; a row whose entity has not told any yet is skipped.
+
+**Location** also decides which charger a car can be assigned to, see [Location](#location).
 
 A regular request is sent only when neither the last request nor the last data, if the time of telemetry is selected, are younger than the interval. So the car is not asked more often when it sends nothing new, or when it is used again and again. Remove your own automations that press the same button, otherwise the car is asked twice. Some cars are woken up by a request, so use long intervals for a parked car.
 

@@ -66,7 +66,9 @@ async def test_upgrade_from_0_4_2(hass, hass_storage, world):
         | (
             {"settings": sub["data"]["settings"] | {"current_control": True}}
             if "current_limit" in sub["data"]["entities"]
-            else {"settings": sub["data"]["settings"] | {"poll_charging": 5}}  # it was common to all cars
+            else {
+                "settings": sub["data"]["settings"] | {"intervals": [{"situation": "charging", "minutes": 5}]}
+            }  # it was common to all cars
         )
         for sub in old["subentries"]
     ]
