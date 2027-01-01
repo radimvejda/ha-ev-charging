@@ -35,8 +35,6 @@ from .const import (
     Situation,
 )
 from .form_fields import (
-    AFTER,
-    BACK,
     BUTTONS,
     CAPACITY_WHEN_NEW,
     CAR_ENTITIES,
@@ -49,7 +47,6 @@ from .form_fields import (
     DEFAULT_CURRENT,
     GUEST_SETTING,
     REFRESH,
-    after_field,
     intervals_field,
     is_entity,
     when_unset,
@@ -86,9 +83,7 @@ class DeviceFlow(ConfigSubentryFlow):
         # What will be stored, None until the first steps of a new device are done
         self._draft: dict[str, Any] | None = None
         self._title = ""
-        # Values of the form with entities whose states have not been explained yet
-        self._entered: dict[str, Any] | None = None
-        # Meanings chosen before the user went back, by entity
+        # Meanings chosen so far, by entity; the step is shown again after a state is added
         self._meant: dict[tuple[str, str], dict[str, str]] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -104,29 +99,27 @@ class DeviceFlow(ConfigSubentryFlow):
     async def async_step_menu(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Offer all steps, and the end."""
         draft = self._draft or {}
-        self._name, self._entered, self._meant = self._title, None, {}
+        self._name, self._meant = self._title, {}
         self._entities = dict(draft.get(CONF_ENTITIES, {}))
         self._settings = dict(draft.get(CONF_SETTINGS, {}))
         states = ["states"] if self._state_meanings().explained() else []
         return self.async_show_menu(
             step_id="menu",
             menu_options=["device", *states, *self._more_steps(), "save"],
-            description_placeholders={"name": self._title, **self._menu_texts()},
+            description_placeholders={"name": self._title, **await self._menu_texts()},
         )
 
     def _more_steps(self) -> list[str]:
         """Return other steps in the menu."""
         return []
 
-    def _menu_texts(self) -> dict[str, str]:
+    async def _menu_texts(self) -> dict[str, str]:
         """Return texts for the descriptions in the menu."""
         return {}
 
     async def async_step_device(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Change entities and settings; present values are filled in."""
-        if user_input is not None and user_input.get(AFTER) == BACK:
-            return await self.async_step_menu()
-        return await self._step_entities("device", user_input, self._entered or self._present())
+        return await self._step_entities("device", user_input, self._present())
 
     def _present(self) -> dict[str, Any]:
         """Return the present values of the form."""
@@ -204,7 +197,7 @@ class DeviceFlow(ConfigSubentryFlow):
             else:
                 errors = self._check(user_input) or self._check_source(user_input.get(CONF_SOURCE_DEVICE))
             if not errors:
-                self._name, self._entered = name, user_input
+                self._name = name
                 self._entities = self._selected(user_input)
                 self._settings = {
                     self.entity_or_value.get(str(key), str(key)): user_input[str(key)]
@@ -249,10 +242,9 @@ class DeviceFlow(ConfigSubentryFlow):
         if "base" in errors:
             expanded.update(self.sections)
         fields = self.add_suggested_values_to_schema(vol.Schema(schema), self._shown(filled)).schema
-        back = after_field() if self._draft is not None else {}
         return self.async_show_form(
             step_id=step_id,
-            data_schema=vol.Schema({**arrange(self.sections, fields, expanded), **back}),
+            data_schema=vol.Schema(arrange(self.sections, fields, expanded)),
             last_step=False,
             # Each stands before the help of its field, as a paragraph of its own.
             description_placeholders={
@@ -321,13 +313,9 @@ class DeviceFlow(ConfigSubentryFlow):
         for name, keys in parts.items():
             chosen[name] |= self._meant.get((name, self._entities[keys[0]]), {})
         if user_input is not None:
-            user_input = dict(user_input)
-            back = user_input.pop(AFTER, None) == BACK
             # Added states are shown first, so that their meaning can be chosen.
             added = meanings.take(parts, chosen, user_input)
             self._meant = {(name, self._entities[keys[0]]): chosen[name] for name, keys in parts.items()}
-            if back:
-                return await (self.async_step_menu() if self._entered is None else self.async_step_device())
             if not added:
                 states = meanings.stored(parts, chosen)
                 if (error := self._check_states(states)) is None:
@@ -347,7 +335,7 @@ class DeviceFlow(ConfigSubentryFlow):
             schema[vol.Required(name)] = section(fields, {"collapsed": False})
         return self.async_show_form(
             step_id="states",
-            data_schema=vol.Schema({**schema, **after_field()}),
+            data_schema=vol.Schema(schema),
             last_step=False,
             description_placeholders=placeholders,
             errors=errors,

@@ -117,15 +117,15 @@ A start from the integration waits at most 5 s for fresh data from the car befor
 
 ## Automatic charging
 
-A car with a state of charge can have up to 10 modes that start charging by themselves. Choose **Change** at the car, then **Automatic charging**. There are two kinds:
+A car with a state of charge can have modes that start charging by themselves. Choose **Change** at the car, then **Automatic charging**. **Add** creates a mode, the pencil changes it and the bin deletes it. There are two kinds:
 
 - **Interval**, such as 00:00 to 06:00 from Monday to Friday. An end earlier than the start means the next day; the chosen days are those when the interval begins.
 - **Continuous**, which applies all the time, or all day on the chosen days. It keeps the smallest state of charge.
 
 | Field | Meaning |
 |---|---|
-| Target | a value, or any entity with a number from 0 to 100, for example a [charging target](#charging-targets). While the entity has no value, the mode does not charge |
-| Reserve | charging starts only below the target less the reserve, and then goes up to the target. With a target of 30 % and a reserve of 5 % it starts below 25 %. It prevents many small top-ups |
+| Target | a value, or in the other field any entity with a number from 0 to 100, for example a [charging target](#charging-targets). While the entity has no value, the mode does not charge |
+| Reserve | charging starts only below the target less the reserve, and then goes up to the target. With a target of 30 % and a reserve of 5 % it starts below 25 %. It prevents many small top-ups. Empty means 0 % for an interval and 5 % for a continuous mode |
 | When the interval ends earlier than charging | finish charging up to the target, or stop it |
 
 **When charging starts.** In an interval it is tried at the beginning, when the cable is connected, and then every hour. A continuous mode tries it once the state of charge falls below its limit. When more modes apply, the highest of their targets is used, and a mode that begins to apply during such charging joins it.

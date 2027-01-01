@@ -178,20 +178,13 @@
               }
             }
           },
-          "data": {
-            "after": "Po odeslání"
-          },
-          "data_description": {
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
-          },
           "submit": "Pokračovat"
         },
         "device": {
           "title": "Vozidlo a jeho entity",
           "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají. Na výkon a energii do baterie stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
           "data": {
-            "name": "Název",
-            "after": "Po odeslání"
+            "name": "Název"
           },
           "sections": {
             "battery": {
@@ -294,91 +287,23 @@
               }
             }
           },
-          "data_description": {
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
-          },
           "submit": "Pokračovat"
         },
         "menu": {
           "title": "Vozidlo",
-          "description": "**{name}**. Změny se uloží až volbou Uložit.",
+          "description": "**{name}**. Změny se uloží až volbou Uložit.{modes}",
           "menu_options": {
             "device": "Vozidlo a jeho entity",
             "states": "Význam stavů",
             "automatic": "Automatické nabíjení",
             "save": "Uložit"
-          },
-          "menu_option_descriptions": {
-            "automatic": "{modes}"
           }
         },
         "automatic": {
           "title": "Automatické nabíjení",
-          "description": "Režim upravíš kliknutím. Když jich platí víc naráz, nabíjí se na nejvyšší cíl.",
-          "menu_options": {
-            "mode_0": "{name_0}",
-            "mode_1": "{name_1}",
-            "mode_2": "{name_2}",
-            "mode_3": "{name_3}",
-            "mode_4": "{name_4}",
-            "mode_5": "{name_5}",
-            "mode_6": "{name_6}",
-            "mode_7": "{name_7}",
-            "mode_8": "{name_8}",
-            "mode_9": "{name_9}",
-            "add_interval": "+ Přidat časový režim",
-            "add_continuous": "+ Přidat průběžný režim",
-            "menu": "← Zpět"
-          },
-          "menu_option_descriptions": {
-            "mode_0": "{text_0}",
-            "mode_1": "{text_1}",
-            "mode_2": "{text_2}",
-            "mode_3": "{text_3}",
-            "mode_4": "{text_4}",
-            "mode_5": "{text_5}",
-            "mode_6": "{text_6}",
-            "mode_7": "{text_7}",
-            "mode_8": "{text_8}",
-            "mode_9": "{text_9}"
-          }
-        },
-        "interval": {
-          "title": "Časový režim",
+          "description": "Každý režim nabíjí auto sám. Když jich platí víc naráz, nabíjí se na nejvyšší cíl.",
           "data": {
-            "name": "Název",
-            "days": "Dny",
-            "target": "Cílové SOC",
-            "reserve": "Rezerva proti cyklování",
-            "after": "Po odeslání",
-            "start": "Od",
-            "end": "Do",
-            "at_end": "Když interval skončí dřív než nabíjení"
-          },
-          "data_description": {
-            "start": "Zkusí se na začátku, po připojení kabelu a pak každou hodinu.",
-            "end": "Dřívější čas než Od znamená následující den.",
-            "days": "Den, kdy interval začíná. Nevyplněno = každý den.",
-            "target": "Hodnota, na kterou se auto nabije. Když se cíl mění, vyber entitu, třeba některý ze svých cílů nabití, jinak zadej číslo. Dokud entita nemá hodnotu, režim nespíná.",
-            "reserve": "0 = nabíjí se vždy, když je SOC pod cílem.",
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
-          },
-          "submit": "Pokračovat"
-        },
-        "continuous": {
-          "title": "Průběžný režim",
-          "data": {
-            "name": "Název",
-            "days": "Dny",
-            "target": "Cílové SOC",
-            "reserve": "Rezerva proti cyklování",
-            "after": "Po odeslání"
-          },
-          "data_description": {
-            "days": "Nevyplněno = každý den.",
-            "target": "Hodnota, na kterou se auto nabije. Když se cíl mění, vyber entitu, třeba některý ze svých cílů nabití, jinak zadej číslo. Dokud entita nemá hodnotu, režim nespíná.",
-            "reserve": "Nabíjení se spustí pod hodnotou cíl − rezerva. Příklad: cíl 30 % a rezerva 5 % drží SOC mezi 25 a 30 %.",
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+            "modes": "Režimy"
           },
           "submit": "Pokračovat"
         }
@@ -399,10 +324,14 @@
         "location_required": "Aby šlo poznat, že je vozidlo doma, vyplň „Poloha“ v části „Další nastavení“.",
         "interval_required": "Každý řádek potřebuje interval: buď číslo, nebo entitu, ne obojí.",
         "interval_entity_value": "Entita s intervalem nemá platnou hodnotu. Musí to být číslo v jednotce času nebo bez jednotky, nebo čas bez data.",
-        "mode_interval_empty": "Interval musí končit v jiný čas, než začíná.",
-        "mode_target_required": "Vyber entitu s cílem, nebo zadej hodnotu.",
-        "mode_target_entity": "Entita s cílem musí být číslo od 0 do 100.",
-        "mode_reserve_high": "Rezerva musí být menší než cíl."
+        "mode_name_required": "Každý režim musí mít název.",
+        "mode_name_twice": "{mode}: název je použitý dvakrát.",
+        "mode_interval_required": "{mode}: vyplň Od a Do, nebo zvol průběžný režim.",
+        "mode_interval_empty": "{mode}: interval musí končit v jiný čas, než začíná.",
+        "mode_target_required": "{mode}: zadej cíl, nebo vyber entitu s cílem.",
+        "mode_target_twice": "{mode}: cíl zadej buď číslem, nebo entitou.",
+        "mode_target_entity": "{mode}: entita s cílem musí být číslo od 0 do 100.",
+        "mode_reserve_high": "{mode}: rezerva musí být menší než cíl."
       }
     },
     "charger": {
@@ -577,20 +506,13 @@
               }
             }
           },
-          "data": {
-            "after": "Po odeslání"
-          },
-          "data_description": {
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
-          },
           "submit": "Pokračovat"
         },
         "device": {
           "title": "Nabíječka a její entity",
           "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud. Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá.",
           "data": {
-            "name": "Název",
-            "after": "Po odeslání"
+            "name": "Název"
           },
           "sections": {
             "control": {
@@ -688,9 +610,6 @@
               }
             }
           },
-          "data_description": {
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
-          },
           "submit": "Pokračovat"
         },
         "menu": {
@@ -738,8 +657,7 @@
         "name_exists": "Tento název už existuje.",
         "points_required": "Přidej aspoň jeden den.",
         "point_not_in_month": "Některý den v daném měsíci není.",
-        "point_twice": "Stejný den je v seznamu dvakrát.",
-        "target_used": "Tento cíl používá režim u vozidla. Nejdřív tam vyber jiný."
+        "point_twice": "Stejný den je v seznamu dvakrát."
       },
       "step": {
         "user": {
@@ -809,12 +727,10 @@
           "title": "Pevná hodnota",
           "data": {
             "name": "Název",
-            "value": "Cílové SOC",
-            "after": "Po odeslání"
+            "value": "Cílové SOC"
           },
           "data_description": {
-            "value": "Nevyplněno = bez cíle, režimy s ním nespínají. Později jde hodnotu měnit v entitě, i automatizací.",
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+            "value": "Nevyplněno = bez cíle, režimy s ním nespínají. Později jde hodnotu měnit v entitě, i automatizací."
           },
           "submit": "Pokračovat"
         },
@@ -823,20 +739,25 @@
           "description": "Přidej dny, u kterých znáš cíl. Mezi nimi se hodnota plynule dopočítá, i přes přelom roku. Jeden den znamená stejný cíl po celý rok.",
           "data": {
             "name": "Název",
-            "points": "Dny a cíle",
-            "after": "Po odeslání"
-          },
-          "data_description": {
-            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+            "points": "Dny a cíle"
           },
           "submit": "Pokračovat"
         },
         "preview": {
           "title": "Náhled cíle během roku",
-          "description": "{chart}\n\nDnes platí **{today} %**. Hodnoty v % v polovině měsíců:\n\n{table}",
+          "description": "{chart}\n\nDnes platí **{today} %**. Hodnoty pod měsíci platí pro 15. den.",
           "menu_options": {
             "keep": "Použít",
             "year": "← Zpět k úpravě"
+          }
+        },
+        "target": {
+          "title": "Cíl nabití",
+          "description": "**{name}**\n\n{used}",
+          "menu_options": {
+            "edit_target": "Upravit",
+            "delete_target": "Smazat",
+            "menu": "← Zpět"
           }
         }
       }
@@ -1000,30 +921,6 @@
         }
       }
     },
-    "days": {
-      "options": {
-        "mon": "Pondělí",
-        "tue": "Úterý",
-        "wed": "Středa",
-        "thu": "Čtvrtek",
-        "fri": "Pátek",
-        "sat": "Sobota",
-        "sun": "Neděle"
-      }
-    },
-    "at_end": {
-      "options": {
-        "finish": "Dokončit nabíjení do cíle",
-        "stop": "Zastavit nabíjení"
-      }
-    },
-    "after": {
-      "options": {
-        "continue": "Pokračovat se změnami",
-        "back": "← Zpět beze změn",
-        "delete": "Smazat"
-      }
-    },
     "month": {
       "options": {
         "1": "leden",
@@ -1051,6 +948,50 @@
         },
         "value": {
           "name": "Cílové SOC"
+        }
+      }
+    },
+    "modes": {
+      "fields": {
+        "name": {
+          "name": "Název"
+        },
+        "kind": {
+          "name": "Druh",
+          "description": "Časový = mezi Od a Do, třeba v noci. Průběžný = kdykoli je auto připojené, třeba pro udržení minima."
+        },
+        "start": {
+          "name": "Od",
+          "overview_label": "{value}",
+          "description": "Jen u časového režimu. Zkusí se na začátku, po připojení kabelu a pak každou hodinu."
+        },
+        "end": {
+          "name": "Do",
+          "overview_label": "do {value}",
+          "description": "Jen u časového režimu. Dřívější čas než Od znamená následující den."
+        },
+        "days": {
+          "name": "Dny",
+          "description": "Dny, kdy režim platí nebo jeho interval začíná. Nevyplněno = každý den."
+        },
+        "target": {
+          "name": "Cílové SOC",
+          "overview_label": "cíl {value}",
+          "description": "Hodnota, na kterou se auto nabije. Nech prázdné, když níže vybereš entitu."
+        },
+        "target_entity": {
+          "name": "Cílové SOC z entity",
+          "overview_label": "cíl {value}",
+          "description": "Pro cíl, který se mění, třeba některý z tvých cílů nabití. Dokud entita nemá hodnotu, režim nespíná."
+        },
+        "reserve": {
+          "name": "Rezerva proti cyklování",
+          "overview_label": "rezerva {value}",
+          "description": "Nabíjení se spustí pod hodnotou cíl − rezerva: cíl 30 % a rezerva 5 % drží SOC mezi 25 a 30 %. Nevyplněno = 0 % u časového, 5 % u průběžného."
+        },
+        "at_end": {
+          "name": "Když interval skončí dřív než nabíjení",
+          "description": "Jen u časového režimu. Nevyplněno = dokončit do cíle."
         }
       }
     }
@@ -1519,13 +1460,15 @@
     "mode_target": "cíl {target}",
     "mode_target_now": "{name}, teď {value} %",
     "mode_target_none": "{name}, teď bez hodnoty",
-    "mode_name_interval": "Noční",
-    "mode_name_continuous": "Minimum",
     "goals": "Cíle nabití",
     "goal_none": "bez hodnoty",
     "goal_fixed": "Pevná hodnota, {value}",
     "goal_year": "Podle dne v roce, dnes {value}",
-    "reason_interval_end": "Skončil interval automatického nabíjení."
+    "reason_interval_end": "Skončil interval automatického nabíjení.",
+    "goal_used": "Používá ho režim u vozidla, proto ho nejde smazat. Nejdřív tam vyber jiný cíl.",
+    "mode_interval": "Časový",
+    "mode_finish": "Dokončit do cíle",
+    "mode_stop": "Zastavit"
   },
   "device": {
     "guest": {

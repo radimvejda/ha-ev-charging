@@ -2,7 +2,7 @@
 
 For a car, only the name is required. A charger needs at least one of these: a switch, charging detection, power or current.
 
-When you change a car that has been set up, a menu opens first: **Car and its entities**, **Meaning of states**, **Automatic charging** and **Save**. Nothing is stored until **Save**; closing the window drops all changes. Home Assistant gives a form only one button, so the way back is a choice at its end, **After submitting**. Values that you have filled in are kept when you return from the next step.
+When you change a car or a charger, a menu opens first with its steps, such as **Car and its entities**, **Meaning of states** and **Automatic charging**, and with **Save**. After a new device is filled in, the same menu follows. Any step can be opened again and shows the values entered so far. Nothing is stored until **Save**; closing the window drops all changes.
 
 The forms are divided into collapsible sections. The basic ones are open; when something is wrong on saving, its section opens with a message.
 

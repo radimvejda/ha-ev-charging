@@ -26,9 +26,6 @@ from .const import (
 )
 
 CONF_NAME = "name"
-# What to do after a form is sent
-AFTER = "after"
-CONTINUE, BACK, DELETE = "continue", "back", "delete"
 GUEST_SETTING = "allow_unknown"
 BUTTONS = ["button", "input_button", "script"]
 # Some devices start to send live data when a switch is turned on.
@@ -83,19 +80,6 @@ def choice_field(options: list[str], key: str) -> selector.SelectSelector:
             options=options, translation_key=key, mode=selector.SelectSelectorMode.DROPDOWN
         )
     )
-
-
-def after_field(*, delete: bool = False) -> dict[Any, Any]:
-    """Return a field that leads back without a change. Home Assistant offers only one button in a form."""
-    return {
-        vol.Required(AFTER, default=CONTINUE): selector.SelectSelector(
-            selector.SelectSelectorConfig(
-                options=[CONTINUE, BACK, *([DELETE] if delete else [])],
-                translation_key=AFTER,
-                mode=selector.SelectSelectorMode.LIST,
-            )
-        )
-    }
 
 
 class _EntityOrValue(selector.ChooseSelector):

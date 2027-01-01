@@ -6,7 +6,7 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
-## 0.22.0 (unreleased)
+## 0.22.0 (2027-01-01)
 
 ### Added
 
@@ -20,13 +20,13 @@ So far the versions have only passed simulated tests, not operation with real de
 - The action `ev_charging.clear_target` leaves a target without a value.
 - The switch **Automatic charging** and the sensor **Automatic charging status** of a car with modes. The sensor says what the car waits for.
 - The reason `interval_end` for the end of a session, and `modes` in the record of a session, with the names of the modes that started it.
-- The way back in the forms of a car, a charger and a target. **Change** of a car opens a menu, and nothing is stored until **Save**. Forms with one button have a choice of what to do after submitting: continue, or go back without changes.
+- **Change** of a car and of a charger opens a menu with its steps. They can be opened again with the values entered so far, and nothing is stored until **Save**.
 
 ### Changed
 
 - The lowest target of a car and of a session is 5 % instead of 20 %.
 
-## 0.21.0 (unreleased)
+## 0.21.0 (2027-01-01)
 
 ### Added
 

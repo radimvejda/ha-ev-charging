@@ -178,20 +178,13 @@
               }
             }
           },
-          "data": {
-            "after": "After submitting"
-          },
-          "data_description": {
-            "after": "The form has only one button, so the way back is chosen here."
-          },
           "submit": "Continue"
         },
         "device": {
           "title": "Car and its entities",
           "description": "Only the name is required. Functions without the needed entity are left out. Power or an energy counter is enough for power and energy stored to the battery. The other one is calculated.",
           "data": {
-            "name": "Name",
-            "after": "After submitting"
+            "name": "Name"
           },
           "sections": {
             "battery": {
@@ -294,91 +287,23 @@
               }
             }
           },
-          "data_description": {
-            "after": "The form has only one button, so the way back is chosen here."
-          },
           "submit": "Continue"
         },
         "menu": {
           "title": "Car",
-          "description": "**{name}**. Nothing is stored until you choose Save.",
+          "description": "**{name}**. Nothing is stored until you choose Save.{modes}",
           "menu_options": {
             "device": "Car and its entities",
             "states": "Meaning of states",
             "automatic": "Automatic charging",
             "save": "Save"
-          },
-          "menu_option_descriptions": {
-            "automatic": "{modes}"
           }
         },
         "automatic": {
           "title": "Automatic charging",
-          "description": "Select a mode to change it. When more of them apply, the highest target is used.",
-          "menu_options": {
-            "mode_0": "{name_0}",
-            "mode_1": "{name_1}",
-            "mode_2": "{name_2}",
-            "mode_3": "{name_3}",
-            "mode_4": "{name_4}",
-            "mode_5": "{name_5}",
-            "mode_6": "{name_6}",
-            "mode_7": "{name_7}",
-            "mode_8": "{name_8}",
-            "mode_9": "{name_9}",
-            "add_interval": "+ Add an interval mode",
-            "add_continuous": "+ Add a continuous mode",
-            "menu": "← Back"
-          },
-          "menu_option_descriptions": {
-            "mode_0": "{text_0}",
-            "mode_1": "{text_1}",
-            "mode_2": "{text_2}",
-            "mode_3": "{text_3}",
-            "mode_4": "{text_4}",
-            "mode_5": "{text_5}",
-            "mode_6": "{text_6}",
-            "mode_7": "{text_7}",
-            "mode_8": "{text_8}",
-            "mode_9": "{text_9}"
-          }
-        },
-        "interval": {
-          "title": "Interval mode",
+          "description": "Every mode charges the car by itself. When more of them apply, the highest target is used.",
           "data": {
-            "name": "Name",
-            "days": "Days",
-            "target": "Target charge",
-            "reserve": "Reserve against cycling",
-            "after": "After submitting",
-            "start": "From",
-            "end": "To",
-            "at_end": "When the interval ends before charging"
-          },
-          "data_description": {
-            "start": "Charging is tried at the beginning, after the cable is connected, and then every hour.",
-            "end": "An earlier time than From means the next day.",
-            "days": "The day when the interval begins. None selected means every day.",
-            "target": "The charge to which the car is charged. Select an entity when the target changes, for example one of your targets, or enter a value. While the entity has no value, this mode does not charge.",
-            "reserve": "0 means that the car is charged whenever it is below the target.",
-            "after": "The form has only one button, so the way back is chosen here."
-          },
-          "submit": "Continue"
-        },
-        "continuous": {
-          "title": "Continuous mode",
-          "data": {
-            "name": "Name",
-            "days": "Days",
-            "target": "Target charge",
-            "reserve": "Reserve against cycling",
-            "after": "After submitting"
-          },
-          "data_description": {
-            "days": "None selected means every day.",
-            "target": "The charge to which the car is charged. Select an entity when the target changes, for example one of your targets, or enter a value. While the entity has no value, this mode does not charge.",
-            "reserve": "Charging starts below the target minus the reserve. Example: with the target of 30 % and the reserve of 5 %, the charge is kept between 25 and 30 %.",
-            "after": "The form has only one button, so the way back is chosen here."
+            "modes": "Modes"
           },
           "submit": "Continue"
         }
@@ -399,10 +324,14 @@
         "location_required": "To tell that the car is at home, fill in \"Location\" in \"More\".",
         "interval_required": "Every row needs an interval: either a number or an entity, not both.",
         "interval_entity_value": "The entity with the interval has no valid value. It must be a number with a unit of time or without one, or a time without a date.",
-        "mode_interval_empty": "The interval has to end at another time than it begins.",
-        "mode_target_required": "Select an entity with the target, or enter a value.",
-        "mode_target_entity": "The entity with the target has to be a number from 0 to 100.",
-        "mode_reserve_high": "The reserve has to be lower than the target."
+        "mode_name_required": "Every mode needs a name.",
+        "mode_name_twice": "{mode}: the name is used twice.",
+        "mode_interval_required": "{mode}: enter From and To, or choose a continuous mode.",
+        "mode_interval_empty": "{mode}: the interval has to end at another time than it begins.",
+        "mode_target_required": "{mode}: enter the target, or select an entity with it.",
+        "mode_target_twice": "{mode}: enter the target either as a value, or as an entity.",
+        "mode_target_entity": "{mode}: the entity with the target has to be a number from 0 to 100.",
+        "mode_reserve_high": "{mode}: the reserve has to be lower than the target."
       }
     },
     "charger": {
@@ -577,20 +506,13 @@
               }
             }
           },
-          "data": {
-            "after": "After submitting"
-          },
-          "data_description": {
-            "after": "The form has only one button, so the way back is chosen here."
-          },
           "submit": "Continue"
         },
         "device": {
           "title": "Charger and its entities",
           "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed. One value is enough for power and energy: current power, total kWh or kWh of the session. The others are calculated.",
           "data": {
-            "name": "Name",
-            "after": "After submitting"
+            "name": "Name"
           },
           "sections": {
             "control": {
@@ -688,9 +610,6 @@
               }
             }
           },
-          "data_description": {
-            "after": "The form has only one button, so the way back is chosen here."
-          },
           "submit": "Continue"
         },
         "menu": {
@@ -738,8 +657,7 @@
         "name_exists": "This name is already used.",
         "points_required": "Add at least one day.",
         "point_not_in_month": "One of the days is not in its month.",
-        "point_twice": "The same day is in the list twice.",
-        "target_used": "A mode of a car uses this target. Select another one there first."
+        "point_twice": "The same day is in the list twice."
       },
       "step": {
         "user": {
@@ -809,12 +727,10 @@
           "title": "Fixed value",
           "data": {
             "name": "Name",
-            "value": "Target charge",
-            "after": "After submitting"
+            "value": "Target charge"
           },
           "data_description": {
-            "value": "Leave it empty for no target: modes that use it do not charge. Later it can be changed in its entity, also by an automation.",
-            "after": "The form has only one button, so the way back is chosen here."
+            "value": "Leave it empty for no target: modes that use it do not charge. Later it can be changed in its entity, also by an automation."
           },
           "submit": "Continue"
         },
@@ -823,20 +739,25 @@
           "description": "Add days for which you know the target. Between them the value changes gradually, also over the end of the year. A single day means the same target all year.",
           "data": {
             "name": "Name",
-            "points": "Days and targets",
-            "after": "After submitting"
-          },
-          "data_description": {
-            "after": "The form has only one button, so the way back is chosen here."
+            "points": "Days and targets"
           },
           "submit": "Continue"
         },
         "preview": {
           "title": "Target during the year",
-          "description": "{chart}\n\nToday **{today} %** applies. Values in % in the middle of months:\n\n{table}",
+          "description": "{chart}\n\nToday it is **{today} %**. The values under the months are for the 15th.",
           "menu_options": {
             "keep": "Use",
             "year": "← Back to the days"
+          }
+        },
+        "target": {
+          "title": "Charging target",
+          "description": "**{name}**\n\n{used}",
+          "menu_options": {
+            "edit_target": "Edit",
+            "delete_target": "Delete",
+            "menu": "← Back"
           }
         }
       }
@@ -1000,30 +921,6 @@
         }
       }
     },
-    "days": {
-      "options": {
-        "mon": "Monday",
-        "tue": "Tuesday",
-        "wed": "Wednesday",
-        "thu": "Thursday",
-        "fri": "Friday",
-        "sat": "Saturday",
-        "sun": "Sunday"
-      }
-    },
-    "at_end": {
-      "options": {
-        "finish": "Finish charging to the target",
-        "stop": "Stop charging"
-      }
-    },
-    "after": {
-      "options": {
-        "continue": "Continue with the changes",
-        "back": "← Back without changes",
-        "delete": "Delete"
-      }
-    },
     "month": {
       "options": {
         "1": "January",
@@ -1051,6 +948,50 @@
         },
         "value": {
           "name": "Target charge"
+        }
+      }
+    },
+    "modes": {
+      "fields": {
+        "name": {
+          "name": "Name"
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "Interval = between From and To, for example at night. Continuous = whenever the car is connected, for example to keep the smallest charge."
+        },
+        "start": {
+          "name": "From",
+          "overview_label": "{value}",
+          "description": "Only for an interval. It is tried at the beginning, when the cable is connected, and every hour."
+        },
+        "end": {
+          "name": "To",
+          "overview_label": "to {value}",
+          "description": "Only for an interval. An earlier time than From means the next day."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The days when the mode applies or its interval begins. Empty = every day."
+        },
+        "target": {
+          "name": "Target charge",
+          "overview_label": "target {value}",
+          "description": "The value to which the car is charged. Leave it empty when you select an entity below."
+        },
+        "target_entity": {
+          "name": "Target charge from an entity",
+          "overview_label": "target {value}",
+          "description": "For a target that changes, such as one of your charging targets. While the entity has no value, the mode does not charge."
+        },
+        "reserve": {
+          "name": "Reserve against cycling",
+          "overview_label": "reserve {value}",
+          "description": "Charging starts below the target less the reserve: a target of 30 % and a reserve of 5 % keep 25 to 30 %. Empty = 0 % for an interval, 5 % for a continuous mode."
+        },
+        "at_end": {
+          "name": "When the interval ends before charging",
+          "description": "Only for an interval. Empty = finish up to the target."
         }
       }
     }
@@ -1519,13 +1460,15 @@
     "mode_target": "target {target}",
     "mode_target_now": "{name}, now {value} %",
     "mode_target_none": "{name}, now without a value",
-    "mode_name_interval": "Night",
-    "mode_name_continuous": "Minimum",
     "goals": "Charging targets",
     "goal_none": "no value",
     "goal_fixed": "Fixed value, {value}",
     "goal_year": "By the day of the year, today {value}",
-    "reason_interval_end": "The interval of automatic charging has ended."
+    "reason_interval_end": "The interval of automatic charging has ended.",
+    "goal_used": "A mode of a car uses it, so it cannot be deleted. Select another target there first.",
+    "mode_interval": "Interval",
+    "mode_finish": "Finish up to the target",
+    "mode_stop": "Stop"
   },
   "device": {
     "guest": {

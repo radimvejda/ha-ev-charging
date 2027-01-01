@@ -23,7 +23,7 @@ from homeassistant.util import dt as dt_util
 import probatio as vol
 
 from .const import CONF_GOALS, CONF_MODES, CONF_SETTINGS, DOMAIN, SUBENTRY_CAR, SUBENTRY_GOALS, GoalKind
-from .form_fields import AFTER, BACK, CONF_NAME, DELETE, after_field, number_field
+from .form_fields import CONF_NAME, number_field
 from .modes import COMMON_YEAR, YEAR_DAYS, day_of_year, value_on
 from .preview import async_texts
 
@@ -42,8 +42,8 @@ def chart(points: list[dict[str, Any]]) -> str:
         return top + (100 - value) * 2.2
 
     parts = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="290" font-family="sans-serif" '
-        'font-size="15" fill="#555"><rect width="800" height="290" fill="#fff"/>'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="315" font-family="sans-serif" '
+        'font-size="15" fill="#555"><rect width="800" height="315" fill="#fff"/>'
     ]
     for level in range(0, 101, 25):
         parts.append(
@@ -51,8 +51,11 @@ def chart(points: list[dict[str, Any]]) -> str:
             f'<text x="{left - 8}" y="{y(level) + 5}" text-anchor="end">{level}</text>'
         )
     for month in MONTHS:
+        middle = f"{x(day_of_year(15, month)):.0f}"
         parts.append(
-            f'<text x="{x(day_of_year(15, month)):.0f}" y="278" text-anchor="middle">{month}.</text>'
+            f'<text x="{middle}" y="278" text-anchor="middle">{month}.</text>'
+            f'<text x="{middle}" y="302" text-anchor="middle" fill="#111" font-weight="bold">'
+            f"{value_on(points, 15, month)} %</text>"
         )
     # The line is straight between the entered days, so they and both ends of the year are enough.
     corners = {1: value_on(points, 1, 1), YEAR_DAYS: value_on(points, 31, 12)}
@@ -89,12 +92,8 @@ class GoalFlow(ConfigSubentryFlow):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose the kind of a new target."""
         self._load()
-        return self._kinds()
-
-    def _kinds(self) -> SubentryFlowResult:
         if len(self._goals) >= MOST_GOALS:
             return self.async_abort(reason="too_many_targets")
-        self._goal_id, self._entered = None, {}
         return self.async_show_menu(step_id="user", menu_options=["fixed", "year"])
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -103,9 +102,7 @@ class GoalFlow(ConfigSubentryFlow):
         return await self.async_step_menu()
 
     async def async_step_menu(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
-        """Show all targets, or the kinds when only one is being added."""
-        if self.source != SOURCE_RECONFIGURE:
-            return self._kinds()
+        """Show all targets and offer another one."""
         self._goal_id, self._entered = None, {}
         texts = await async_texts(self.hass, "common")
         placeholders = {}
@@ -124,7 +121,29 @@ class GoalFlow(ConfigSubentryFlow):
     async def _open(self, index: int, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Open a target from the list."""
         self._goal_id = list(self._goals)[index]
-        goal = self._goals[self._goal_id]
+        return await self.async_step_target()
+
+    async def async_step_target(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Offer what can be done with the chosen target."""
+        used = self._used()
+        texts = await async_texts(self.hass, "common")
+        return self.async_show_menu(
+            step_id="target",
+            menu_options=["edit_target", *([] if used else ["delete_target"]), "menu"],
+            description_placeholders={
+                "name": self._goals[self._goal_id or ""][CONF_NAME],
+                "used": texts["goal_used"] if used else "",
+            },
+        )
+
+    async def async_step_delete_target(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Delete the chosen target."""
+        self._goals.pop(self._goal_id or "", None)
+        return await self.async_step_menu()
+
+    async def async_step_edit_target(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Edit the chosen target."""
+        goal = self._goals[self._goal_id or ""]
         self._entered = dict(goal)
         return await (self.async_step_year() if goal["kind"] == GoalKind.YEAR else self.async_step_fixed())
 
@@ -162,18 +181,6 @@ class GoalFlow(ConfigSubentryFlow):
             for mode in subentry.data.get(CONF_SETTINGS, {}).get(CONF_MODES) or []
         )
 
-    async def _after(self, values: dict[str, Any]) -> tuple[SubentryFlowResult | None, dict[str, str]]:
-        """Return the step to which the choice under a form leads, or why it cannot."""
-        after = values.pop(AFTER, None)
-        if after == BACK:
-            return await self.async_step_menu(), {}
-        if after == DELETE and self._goal_id:
-            if self._used():
-                return None, {AFTER: "target_used"}
-            del self._goals[self._goal_id]
-            return await self.async_step_menu(), {}
-        return None, self._name_error(values)
-
     async def _keep(self, kind: GoalKind, values: dict[str, Any]) -> SubentryFlowResult:
         """Put a target into the group; one that is being added is stored at once."""
         self._goals[self._goal_id or uuid4().hex] = {
@@ -204,9 +211,7 @@ class GoalFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             self._entered = values = dict(user_input)
-            result, errors = await self._after(values)
-            if result:
-                return result
+            errors = self._name_error(values)
             if not errors:
                 return await self._keep(GoalKind.FIXED, values)
         elif self._goal_id:
@@ -222,7 +227,6 @@ class GoalFlow(ConfigSubentryFlow):
         schema = {
             vol.Required(CONF_NAME, default=""): selector.TextSelector(),
             **fields,
-            **after_field(delete=self._goal_id is not None),
         }
         return self.async_show_form(
             step_id=step_id,
@@ -256,9 +260,7 @@ class GoalFlow(ConfigSubentryFlow):
                 for point in user_input.get("points") or []
             ]
             self._entered = values = {**user_input, "points": points}
-            result, errors = await self._after(values)
-            if result:
-                return result
+            errors = self._name_error(values)
             if not errors and (error := self._check_points(points)):
                 errors = {"points": error}
             if not errors:
@@ -292,14 +294,11 @@ class GoalFlow(ConfigSubentryFlow):
     async def async_step_preview(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Show the value during the year before it is used."""
         points, today = self._entered["points"], dt_util.now()
-        header = " | ".join(f"{month}." for month in MONTHS)
-        row = " | ".join(str(value_on(points, 15, month)) for month in MONTHS)
         return self.async_show_menu(
             step_id="preview",
             menu_options=["keep", "year"],
             description_placeholders={
                 "chart": f"![{COMMON_YEAR}]({chart(points)})",
-                "table": f"| {header} |\n|{'--:|' * 12}\n| {row} |",
                 "today": str(value_on(points, today.day, today.month)),
             },
         )
