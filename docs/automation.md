@@ -67,10 +67,23 @@ The charger is found by the car: the one it is matched with, otherwise the only 
 |---|---|
 | `start_charging`, `stop_charging` | start and stop |
 | `set_target` | change the target of the running session |
+| `clear_target` | leave a [charging target](how-it-works.md#charging-targets) without a value, so its modes do not charge |
 | `assign_car` | `mode: manual` with a car, `auto` or `guest` |
 | `get_history` | history and summaries |
 
 Events: `ev_charging_session_started`, `ev_charging_session_finished`, `ev_charging_stop_required`.
+
+A session started by automatic charging has `modes` in its record and events, a list of the names of its modes. When it was ended because its interval was over, the reason is `interval_end`.
+
+A [charging target](how-it-works.md#charging-targets) is an ordinary `number`, so an automation changes it by `number.set_value`:
+
+```yaml
+action: number.set_value
+target:
+  entity_id: number.daily_target_target_charge   # depends on the name of the target
+data:
+  value: 60
+```
 
 Your own rules and differently worded notifications belong in packages; there is an example in [English](../packages/ev_charging_example.yaml) and in [Czech](../packages/ev_charging_example_cs.yaml). Use only one of them. Do not turn on the same notifications in both the package and the integration, they would arrive twice.
 

@@ -50,6 +50,9 @@
       },
       "session_charger": {
         "default": "mdi:ev-plug-type2"
+      },
+      "automatic_status": {
+        "default": "mdi:calendar-clock"
       }
     },
     "select": {
@@ -78,6 +81,9 @@
       },
       "session_current": {
         "default": "mdi:current-ac"
+      },
+      "goal": {
+        "default": "mdi:battery-charging-80"
       }
     },
     "button": {
@@ -100,6 +106,9 @@
     "switch": {
       "charging_allowed": {
         "default": "mdi:play-pause"
+      },
+      "automatic_charging": {
+        "default": "mdi:calendar-clock"
       }
     }
   },
@@ -118,6 +127,9 @@
     },
     "get_history": {
       "service": "mdi:history"
+    },
+    "clear_target": {
+      "service": "mdi:battery-off-outline"
     }
   }
 }

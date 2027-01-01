@@ -8,7 +8,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from .conftest import car, charger, fields_of, filled
+from .conftest import car, charger, fields_of, filled, open_form, send
 from .conftest import offered as states_offered
 
 
@@ -51,7 +51,9 @@ def _own(hass, world, identifier):
 
 async def _form(hass, world):
     """Open the form of the car and return its flow with the device it offers."""
-    flow = await world.entry.start_subentry_reconfigure_flow(hass, world.id("ONE"))
+    context = {"source": "reconfigure", "subentry_id": world.id("ONE")}
+    flows = hass.config_entries.subentries
+    flow = await open_form(flows, (world.entry.entry_id, "car"), context=context)
     offered = {
         name: (key.description or {}).get("suggested_value")
         for name, (key, _) in fields_of(flow["data_schema"]).items()
@@ -63,12 +65,11 @@ async def _save(hass, world, flow_id, offered, device_id):
     data = {key: value for key, value in offered.items() if value is not None and key != "source_device"}
     if device_id:
         data["source_device"] = device_id
-    configure = hass.config_entries.subentries.async_configure
-    result = await configure(flow_id, filled("car", **data))
+    result = await send(hass.config_entries.subentries, flow_id, filled("car", **data))
     if result.get("errors"):
         return result["errors"]
     states = states_offered(result["data_schema"])
-    assert (await configure(flow_id, states))["reason"] == "reconfigure_successful"
+    assert (await send(hass.config_entries.subentries, flow_id, states))["reason"] == "reconfigure_successful"
     await world.settle()
     return None
 

@@ -22,22 +22,26 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_GOALS,
     CONF_LIMIT_ENTITY,
     SIGNAL_UPDATE,
     SUBENTRY_CAR,
     SUBENTRY_CHARGER,
+    SUBENTRY_GOALS,
     TICK,
     AssignMode,
     SessionState,
 )
 from .engine.accounting import Accounting
 from .engine.actions import Actions
+from .engine.automatic import Automatic
 from .engine.breaks import Breaks
 from .engine.closing import Closing
 from .engine.commands import Commands
 from .engine.current import Current
 from .engine.faults import Faults
 from .engine.forecast import Forecast
+from .engine.goals import Goals
 from .engine.guests import Guests
 from .engine.leftover import Leftover
 from .engine.lifecycle import Lifecycle
@@ -69,6 +73,9 @@ class ChargingManager:
         self.guest_subentry_id: str | None = None
         self.cars: dict[str, Car] = {}
         self.chargers: dict[str, Charger] = {}
+        # Targets for automatic charging, and the group they are in
+        self.goals_config: dict[str, dict[str, Any]] = {}
+        self.goals_subentry_id: str | None = None
         for subentry in entry.subentries.values():
             if subentry.subentry_type == SUBENTRY_CAR:
                 self.cars[subentry.subentry_id] = Car.from_subentry(subentry)
@@ -77,6 +84,9 @@ class ChargingManager:
                 if not self.guests_allowed:
                     charger = replace(charger, settings={**charger.settings, "allow_unknown": False})
                 self.chargers[charger.id] = charger
+            elif subentry.subentry_type == SUBENTRY_GOALS:
+                self.goals_subentry_id = subentry.subentry_id
+                self.goals_config = dict(subentry.data[CONF_GOALS])
         self.holders = session_holders(self)
         self.store = SessionStore(hass, entry)
         self.charger_rt = {charger_id: ChargerRuntime() for charger_id in self.chargers}
@@ -101,6 +111,8 @@ class ChargingManager:
         self.forecast = Forecast(self)
         self.accounting = Accounting(self)
         self.targets = Targets(self)
+        self.goals = Goals(self)
+        self.automatic = Automatic(self)
         # Control of chargers and cars
         self.current = Current(self)
         self.phases = Phases(self)
@@ -118,6 +130,7 @@ class ChargingManager:
         await self.store.async_load()
         await self.notifier.async_load()
         self.store.prune(set(self.cars), set(self.chargers))
+        self.store.goals = {key: item for key, item in self.store.goals.items() if key in self.goals_config}
         for charger in self.chargers.values():
             if not charger.guest_allowed and self.assign_mode(charger.id) == AssignMode.GUEST:
                 self.store.assignments.pop(charger.id)
@@ -138,6 +151,9 @@ class ChargingManager:
             entity_id
             for device in (*self.cars.values(), *self.chargers.values())
             for entity_id in device.entities.values()
+        }
+        watched |= {
+            mode.target_entity for car in self.cars.values() for mode in car.modes if mode.target_entity
         }
         if entity_id := self.entry.options.get(CONF_LIMIT_ENTITY):
             watched.add(entity_id)
@@ -215,6 +231,8 @@ class ChargingManager:
             self.lifecycle.update(charger_id, now)
             self.commands.follow_car_stop(charger_id, now)
             self.commands.confirm_stop(charger_id, now)
+        for car_id in self.cars:
+            self.automatic.update(car_id, now)
         self.closing.update(now)
         for charger_id in self.chargers:
             self.leftover.remember(charger_id)

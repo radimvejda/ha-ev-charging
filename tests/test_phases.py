@@ -9,7 +9,7 @@ import pytest
 
 from custom_components.ev_charging.states import guess_phases
 
-from .conftest import car, charger, fields_of, filled, offered
+from .conftest import car, charger, fields_of, filled, offered, open_form, send
 
 STATES = {"phases_1": ["1P"], "phases_3": ["3P"]}
 
@@ -184,9 +184,9 @@ async def test_form(hass, world, phases):
     manager = hass.config_entries.subentries
 
     async def submit(**changes):
-        flow = await manager.async_init((world.entry.entry_id, "charger"), context={"source": "user"})
+        flow = await open_form(manager, (world.entry.entry_id, "charger"), context={"source": "user"})
         data = {"name": "New", "switch": "switch.new"} | changes
-        return await manager.async_configure(flow["flow_id"], filled("charger", **data))
+        return await send(manager, flow["flow_id"], filled("charger", **data))
 
     result = await submit(current_limit={"active_choice": "entity"})
     assert result["errors"] == {"supply": "value_required"}
@@ -216,10 +216,10 @@ async def test_form(hass, world, phases):
     assert result["step_id"] == "states"
     assert offered(result["data_schema"]) == {"phases": {"1P": "1", "3P": "3", "auto": "ignored"}}
     empty = {"phases": {"1P": "1", "3P": "ignored", "auto": "ignored"}}
-    result = await manager.async_configure(result["flow_id"], empty)
+    result = await send(manager, result["flow_id"], empty)
     assert result["errors"] == {"base": "phases_required"}
     full = {"phases": {"1P": "1", "3P": "3", "auto": "ignored"}}
-    result = await manager.async_configure(result["flow_id"], full)
+    result = await send(manager, result["flow_id"], full)
     assert result["type"] == "create_entry"
     data = stored("New")
     assert data["entities"]["phases"] == "select.a_phases" and data["states"] == STATES | {
@@ -606,11 +606,11 @@ async def test_two_phases_stored_before(hass, world, phases):
 
     async def form(name):
         context = {"source": "reconfigure", "subentry_id": world.id(name)}
-        return await manager.async_init((world.entry.entry_id, "charger"), context=context)
+        return await open_form(manager, (world.entry.entry_id, "charger"), context=context)
 
     phases_field = fields_of((await form("A"))["data_schema"])["phases"]
     assert phases_field[0].description["suggested_value"] == "3"
     flow = await form("B")
     data = filled("charger", name="B", switch="switch.b", phases="select.a_phases", phases_control=True)
-    flow = await manager.async_configure(flow["flow_id"], data)
+    flow = await send(manager, flow["flow_id"], data)
     assert offered(flow["data_schema"])["phases"] == {"1P": "1", "3P": "3", "auto": "ignored"}

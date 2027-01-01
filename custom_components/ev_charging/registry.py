@@ -49,7 +49,17 @@ def _remove_unused(hass: HomeAssistant, manager: ChargingManager) -> None:
             entity_id := entities.async_get_entity_id("button", DOMAIN, f"{charger.id}_start_guest")
         ):
             entities.async_remove(entity_id)
+    for car in manager.cars.values():
+        for platform, key in (("switch", "automatic_charging"), ("sensor", "automatic_status")):
+            entity_id = entities.async_get_entity_id(platform, DOMAIN, f"{car.id}_{key}")
+            if entity_id and not car.modes:
+                entities.async_remove(entity_id)
     devices = dr.async_get(hass)
+    for goal in er.async_entries_for_config_entry(entities, manager.entry.entry_id):
+        if goal.unique_id.endswith("_goal") and goal.unique_id[:-5] not in manager.goals_config:
+            entities.async_remove(goal.entity_id)
+            if goal.device_id:
+                devices.async_remove_device(goal.device_id)
     if not manager.guests_allowed and (
         device := devices.async_get_device_by_identifier((DOMAIN, GUEST_ID), manager.entry.entry_id)
     ):

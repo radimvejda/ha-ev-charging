@@ -124,6 +124,9 @@ class Session:
     guest: bool = False
     target_soc: float | None = None
     target_energy: float | None = None
+    # Modes of automatic charging for which the session runs, with their targets, and the one that was set
+    automatic: dict[str, float] = field(default_factory=dict)
+    automatic_target: float | None = None
     # Side that started charging, None when it cannot be told
     started_by: Side | None = None
     progress: Progress = field(default_factory=Progress)

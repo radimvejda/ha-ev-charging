@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EVChargingConfigEntry, readings
-from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF
+from .const import CONF_LIMIT_MODE, GUEST_ID, LIMIT_OFF, AutomaticStatus
 from .display import rounded, shown
 from .entity import EVEntity, SessionEntity
 from .holders import Holder, guest_chargers
@@ -230,6 +230,8 @@ async def async_setup_entry(
             CarChargerSensor(manager, car, "car_charger"),
             LastSessionSensor(manager, car, "last_session"),
         ]
+        if car.modes:
+            entities.append(AutomaticStatusSensor(manager, car, "automatic_status"))
         entities.extend(
             TotalSensor(manager, car, description)
             for description in TOTAL_SENSORS
@@ -332,6 +334,31 @@ class CarStatusSensor(EVEntity, SensorEntity):
         if self.device_id_key == GUEST_ID:
             return self.manager.status.of_guest()
         return self.manager.status.of_car(self.device_id_key)
+
+
+class AutomaticStatusSensor(EVEntity, SensorEntity):
+    """What automatic charging of a car does or waits for."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [status.value for status in AutomaticStatus]
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the status."""
+        return self.manager.car_rt[self.device_id_key].automatic_status
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return modes that apply now, with their targets, and when a start is repeated."""
+        now = dt_util.utcnow()
+        return {
+            "modes": {
+                mode.name: self.manager.goals.of_mode(mode)
+                for mode in self.manager.cars[self.device_id_key].modes
+                if mode.window(now)
+            },
+            "next_attempt": self.manager.automatic.next_attempt(self.device_id_key),
+        }
 
 
 class CarChargerSensor(EVEntity, SensorEntity):

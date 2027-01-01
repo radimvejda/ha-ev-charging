@@ -29,6 +29,8 @@ FORMER_STORAGE_VERSION: Final = 2
 
 SUBENTRY_CAR: Final = "car"
 SUBENTRY_CHARGER: Final = "charger"
+# One group with all targets for automatic charging
+SUBENTRY_GOALS: Final = "targets"
 
 # Sent inside Home Assistant after every pass, so that entities show new values
 SIGNAL_UPDATE: Final = "ev_charging_update"
@@ -74,6 +76,9 @@ CONF_LIMIT_INCLUDES_CHARGING: Final = "limit_includes_charging"
 CONF_LIMIT_RESERVE_KW: Final = "limit_reserve_kw"
 CONF_ACTIVITY: Final = "activity"
 CONF_INTERVALS: Final = "intervals"
+# Modes of automatic charging of a car, and targets in their group
+CONF_MODES: Final = "modes"
+CONF_GOALS: Final = "targets"
 
 # Notification options, stored as one group
 CONF_NOTIFY: Final = "notify"
@@ -223,6 +228,15 @@ RESTART_REPORT_AFTER: Final = timedelta(minutes=2)
 RESTART_TIMEOUT: Final = timedelta(minutes=10)
 LIMIT_ENTITY_GRACE: Final = timedelta(seconds=60)
 
+# A start that did not work is repeated, and a car without a known state of charge is asked again.
+AUTOMATIC_RETRY: Final = timedelta(hours=1)
+# How often a connected car is asked only to check a continuous mode
+AUTOMATIC_CHECK: Final = timedelta(hours=6)
+# The longest time to wait for an answer of the car before the start
+AUTOMATIC_WAIT: Final = timedelta(minutes=5)
+# A continuous mode waits for another connection of the cable this long when nothing reports the cable.
+AUTOMATIC_UNSEEN: Final = timedelta(hours=12)
+
 HISTORY_LIMIT: Final = 2000
 # A power cut loses at most this much of a running session.
 SAVE_INTERVAL: Final = timedelta(minutes=5)
@@ -282,6 +296,8 @@ class EndReason(StrEnum):
     CAR_CHANGED = "car_changed"
     CONNECTION_LOST = "connection_lost"
     UNIDENTIFIED = "unidentified"
+    # The interval of automatic charging is over
+    INTERVAL_END = "interval_end"
     START_FAILED = "start_failed"
     FAULT = "fault"
     CAR_FAULT = "car_fault"
@@ -293,6 +309,46 @@ class WaitReason(StrEnum):
     LIMIT = "limit"
     PERMISSION = "permission"
     PHASES = "phases"
+
+
+class ModeKind(StrEnum):
+    """When a mode of automatic charging applies."""
+
+    INTERVAL = "interval"
+    CONTINUOUS = "continuous"
+
+
+class AtEnd(StrEnum):
+    """What happens to charging that still runs at the end of its interval."""
+
+    FINISH = "finish"
+    STOP = "stop"
+
+
+class GoalKind(StrEnum):
+    """How the value of a target for automatic charging is determined."""
+
+    FIXED = "fixed"
+    YEAR = "year"
+
+
+class AutomaticStatus(StrEnum):
+    """What automatic charging of a car does or waits for."""
+
+    OFF = "off"
+    CHARGING = "charging"
+    OTHER_SESSION = "other_session"
+    ASKING = "asking"
+    TARGET_MET = "target_met"
+    NO_TARGET = "no_target"
+    WAITING_TIME = "waiting_time"
+    WAITING_CABLE = "waiting_cable"
+    WAITING_RETRY = "waiting_retry"
+    STOPPED = "stopped"
+    ENDED = "ended"
+    CAR_UNKNOWN = "car_unknown"
+    CHARGER_UNAVAILABLE = "charger_unavailable"
+    FAULT = "fault"
 
 
 class Side(StrEnum):

@@ -8,6 +8,7 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from .const import AutomaticStatus
 from .metering import CounterPower
 from .power import PowerTrace
 
@@ -141,3 +142,9 @@ class CarRuntime:
     # The same, kept to tell charging started by this integration from the one started elsewhere
     start_requested: datetime | None = None
     trace: PowerTrace = field(default_factory=PowerTrace)
+    # Automatic charging: what it does, since when it waits for an answer of the car, whether the car did not
+    # answer the last time, and whether a session is just being started
+    automatic_status: AutomaticStatus | None = None
+    asking_since: datetime | None = None
+    not_answered: bool = False
+    automatic_starting: bool = False

@@ -192,6 +192,8 @@ class Results(Part):
             "car": car.name if car else None,
             "guest": session.guest or bool(charger and self.manager.guests.is_guest(session)),
             "origin": session.origin.value,
+            # Names, because a mode may be changed or removed later
+            "modes": [mode.name for mode in car.modes if mode.id in session.automatic] if car else [],
             "start": (
                 session.progress.began or session.progress.charging_started or session.created
             ).isoformat(),

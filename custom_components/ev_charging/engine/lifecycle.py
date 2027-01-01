@@ -319,6 +319,7 @@ class Lifecycle(Part):
         # First of all, because commands below may be confirmed at once.
         self.store.settling.append(session)
         rt.blocked_since = rt.allowed_since = None
+        self.manager.automatic.session_ended(session, now)
         self.manager.guests.forget_refusal(charger_id)
         # Only the cable tells whether another car has come.
         if (

@@ -15,8 +15,9 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 
-from .const import DOMAIN, SUBENTRY_CAR, SUBENTRY_CHARGER
+from .const import DOMAIN, SUBENTRY_CAR, SUBENTRY_CHARGER, SUBENTRY_GOALS
 from .device_flow import CarFlow, ChargerFlow
+from .goal_flow import GoalFlow
 from .options_flow import EVChargingOptionsFlow
 
 
@@ -43,5 +44,5 @@ class EVChargingConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_supported_subentry_types(
         cls, config_entry: ConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
-        """Cars and chargers are added separately."""
-        return {SUBENTRY_CAR: CarFlow, SUBENTRY_CHARGER: ChargerFlow}
+        """Cars, chargers and targets are added separately."""
+        return {SUBENTRY_CAR: CarFlow, SUBENTRY_CHARGER: ChargerFlow, SUBENTRY_GOALS: GoalFlow}

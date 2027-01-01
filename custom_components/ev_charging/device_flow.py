@@ -1,6 +1,10 @@
 # Copyright (C) 2026 radimvejda
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Forms for adding and changing cars and chargers."""
+"""Forms for adding and changing cars and chargers.
+
+The steps meet in a menu. Nothing is stored until its last item is chosen, so every step can be opened again
+with the values that were entered, and left without a change.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +25,7 @@ from .const import (
     CONF_ACTIVITY,
     CONF_ENTITIES,
     CONF_INTERVALS,
-    CONF_LEGACY_ID,
+    CONF_MODES,
     CONF_PHASES_CONTROL,
     CONF_SETTINGS,
     CONF_SOURCE_DEVICE,
@@ -31,6 +35,8 @@ from .const import (
     Situation,
 )
 from .form_fields import (
+    AFTER,
+    BACK,
     BUTTONS,
     CAPACITY_WHEN_NEW,
     CAR_ENTITIES,
@@ -43,12 +49,14 @@ from .form_fields import (
     DEFAULT_CURRENT,
     GUEST_SETTING,
     REFRESH,
+    after_field,
     intervals_field,
     is_entity,
     when_unset,
 )
 from .form_sections import CAR_SECTIONS, CHARGER_SECTIONS, arrange, flatten, section_errors, section_of
 from .links import is_own, main_device
+from .mode_flow import ModeSteps
 from .models import guests_allowed, interval
 from .preview import async_texts, async_values
 from .state_meanings import StateMeanings
@@ -56,7 +64,7 @@ from .states import CHARGING, COMPLETE, CONNECTED, DISCONNECTED, FAULT, OTHER
 
 
 class DeviceFlow(ConfigSubentryFlow):
-    """Two steps shared by cars and chargers: entities, then meaning of their states."""
+    """Steps shared by cars and chargers: entities, meaning of their states, and a menu that saves them."""
 
     entity_domains: Mapping[str, list[str]]
     settings: Mapping[Any, Any]
@@ -75,23 +83,55 @@ class DeviceFlow(ConfigSubentryFlow):
         self._name = ""
         self._entities: dict[str, str] = {}
         self._settings: dict[str, Any] = {}
+        # What will be stored, None until the first steps of a new device are done
+        self._draft: dict[str, Any] | None = None
+        self._title = ""
+        # Values of the form with entities whose states have not been explained yet
+        self._entered: dict[str, Any] | None = None
+        # Meanings chosen before the user went back, by entity
+        self._meant: dict[tuple[str, str], dict[str, str]] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Add a new device."""
         return await self._step_entities("user", user_input, {})
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
-        """Change an existing device; present values are filled in."""
-        return await self._step_entities("reconfigure", user_input, self._present())
+        """Change an existing device."""
+        subentry = self._get_reconfigure_subentry()
+        self._title, self._draft = subentry.title, dict(subentry.data)
+        return await self.async_step_menu()
+
+    async def async_step_menu(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Offer all steps, and the end."""
+        draft = self._draft or {}
+        self._name, self._entered, self._meant = self._title, None, {}
+        self._entities = dict(draft.get(CONF_ENTITIES, {}))
+        self._settings = dict(draft.get(CONF_SETTINGS, {}))
+        states = ["states"] if self._state_meanings().explained() else []
+        return self.async_show_menu(
+            step_id="menu",
+            menu_options=["device", *states, *self._more_steps(), "save"],
+            description_placeholders={"name": self._title, **self._menu_texts()},
+        )
+
+    def _more_steps(self) -> list[str]:
+        """Return other steps in the menu."""
+        return []
+
+    def _menu_texts(self) -> dict[str, str]:
+        """Return texts for the descriptions in the menu."""
+        return {}
+
+    async def async_step_device(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Change entities and settings; present values are filled in."""
+        if user_input is not None and user_input.get(AFTER) == BACK:
+            return await self.async_step_menu()
+        return await self._step_entities("device", user_input, self._entered or self._present())
 
     def _present(self) -> dict[str, Any]:
         """Return the present values of the form."""
-        subentry = self._get_reconfigure_subentry()
-        current = {
-            CONF_NAME: subentry.title,
-            **subentry.data.get(CONF_ENTITIES, {}),
-            **subentry.data.get(CONF_SETTINGS, {}),
-        }
+        draft = self._draft or {}
+        current = {CONF_NAME: self._title, **draft.get(CONF_ENTITIES, {}), **draft.get(CONF_SETTINGS, {})}
         for key, setting in self.entity_or_value.items():
             if not is_entity(current.get(key)) and current.get(setting):
                 current[key] = current[setting]
@@ -105,7 +145,7 @@ class DeviceFlow(ConfigSubentryFlow):
         chosen = current.get(CONF_SOURCE_DEVICE)
         # An empty value means that the user does not want any.
         if chosen is None or (chosen and main_device(self.hass, chosen) is None):
-            current[CONF_SOURCE_DEVICE] = self._device_of(subentry.data.get(CONF_ENTITIES, {}))
+            current[CONF_SOURCE_DEVICE] = self._device_of(draft.get(CONF_ENTITIES, {}))
         if not current[CONF_SOURCE_DEVICE]:
             del current[CONF_SOURCE_DEVICE]
         return current
@@ -164,28 +204,29 @@ class DeviceFlow(ConfigSubentryFlow):
             else:
                 errors = self._check(user_input) or self._check_source(user_input.get(CONF_SOURCE_DEVICE))
             if not errors:
-                self._name = name
+                self._name, self._entered = name, user_input
                 self._entities = self._selected(user_input)
                 self._settings = {
                     self.entity_or_value.get(str(key), str(key)): user_input[str(key)]
                     for key in self.settings
                     if user_input.get(str(key)) is not None and str(key) not in self._entities
                 }
-                if self.source == SOURCE_RECONFIGURE:
+                old = (self._draft or {}).get(CONF_SETTINGS, {})
+                if self._draft is not None:
                     self._settings.setdefault(CONF_SOURCE_DEVICE, "")
-                if self.source == SOURCE_RECONFIGURE and not guests_allowed(self._get_entry()):
+                # Changed in a step of its own
+                self._settings |= {k: v for k, v in old.items() if k == CONF_MODES}
+                if not guests_allowed(self._get_entry()):
                     # The field is hidden, but the choice comes back together with guests.
-                    old = self._get_reconfigure_subentry().data.get(CONF_SETTINGS, {})
                     self._settings |= {k: v for k, v in old.items() if k == GUEST_SETTING}
-                if self.source == SOURCE_RECONFIGURE and self._unit_unknown():
+                if self._unit_unknown():
                     # It may be in percent, so the capacity it is a share of is kept.
-                    old = self._get_reconfigure_subentry().data.get(CONF_SETTINGS, {})
                     self._settings |= {k: v for k, v in old.items() if k == CAPACITY_WHEN_NEW}
                 if "phases" in self._settings:
                     self._settings["phases"] = int(self._settings["phases"])
                 if self._state_meanings().explained():
                     return await self.async_step_states()
-                return self._save({})
+                return await self._keep({})
         filled = user_input or current
         in_entity = [key for key in self.entity_or_value if is_entity(filled.get(key))]
         schema = {
@@ -208,9 +249,11 @@ class DeviceFlow(ConfigSubentryFlow):
         if "base" in errors:
             expanded.update(self.sections)
         fields = self.add_suggested_values_to_schema(vol.Schema(schema), self._shown(filled)).schema
+        back = after_field() if self._draft is not None else {}
         return self.async_show_form(
             step_id=step_id,
-            data_schema=vol.Schema(arrange(self.sections, fields, expanded)),
+            data_schema=vol.Schema({**arrange(self.sections, fields, expanded), **back}),
+            last_step=False,
             # Each stands before the help of its field, as a paragraph of its own.
             description_placeholders={
                 f"{key}_value": f"{text}\n\n" if text else "" for key, text in values.items()
@@ -275,12 +318,20 @@ class DeviceFlow(ConfigSubentryFlow):
         meanings = self._state_meanings()
         parts = meanings.parts()
         chosen = meanings.suggested(parts)
+        for name, keys in parts.items():
+            chosen[name] |= self._meant.get((name, self._entities[keys[0]]), {})
         if user_input is not None:
+            user_input = dict(user_input)
+            back = user_input.pop(AFTER, None) == BACK
             # Added states are shown first, so that their meaning can be chosen.
-            if not meanings.take(parts, chosen, user_input):
+            added = meanings.take(parts, chosen, user_input)
+            self._meant = {(name, self._entities[keys[0]]): chosen[name] for name, keys in parts.items()}
+            if back:
+                return await (self.async_step_menu() if self._entered is None else self.async_step_device())
+            if not added:
                 states = meanings.stored(parts, chosen)
                 if (error := self._check_states(states)) is None:
-                    return self._save(states)
+                    return await self._keep(states)
                 errors["base"] = error
 
         schema: dict[Any, Any] = {}
@@ -296,31 +347,38 @@ class DeviceFlow(ConfigSubentryFlow):
             schema[vol.Required(name)] = section(fields, {"collapsed": False})
         return self.async_show_form(
             step_id="states",
-            data_schema=vol.Schema(schema),
+            data_schema=vol.Schema({**schema, **after_field()}),
+            last_step=False,
             description_placeholders=placeholders,
             errors=errors,
         )
 
     def _state_meanings(self) -> StateMeanings:
         """Return meanings of states of the entities selected in the first step."""
-        old = self._get_reconfigure_subentry().data if self.source == SOURCE_RECONFIGURE else {}
-        return StateMeanings(self.hass, self.state_keys, self._entities, old)
+        return StateMeanings(self.hass, self.state_keys, self._entities, self._draft or {})
 
-    def _save(self, states: dict[str, Any]) -> SubentryFlowResult:
-        data: dict[str, Any] = {
+    async def _keep(self, states: dict[str, Any]) -> SubentryFlowResult:
+        """Keep both steps for the end and return to the menu."""
+        self._title = self._name
+        self._draft = {
+            **(self._draft or {}),
             CONF_ENTITIES: self._entities,
             CONF_STATES: states,
             CONF_SETTINGS: self._settings,
         }
+        return await self.async_step_menu()
+
+    async def async_step_save(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Store everything."""
+        data = self._draft or {}
         if self.source == SOURCE_RECONFIGURE:
-            subentry = self._get_reconfigure_subentry()
-            if legacy := subentry.data.get(CONF_LEGACY_ID):
-                data[CONF_LEGACY_ID] = legacy
-            return self.async_update_and_abort(self._get_entry(), subentry, title=self._name, data=data)
-        return self.async_create_entry(title=self._name, data=data)
+            return self.async_update_and_abort(
+                self._get_entry(), self._get_reconfigure_subentry(), title=self._title, data=data
+            )
+        return self.async_create_entry(title=self._title, data=data)
 
 
-class CarFlow(DeviceFlow):
+class CarFlow(ModeSteps, DeviceFlow):
     """Add or change a car."""
 
     entity_domains = CAR_ENTITIES

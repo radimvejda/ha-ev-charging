@@ -42,8 +42,9 @@ class Actions(Part):
         target_energy: float | None = None,
         guest: bool = False,
         by_car: bool = False,
+        automatic: dict[str, float] | None = None,
     ) -> None:
-        """Start charging on user's request, by the controls of the charger or of the car."""
+        """Start charging by the controls of the charger or of the car, on user's request or by modes."""
         charger = self.chargers[charger_id]
         now = dt_util.utcnow()
         active = self.sessions.get(charger_id)
@@ -60,7 +61,9 @@ class Actions(Part):
             self.manager.targets.check(starting, target_soc or (100 if target_energy else None))
         if car_id:
             self.manager.matcher.free_car(charger_id, car_id)
-            self.manager.matcher.assign(charger_id, car_id, AssignMode.MANUAL)
+            self.manager.matcher.assign(
+                charger_id, car_id, AssignMode.AUTO if automatic else AssignMode.MANUAL
+            )
         elif guest:
             self.manager.guests.check(charger)
             self.manager.matcher.assign(charger_id, None, AssignMode.GUEST)
@@ -71,10 +74,13 @@ class Actions(Part):
         session = self.manager.lifecycle.create(charger_id, Origin.MANUAL, now)
         session.target_soc = target_soc
         session.target_energy = target_energy
+        if automatic:
+            session.automatic, session.automatic_target = automatic, target_soc
         if by_car and session.car_id and self.cars[session.car_id].has("start_button"):
             session.started_by = Side.CAR
         async_dispatcher_send(self.hass, SIGNAL_UPDATE)
-        if session.car_id:
+        # A start by modes has already waited for the car, and longer.
+        if session.car_id and not automatic:
             await self._wait_for_telemetry(session)
         else:
             self.manager.telemetry.poll_candidates(charger_id, now)

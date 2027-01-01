@@ -4,7 +4,7 @@
 
 import pytest
 
-from .conftest import car, charger, every, fields_of, filled
+from .conftest import car, charger, every, fields_of, filled, open_form, send
 
 
 async def _charging(world, **settings):
@@ -374,10 +374,10 @@ async def test_form(hass, world):
 
     async def submit(*rows, **changes):
         context = {"source": "reconfigure", "subentry_id": world.id("ONE")}
-        flow = await flows.async_init((world.entry.entry_id, "car"), context=context)
+        flow = await open_form(flows, (world.entry.entry_id, "car"), context=context)
         sent = [row | {"situation": NAMES[row["situation"]]} for row in rows]
         data = filled("car", **values | changes, **({"intervals": sent} if rows else {}))
-        result = await flows.async_configure(flow["flow_id"], data)
+        result = await send(flows, flow["flow_id"], data)
         await world.settle()
         errors = result.get("errors")
         return errors or world.manager.cars[world.id("ONE")].settings.get("intervals")
@@ -406,6 +406,6 @@ async def test_form(hass, world):
     del values["force_poll"]
     assert await submit(*every(other=5)) is None
     context = {"source": "reconfigure", "subentry_id": world.id("ONE")}
-    flow = await flows.async_init((world.entry.entry_id, "car"), context=context)
+    flow = await open_form(flows, (world.entry.entry_id, "car"), context=context)
     key, _ = fields_of(flow["data_schema"])["intervals"]
     assert key.description["suggested_value"] == [{"situation": "While charging", "minutes": 5}]

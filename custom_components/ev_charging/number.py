@@ -4,13 +4,18 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import EVChargingConfigEntry
+from .const import DOMAIN
 from .entity import EVEntity, SessionEntity
+from .manager import ChargingManager
 
 
 async def async_setup_entry(
@@ -21,6 +26,10 @@ async def async_setup_entry(
     for car in manager.cars.values():
         if car.has("soc"):
             async_add_entities([TargetSoc(manager, car, "target_soc")], config_subentry_id=car.id)
+    async_add_entities(
+        [Goal(manager, goal_id, config) for goal_id, config in manager.goals_config.items()],
+        config_subentry_id=manager.goals_subentry_id,
+    )
     for charger in manager.chargers.values():
         if charger.controls_current:
             async_add_entities(
@@ -78,7 +87,7 @@ class RequestedCurrent(EVEntity, NumberEntity):
 class TargetSoc(EVEntity, NumberEntity):
     """State of charge at which charging stops; 100 leaves it to the car."""
 
-    _attr_native_min_value = 20
+    _attr_native_min_value = 5
     _attr_native_max_value = 100
     _attr_native_step = 1
     _attr_native_unit_of_measurement = PERCENTAGE
@@ -105,10 +114,42 @@ class TargetSoc(EVEntity, NumberEntity):
         self.manager.targets.async_set_for_car(self.device_id_key, value)
 
 
+class Goal(EVEntity, NumberEntity):
+    """Target for automatic charging. Without a value, modes that use it do not charge."""
+
+    _attr_native_min_value = 5
+    _attr_native_max_value = 100
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_mode = NumberMode.SLIDER
+
+    def __init__(self, manager: ChargingManager, goal_id: str, config: dict[str, Any]) -> None:
+        """Set identity; every target is a device in their common group."""
+        super().__init__(manager, None, "goal")
+        self.device_id_key = goal_id
+        self._attr_unique_id = f"{goal_id}_goal"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, goal_id)}, name=config["name"], entry_type=DeviceEntryType.SERVICE
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the present value."""
+        return self.manager.goals.value(self.device_id_key)
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Change the value."""
+        self.manager.goals.async_set(self.device_id_key, value)
+
+    async def async_clear(self) -> None:
+        """Leave the target without a value."""
+        self.manager.goals.async_set(self.device_id_key, None)
+
+
 class SessionTargetSoc(SessionEntity, NumberEntity):
     """Target of the running session only; the target of the car stays."""
 
-    _attr_native_min_value = 20
+    _attr_native_min_value = 5
     _attr_native_max_value = 100
     _attr_native_step = 1
     _attr_native_unit_of_measurement = PERCENTAGE

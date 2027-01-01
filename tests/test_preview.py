@@ -6,14 +6,14 @@ import pytest
 
 from custom_components.ev_charging.form_fields import CAR_ENTITIES, CHARGER_ENTITIES
 
-from .conftest import car, charger, filled
+from .conftest import car, charger, filled, open_form
 
 
 async def _open(hass, world, kind, name=None):
     context = {"source": "user"}
     if name:
         context = {"source": "reconfigure", "subentry_id": world.id(name)}
-    return await hass.config_entries.subentries.async_init((world.entry.entry_id, kind), context=context)
+    return await open_form(hass.config_entries.subentries, (world.entry.entry_id, kind), context=context)
 
 
 @pytest.mark.parametrize("language", ["en", "cs"])

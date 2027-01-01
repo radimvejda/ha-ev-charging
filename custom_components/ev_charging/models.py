@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import cached_property
 from typing import Any, Self
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
@@ -18,6 +19,7 @@ from .const import (
     CONF_ENTITIES,
     CONF_FAULT_RETAIN,
     CONF_INTERVALS,
+    CONF_MODES,
     CONF_PAUSE_FOR_PHASES,
     CONF_PHASES_CONTROL,
     CONF_SETTINGS,
@@ -29,6 +31,7 @@ from .const import (
     SUBENTRY_CHARGER,
     Situation,
 )
+from .modes import Mode
 
 
 @dataclass(frozen=True)
@@ -128,6 +131,12 @@ class Car(Device):
             )
             for row in self.settings.get(CONF_INTERVALS) or []
         ]
+
+    @cached_property
+    def modes(self) -> list[Mode]:
+        """Return modes of automatic charging; they need to know the state of charge."""
+        rows = self.settings.get(CONF_MODES) or [] if self.has("soc") else []
+        return [Mode.from_stored(row) for row in rows]
 
     def max_amps(self, kw_per_amp: float) -> float | None:
         """Return the highest current the car can take, None when it is not limited."""

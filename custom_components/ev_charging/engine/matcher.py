@@ -51,7 +51,9 @@ class Matcher(Part):
             self.manager.commands.stop_charger(charger_id, now)
         if disconnected:
             self.manager.guests.forget_refusal(charger_id)
-        if self.store.assignments.pop(charger_id, None):
+        if assignment := self.store.assignments.pop(charger_id, None):
+            if assignment.get("car"):
+                self.manager.automatic.unplugged(assignment["car"])
             self.store.save()
 
     def _car_left(self, charger_id: str, now: datetime) -> bool:

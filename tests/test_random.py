@@ -151,7 +151,13 @@ async def test_rules(hass, hass_storage, world, monkeypatch, caplog, seed):
     scenario = Scenario(hass, hass_storage, world, seed)
     world.set("sensor.grid", 15000, unit_of_measurement="W")
     limit = {"limit_mode": "entity", "limit_entity": "sensor.grid"} if seed % 2 else {}
-    await world.setup(car(), car("TWO"), charger(), charger("B"), allow_guest=seed % 3 > 0, **limit)
+    # Automatic charging joins in a half of the scenarios.
+    modes = (
+        [{"id": "m", "name": "M", "kind": "continuous", "target": 90, "reserve": 5}] if seed % 4 > 1 else []
+    )
+    await world.setup(
+        car(modes=modes), car("TWO", modes=modes), charger(), charger("B"), allow_guest=seed % 3 > 0, **limit
+    )
 
     @callback
     def finished(event):

@@ -199,11 +199,11 @@ class World:
         """Let everything finish."""
         await self.hass.async_block_till_done(wait_background_tasks=True)
 
-    async def wait(self, seconds):
-        """Move time in steps of the manager's tick."""
+    async def wait(self, seconds, step=10):
+        """Move time in steps of the manager's tick, or in longer ones when nothing happens meanwhile."""
         while seconds > 0:
-            self.freezer.tick(timedelta(seconds=min(10, seconds)))
-            seconds -= 10
+            self.freezer.tick(timedelta(seconds=min(step, seconds)))
+            seconds -= step
             async_fire_time_changed(self.hass)
             await self.settle()
 
@@ -265,7 +265,24 @@ def offered(schema):
             str(key): key.default() for key in part.schema.schema if not str(key).endswith(("_id", "_add"))
         }
         for name, part in schema.schema.items()
+        if isinstance(part, section)
     }
+
+
+async def open_form(flows, *args, **kwargs):
+    """Open the form with entities; that of an existing device is a step of its menu."""
+    flow = await flows.async_init(*args, **kwargs)
+    if flow["type"] == "menu":
+        flow = await flows.async_configure(flow["flow_id"], {"next_step_id": "device"})
+    return flow
+
+
+async def send(flows, flow_id, data):
+    """Send a form, and store the device once its menu is reached."""
+    result = await flows.async_configure(flow_id, data)
+    if result["type"] == "menu":
+        result = await flows.async_configure(flow_id, {"next_step_id": "save"})
+    return result
 
 
 def nest(sections, values):

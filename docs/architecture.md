@@ -70,6 +70,9 @@ The manager holds the common data and creates the parts. Each part is a class de
 | `leftover` | Chargers that keep reporting charging after the end, what proves new charging |
 | `accounting` | Energy and time of a session |
 | `targets` | Target state of charge |
+| **Automatic charging** | |
+| `automatic` | Modes of cars: where the car is, asking it, starting, following the targets, modes that wait |
+| `goals` | Present values of charging targets |
 | **Control** | |
 | `actions` | Requests of the user: start, stop, allow |
 | `commands` | Calls to entities, repeating a stop until it is confirmed |
@@ -132,7 +135,7 @@ There are two files in `.storage`, by how often they change:
 
 | File | Contents | Written |
 | --- | --- | --- |
-| `ev_charging.state` | running and closing sessions, assignments, targets, counters at rest | 2 seconds after a change, and every 5 minutes while charging |
+| `ev_charging.state` | running and closing sessions, assignments, targets, counters at rest, attempts and waiting modes of automatic charging | 2 seconds after a change, and every 5 minutes while charging |
 | `ev_charging.history` | up to 2000 finished sessions and the totals | when a session is finished |
 
 A power cut may come between the two writes, so **a finished session must be found in at least one of them and counted only once**:
@@ -174,10 +177,12 @@ When more pairs remain possible, nothing is assigned. A wrong car in the history
 | `matching.py`, `power.py` | Which car is at which charger |
 | `limiter.py` | Dividing of the total power |
 | `baseline.py` | The counter of a charger before charging was noticed |
+| `modes.py` | A mode of automatic charging, its interval, and a target by the day of the year |
 | `display.py` | Decimals of shown values |
 | **Forms** | |
 | `config_flow.py` | The first setup, entry points of the other forms |
 | `device_flow.py`, `options_flow.py` | Forms of a car and a charger, common options |
+| `mode_flow.py`, `goal_flow.py` | Forms of modes of automatic charging and of charging targets |
 | `form_fields.py`, `form_sections.py` | Fields and the sections they are in |
 | `preview.py` | Present values of the selected entities |
 | **Entities** | |

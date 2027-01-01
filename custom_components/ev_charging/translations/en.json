@@ -124,13 +124,74 @@
                 "tracker": "{tracker_value}Optional. A car outside the zone of the charger is not assigned automatically. Without a location nothing is checked. The situation \"At home\" is recognized by it too."
               }
             }
-          }
+          },
+          "submit": "Continue"
         },
-        "reconfigure": {
-          "title": "Change",
+        "states": {
+          "title": "Meaning of states",
+          "description": "Choose one meaning for every state.{values}",
+          "sections": {
+            "both": {
+              "name": "Cable and charging: {both_name}",
+              "description": "Present state: {both_state}. Choose what every state means. Charging and complete also mean a connected cable.",
+              "data": {
+                "both_add": "another state",
+                "both_other": "Other states"
+              },
+              "data_description": {
+                "both_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "both_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
+              }
+            },
+            "plugged_in": {
+              "name": "Cable: {plugged_in_name}",
+              "description": "Present state: {plugged_in_state}. Choose what every state says about the cable.",
+              "data": {
+                "plugged_in_add": "another state",
+                "plugged_in_other": "Other states"
+              },
+              "data_description": {
+                "plugged_in_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "plugged_in_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
+              }
+            },
+            "charging": {
+              "name": "Charging: {charging_name}",
+              "description": "Present state: {charging_state}. Choose the state in which charging is running.",
+              "data": {
+                "charging_add": "another state"
+              },
+              "data_description": {
+                "charging_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
+              }
+            },
+            "fault": {
+              "name": "Fault: {fault_name}",
+              "description": "Present state: {fault_state}. Choose the states that mean a fault. Faults of the other entities are not used.",
+              "data": {
+                "fault_add": "another state",
+                "fault_other": "Other states"
+              },
+              "data_description": {
+                "fault_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "fault_other": "What states that are not listed here mean, for example a fault code that has not appeared yet."
+              }
+            }
+          },
+          "data": {
+            "after": "After submitting"
+          },
+          "data_description": {
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
+        },
+        "device": {
+          "title": "Car and its entities",
           "description": "Only the name is required. Functions without the needed entity are left out. Power or an energy counter is enough for power and energy stored to the battery. The other one is calculated.",
           "data": {
-            "name": "Name"
+            "name": "Name",
+            "after": "After submitting"
           },
           "sections": {
             "battery": {
@@ -232,59 +293,94 @@
                 "tracker": "{tracker_value}Optional. A car outside the zone of the charger is not assigned automatically. Without a location nothing is checked. The situation \"At home\" is recognized by it too."
               }
             }
+          },
+          "data_description": {
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
+        },
+        "menu": {
+          "title": "Car",
+          "description": "**{name}**. Nothing is stored until you choose Save.",
+          "menu_options": {
+            "device": "Car and its entities",
+            "states": "Meaning of states",
+            "automatic": "Automatic charging",
+            "save": "Save"
+          },
+          "menu_option_descriptions": {
+            "automatic": "{modes}"
           }
         },
-        "states": {
-          "title": "Meaning of states",
-          "description": "Choose one meaning for every state.{values}",
-          "sections": {
-            "both": {
-              "name": "Cable and charging: {both_name}",
-              "description": "Present state: {both_state}. Choose what every state means. Charging and complete also mean a connected cable.",
-              "data": {
-                "both_add": "another state",
-                "both_other": "Other states"
-              },
-              "data_description": {
-                "both_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
-                "both_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
-              }
-            },
-            "plugged_in": {
-              "name": "Cable: {plugged_in_name}",
-              "description": "Present state: {plugged_in_state}. Choose what every state says about the cable.",
-              "data": {
-                "plugged_in_add": "another state",
-                "plugged_in_other": "Other states"
-              },
-              "data_description": {
-                "plugged_in_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
-                "plugged_in_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
-              }
-            },
-            "charging": {
-              "name": "Charging: {charging_name}",
-              "description": "Present state: {charging_state}. Choose the state in which charging is running.",
-              "data": {
-                "charging_add": "another state"
-              },
-              "data_description": {
-                "charging_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
-              }
-            },
-            "fault": {
-              "name": "Fault: {fault_name}",
-              "description": "Present state: {fault_state}. Choose the states that mean a fault. Faults of the other entities are not used.",
-              "data": {
-                "fault_add": "another state",
-                "fault_other": "Other states"
-              },
-              "data_description": {
-                "fault_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
-                "fault_other": "What states that are not listed here mean, for example a fault code that has not appeared yet."
-              }
-            }
+        "automatic": {
+          "title": "Automatic charging",
+          "description": "Select a mode to change it. When more of them apply, the highest target is used.",
+          "menu_options": {
+            "mode_0": "{name_0}",
+            "mode_1": "{name_1}",
+            "mode_2": "{name_2}",
+            "mode_3": "{name_3}",
+            "mode_4": "{name_4}",
+            "mode_5": "{name_5}",
+            "mode_6": "{name_6}",
+            "mode_7": "{name_7}",
+            "mode_8": "{name_8}",
+            "mode_9": "{name_9}",
+            "add_interval": "+ Add an interval mode",
+            "add_continuous": "+ Add a continuous mode",
+            "menu": "← Back"
+          },
+          "menu_option_descriptions": {
+            "mode_0": "{text_0}",
+            "mode_1": "{text_1}",
+            "mode_2": "{text_2}",
+            "mode_3": "{text_3}",
+            "mode_4": "{text_4}",
+            "mode_5": "{text_5}",
+            "mode_6": "{text_6}",
+            "mode_7": "{text_7}",
+            "mode_8": "{text_8}",
+            "mode_9": "{text_9}"
           }
+        },
+        "interval": {
+          "title": "Interval mode",
+          "data": {
+            "name": "Name",
+            "days": "Days",
+            "target": "Target charge",
+            "reserve": "Reserve against cycling",
+            "after": "After submitting",
+            "start": "From",
+            "end": "To",
+            "at_end": "When the interval ends before charging"
+          },
+          "data_description": {
+            "start": "Charging is tried at the beginning, after the cable is connected, and then every hour.",
+            "end": "An earlier time than From means the next day.",
+            "days": "The day when the interval begins. None selected means every day.",
+            "target": "The charge to which the car is charged. Select an entity when the target changes, for example one of your targets, or enter a value. While the entity has no value, this mode does not charge.",
+            "reserve": "0 means that the car is charged whenever it is below the target.",
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
+        },
+        "continuous": {
+          "title": "Continuous mode",
+          "data": {
+            "name": "Name",
+            "days": "Days",
+            "target": "Target charge",
+            "reserve": "Reserve against cycling",
+            "after": "After submitting"
+          },
+          "data_description": {
+            "days": "None selected means every day.",
+            "target": "The charge to which the car is charged. Select an entity when the target changes, for example one of your targets, or enter a value. While the entity has no value, this mode does not charge.",
+            "reserve": "Charging starts below the target minus the reserve. Example: with the target of 30 % and the reserve of 5 %, the charge is kept between 25 and 30 %.",
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
         }
       },
       "error": {
@@ -302,7 +398,11 @@
         "activity_required": "To tell whether the car is used, fill in \"Driving and use detection\" in \"Cable, charging and use\".",
         "location_required": "To tell that the car is at home, fill in \"Location\" in \"More\".",
         "interval_required": "Every row needs an interval: either a number or an entity, not both.",
-        "interval_entity_value": "The entity with the interval has no valid value. It must be a number with a unit of time or without one, or a time without a date."
+        "interval_entity_value": "The entity with the interval has no valid value. It must be a number with a unit of time or without one, or a time without a date.",
+        "mode_interval_empty": "The interval has to end at another time than it begins.",
+        "mode_target_required": "Select an entity with the target, or enter a value.",
+        "mode_target_entity": "The entity with the target has to be a number from 0 to 100.",
+        "mode_reserve_high": "The reserve has to be lower than the target."
       }
     },
     "charger": {
@@ -413,13 +513,84 @@
                 "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
               }
             }
-          }
+          },
+          "submit": "Continue"
         },
-        "reconfigure": {
-          "title": "Change",
+        "states": {
+          "title": "Meaning of states",
+          "description": "Choose one meaning for every state.{values}",
+          "sections": {
+            "both": {
+              "name": "Cable and charging: {both_name}",
+              "description": "Present state: {both_state}. Choose what every state means. Charging and complete also mean a connected cable.",
+              "data": {
+                "both_add": "another state",
+                "both_other": "Other states"
+              },
+              "data_description": {
+                "both_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "both_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
+              }
+            },
+            "connection": {
+              "name": "Cable: {connection_name}",
+              "description": "Present state: {connection_state}. Choose what every state says about the cable.",
+              "data": {
+                "connection_add": "another state",
+                "connection_other": "Other states"
+              },
+              "data_description": {
+                "connection_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "connection_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
+              }
+            },
+            "state": {
+              "name": "Charging: {state_name}",
+              "description": "Present state: {state_state}. Choose the state in which charging is running.",
+              "data": {
+                "state_add": "another state"
+              },
+              "data_description": {
+                "state_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
+              }
+            },
+            "fault": {
+              "name": "Fault: {fault_name}",
+              "description": "Present state: {fault_state}. Choose the states that mean a fault. Faults of the other entities are not used.",
+              "data": {
+                "fault_add": "another state",
+                "fault_other": "Other states"
+              },
+              "data_description": {
+                "fault_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
+                "fault_other": "What states that are not listed here mean, for example a fault code that has not appeared yet."
+              }
+            },
+            "phases": {
+              "name": "Phases: {phases_name}",
+              "description": "Present state: {phases_state}. Choose what every state means. Leave a state that does not tell the number of phases, such as an automatic mode, without a meaning.",
+              "data": {
+                "phases_add": "another state"
+              },
+              "data_description": {
+                "phases_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
+              }
+            }
+          },
+          "data": {
+            "after": "After submitting"
+          },
+          "data_description": {
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
+        },
+        "device": {
+          "title": "Charger and its entities",
           "description": "Select what the charger provides. At least a switch, charging detection, power or current is needed. One value is enough for power and energy: current power, total kWh or kWh of the session. The others are calculated.",
           "data": {
-            "name": "Name"
+            "name": "Name",
+            "after": "After submitting"
           },
           "sections": {
             "control": {
@@ -516,68 +687,19 @@
                 "response_seconds": "The latest time a change appears in Home Assistant. Matching uses the longer response of the car and the charger."
               }
             }
-          }
+          },
+          "data_description": {
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
         },
-        "states": {
-          "title": "Meaning of states",
-          "description": "Choose one meaning for every state.{values}",
-          "sections": {
-            "both": {
-              "name": "Cable and charging: {both_name}",
-              "description": "Present state: {both_state}. Choose what every state means. Charging and complete also mean a connected cable.",
-              "data": {
-                "both_add": "another state",
-                "both_other": "Other states"
-              },
-              "data_description": {
-                "both_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
-                "both_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
-              }
-            },
-            "connection": {
-              "name": "Cable: {connection_name}",
-              "description": "Present state: {connection_state}. Choose what every state says about the cable.",
-              "data": {
-                "connection_add": "another state",
-                "connection_other": "Other states"
-              },
-              "data_description": {
-                "connection_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
-                "connection_other": "What states that are not listed here mean. \"Says nothing\" keeps the last known state of the cable, so a transitional state does not end the session."
-              }
-            },
-            "state": {
-              "name": "Charging: {state_name}",
-              "description": "Present state: {state_state}. Choose the state in which charging is running.",
-              "data": {
-                "state_add": "another state"
-              },
-              "data_description": {
-                "state_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
-              }
-            },
-            "fault": {
-              "name": "Fault: {fault_name}",
-              "description": "Present state: {fault_state}. Choose the states that mean a fault. Faults of the other entities are not used.",
-              "data": {
-                "fault_add": "another state",
-                "fault_other": "Other states"
-              },
-              "data_description": {
-                "fault_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning.",
-                "fault_other": "What states that are not listed here mean, for example a fault code that has not appeared yet."
-              }
-            },
-            "phases": {
-              "name": "Phases: {phases_name}",
-              "description": "Present state: {phases_state}. Choose what every state means. Leave a state that does not tell the number of phases, such as an automatic mode, without a meaning.",
-              "data": {
-                "phases_add": "another state"
-              },
-              "data_description": {
-                "phases_add": "Type a value that the entity sometimes reports and the list does not have. After submitting it appears here and you choose its meaning."
-              }
-            }
+        "menu": {
+          "title": "Charger",
+          "description": "**{name}**. Nothing is stored until you choose Save.",
+          "menu_options": {
+            "device": "Charger and its entities",
+            "states": "Meaning of states",
+            "save": "Save"
           }
         }
       },
@@ -600,6 +722,124 @@
         "user": "The guest is created by the integration according to its main settings"
       },
       "step": {}
+    },
+    "targets": {
+      "entry_type": "Targets for automatic charging",
+      "initiate_flow": {
+        "user": "Add charging target",
+        "reconfigure": "Change"
+      },
+      "abort": {
+        "target_added": "The target was added to the group of charging targets.",
+        "too_many_targets": "There can be at most 20 targets."
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "name_exists": "This name is already used.",
+        "points_required": "Add at least one day.",
+        "point_not_in_month": "One of the days is not in its month.",
+        "point_twice": "The same day is in the list twice.",
+        "target_used": "A mode of a car uses this target. Select another one there first."
+      },
+      "step": {
+        "user": {
+          "title": "Add target",
+          "description": "The target can be used in modes of automatic charging of any car.",
+          "menu_options": {
+            "fixed": "Fixed value",
+            "year": "By the day of the year"
+          },
+          "menu_option_descriptions": {
+            "fixed": "You or an automation change it",
+            "year": "Changes gradually between entered days"
+          }
+        },
+        "menu": {
+          "title": "Charging targets",
+          "description": "Nothing is stored until you choose Save.",
+          "menu_options": {
+            "target_0": "{name_0}",
+            "target_1": "{name_1}",
+            "target_2": "{name_2}",
+            "target_3": "{name_3}",
+            "target_4": "{name_4}",
+            "target_5": "{name_5}",
+            "target_6": "{name_6}",
+            "target_7": "{name_7}",
+            "target_8": "{name_8}",
+            "target_9": "{name_9}",
+            "target_10": "{name_10}",
+            "target_11": "{name_11}",
+            "target_12": "{name_12}",
+            "target_13": "{name_13}",
+            "target_14": "{name_14}",
+            "target_15": "{name_15}",
+            "target_16": "{name_16}",
+            "target_17": "{name_17}",
+            "target_18": "{name_18}",
+            "target_19": "{name_19}",
+            "fixed": "+ Add a fixed value",
+            "year": "+ Add a target by the day of the year",
+            "save": "Save"
+          },
+          "menu_option_descriptions": {
+            "target_0": "{text_0}",
+            "target_1": "{text_1}",
+            "target_2": "{text_2}",
+            "target_3": "{text_3}",
+            "target_4": "{text_4}",
+            "target_5": "{text_5}",
+            "target_6": "{text_6}",
+            "target_7": "{text_7}",
+            "target_8": "{text_8}",
+            "target_9": "{text_9}",
+            "target_10": "{text_10}",
+            "target_11": "{text_11}",
+            "target_12": "{text_12}",
+            "target_13": "{text_13}",
+            "target_14": "{text_14}",
+            "target_15": "{text_15}",
+            "target_16": "{text_16}",
+            "target_17": "{text_17}",
+            "target_18": "{text_18}",
+            "target_19": "{text_19}"
+          }
+        },
+        "fixed": {
+          "title": "Fixed value",
+          "data": {
+            "name": "Name",
+            "value": "Target charge",
+            "after": "After submitting"
+          },
+          "data_description": {
+            "value": "Leave it empty for no target: modes that use it do not charge. Later it can be changed in its entity, also by an automation.",
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
+        },
+        "year": {
+          "title": "Target by the day of the year",
+          "description": "Add days for which you know the target. Between them the value changes gradually, also over the end of the year. A single day means the same target all year.",
+          "data": {
+            "name": "Name",
+            "points": "Days and targets",
+            "after": "After submitting"
+          },
+          "data_description": {
+            "after": "The form has only one button, so the way back is chosen here."
+          },
+          "submit": "Continue"
+        },
+        "preview": {
+          "title": "Target during the year",
+          "description": "{chart}\n\nToday **{today} %** applies. Values in % in the middle of months:\n\n{table}",
+          "menu_options": {
+            "keep": "Use",
+            "year": "← Back to the days"
+          }
+        }
+      }
     }
   },
   "options": {
@@ -759,6 +999,60 @@
           "description": "Only for the situation \"Own entity\". It applies while the entity is on."
         }
       }
+    },
+    "days": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "at_end": {
+      "options": {
+        "finish": "Finish charging to the target",
+        "stop": "Stop charging"
+      }
+    },
+    "after": {
+      "options": {
+        "continue": "Continue with the changes",
+        "back": "← Back without changes",
+        "delete": "Delete"
+      }
+    },
+    "month": {
+      "options": {
+        "1": "January",
+        "2": "February",
+        "3": "March",
+        "4": "April",
+        "5": "May",
+        "6": "June",
+        "7": "July",
+        "8": "August",
+        "9": "September",
+        "10": "October",
+        "11": "November",
+        "12": "December"
+      }
+    },
+    "points": {
+      "fields": {
+        "day": {
+          "name": "Day",
+          "overview_label": "{value}"
+        },
+        "month": {
+          "name": "Month"
+        },
+        "value": {
+          "name": "Target charge"
+        }
+      }
     }
   },
   "entity": {
@@ -796,6 +1090,9 @@
       },
       "session_current": {
         "name": "Requested current"
+      },
+      "goal": {
+        "name": "Target charge"
       }
     },
     "select": {
@@ -830,6 +1127,9 @@
     "switch": {
       "charging_allowed": {
         "name": "Charging allowed"
+      },
+      "automatic_charging": {
+        "name": "Automatic charging"
       }
     },
     "sensor": {
@@ -943,6 +1243,33 @@
       },
       "session_charger": {
         "name": "Charger"
+      },
+      "automatic_status": {
+        "name": "Automatic charging status",
+        "state": {
+          "off": "Off",
+          "charging": "Charging",
+          "other_session": "Another session is running",
+          "asking": "Checking the car",
+          "target_met": "Target met",
+          "no_target": "No target",
+          "waiting_time": "Waiting for its time",
+          "waiting_cable": "Waiting for the cable",
+          "waiting_retry": "Waiting for another attempt",
+          "stopped": "Stopped by hand",
+          "ended": "Charging ended early",
+          "car_unknown": "The car at the charger is not recognized",
+          "charger_unavailable": "The charger is unavailable",
+          "fault": "Fault"
+        },
+        "state_attributes": {
+          "modes": {
+            "name": "Modes that apply now"
+          },
+          "next_attempt": {
+            "name": "Next attempt"
+          }
+        }
       }
     }
   },
@@ -1125,6 +1452,10 @@
           "description": "The summary always covers all matching sessions."
         }
       }
+    },
+    "clear_target": {
+      "name": "Clear charging target",
+      "description": "Leaves a target for automatic charging without a value, so modes that use it do not charge. A target by the day of the year gets its value back at midnight."
     }
   },
   "common": {
@@ -1174,7 +1505,27 @@
     "start_recognizing": "Charging has started at {charger}. The car is not recognized yet; charging is stopped unless one is assigned.",
     "refused": "Charging was started again at {charger}. The car is not known and guests are not allowed, so it is being stopped at once.",
     "fault_held": "It is retained until you clear it, disconnect the cable, or the device disappears and comes back.",
-    "fault_past": "The fault ended when the device disappeared and came back."
+    "fault_past": "The fault ended when the device disappeared and came back.",
+    "day_mon": "Mon",
+    "day_tue": "Tue",
+    "day_wed": "Wed",
+    "day_thu": "Thu",
+    "day_fri": "Fri",
+    "day_sat": "Sat",
+    "day_sun": "Sun",
+    "every_day": "every day",
+    "mode_continuous": "Continuous",
+    "mode_reserve": "Reserve {value} %",
+    "mode_target": "target {target}",
+    "mode_target_now": "{name}, now {value} %",
+    "mode_target_none": "{name}, now without a value",
+    "mode_name_interval": "Night",
+    "mode_name_continuous": "Minimum",
+    "goals": "Charging targets",
+    "goal_none": "no value",
+    "goal_fixed": "Fixed value, {value}",
+    "goal_year": "By the day of the year, today {value}",
+    "reason_interval_end": "The interval of automatic charging has ended."
   },
   "device": {
     "guest": {

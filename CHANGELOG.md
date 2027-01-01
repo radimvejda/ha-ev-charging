@@ -6,6 +6,26 @@ The section `### Since the last full version` is a short summary for a full rele
 
 So far the versions have only passed simulated tests, not operation with real devices.
 
+## 0.22.0 (unreleased)
+
+### Added
+
+- **Automatic charging** of a car. Modes are added in **Change** at the car:
+  - an interval, such as 00:00 to 06:00 on weekdays, for example for a cheap night tariff. Charging is tried at the beginning, when the cable is connected, and every hour,
+  - a continuous mode, which keeps the smallest state of charge whenever the car is connected.
+
+  Every mode has its days, a target as a value or an entity, and a reserve that prevents small top-ups. An interval also says whether charging is finished or stopped at its end. When more modes apply, the highest target is used.
+- Old data of a car do not prevent an attempt. The car is asked first, and when it does not answer within its response time, at most 5 minutes, charging starts if the cable may be connected to the charger.
+- **Charging targets**, entities that modes of any car can use: a fixed value, or a value by the day of the year. For the second one, a few days and their values are enough; the days between them are calculated and shown in a chart. A target changed by hand or by an automation is used at once. Without a value, its modes do not charge.
+- The action `ev_charging.clear_target` leaves a target without a value.
+- The switch **Automatic charging** and the sensor **Automatic charging status** of a car with modes. The sensor says what the car waits for.
+- The reason `interval_end` for the end of a session, and `modes` in the record of a session, with the names of the modes that started it.
+- The way back in the forms of a car, a charger and a target. **Change** of a car opens a menu, and nothing is stored until **Save**. Forms with one button have a choice of what to do after submitting: continue, or go back without changes.
+
+### Changed
+
+- The lowest target of a car and of a session is 5 % instead of 20 %.
+
 ## 0.21.0 (unreleased)
 
 ### Added

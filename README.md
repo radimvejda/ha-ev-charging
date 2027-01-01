@@ -41,6 +41,7 @@ Settings and history from 0.1 and 0.2 are converted. Then open **Change** at eve
 
 - **Charging sessions:** finds out which car is at which charger, also when charging was started elsewhere, and follows it to the end. See [How it works](docs/how-it-works.md).
 - **Targets:** stops charging at a state of charge or after an amount of energy.
+- **Automatic charging:** in intervals, such as at night, or to keep the smallest state of charge, with targets that can change during the year. See [Automatic charging](docs/how-it-works.md#automatic-charging).
 - **Energy:** from the charger and to the battery, with the efficiency, estimated end, history and totals by car and charger.
 - **Total power:** divides a [limited power](docs/how-it-works.md#limiter-of-total-power) between chargers.
 - **Guests:** charges a car that is not configured, or refuses it. See [Guests](docs/how-it-works.md#guests).
@@ -51,7 +52,7 @@ Settings and history from 0.1 and 0.2 are converted. Then open **Change** at eve
 | | |
 |---|---|
 | [Assigning entities](docs/entities.md) | which entities a car and a charger need, the meaning of their states, what happens when one is missing |
-| [How it works](docs/how-it-works.md) | devices, matching, start and end, energy, faults, limits of the car and of total power |
+| [How it works](docs/how-it-works.md) | devices, matching, start and end, automatic charging, energy, faults, limits of the car and of total power |
 | [Notifications, history and automation](docs/automation.md) | notifications, statistics, actions, events and control from outside |
 | [Architecture](docs/architecture.md) | how the integration is built and how it decides, for developers |
 | [Development](docs/development.md) | tests, where to change what, and releases |

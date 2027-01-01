@@ -26,6 +26,9 @@ from .const import (
 )
 
 CONF_NAME = "name"
+# What to do after a form is sent
+AFTER = "after"
+CONTINUE, BACK, DELETE = "continue", "back", "delete"
 GUEST_SETTING = "allow_unknown"
 BUTTONS = ["button", "input_button", "script"]
 # Some devices start to send live data when a switch is turned on.
@@ -82,6 +85,19 @@ def choice_field(options: list[str], key: str) -> selector.SelectSelector:
     )
 
 
+def after_field(*, delete: bool = False) -> dict[Any, Any]:
+    """Return a field that leads back without a change. Home Assistant offers only one button in a form."""
+    return {
+        vol.Required(AFTER, default=CONTINUE): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[CONTINUE, BACK, *([DELETE] if delete else [])],
+                translation_key=AFTER,
+                mode=selector.SelectSelectorMode.LIST,
+            )
+        )
+    }
+
+
 class _EntityOrValue(selector.ChooseSelector):
     """An entity, or an entered value, in one field."""
 
@@ -100,7 +116,7 @@ class _EntityOrValue(selector.ChooseSelector):
         return super().__call__(data)
 
 
-def _entity_or(domains: list[str], value: selector.Selector) -> _EntityOrValue:
+def entity_or(domains: list[str], value: selector.Selector) -> _EntityOrValue:
     """Return a field for an entity, or for a value entered in another field."""
     return _EntityOrValue(
         selector.ChooseSelectorConfig(
@@ -198,7 +214,7 @@ CAR_SETTINGS: dict[Any, Any] = {
     OptionalField(
         CONF_INTERVALS, visible={"field": "force_poll", "operator": ConditionOperator.EXISTS}
     ): intervals_field([]),
-    vol.Optional("battery_capacity"): _entity_or(
+    vol.Optional("battery_capacity"): entity_or(
         CAR_ENTITIES["battery_capacity"], number_field(1, 250, 0.1, "kWh")
     ),
     vol.Optional(CAPACITY_WHEN_NEW): number_field(1, 250, 0.1, "kWh"),
@@ -212,11 +228,11 @@ CAR_SETTINGS: dict[Any, Any] = {
 }
 CHARGER_SETTINGS: dict[Any, Any] = {
     RETAIN: selector.BooleanSelector(),
-    vol.Required("current_limit", default=DEFAULT_CURRENT): _entity_or(
+    vol.Required("current_limit", default=DEFAULT_CURRENT): entity_or(
         CHARGER_ENTITIES["current_limit"], number_field(6, 80, 1, "A")
     ),
     vol.Required(CONF_CURRENT_CONTROL, default=False): selector.BooleanSelector(),
-    vol.Required("phases", default="3"): _entity_or(
+    vol.Required("phases", default="3"): entity_or(
         CHARGER_ENTITIES["phases"], choice_field(CHARGER_PHASE_COUNTS, "phases")
     ),
     vol.Required(CONF_PHASES_CONTROL, default=False): selector.BooleanSelector(),

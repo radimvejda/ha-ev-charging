@@ -49,6 +49,11 @@ assign_car:
             - auto
             - guest
     car: *car
+clear_target:
+  target:
+    entity:
+      integration: ev_charging
+      domain: number
 get_history:
   fields:
     car: *car

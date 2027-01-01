@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import service
 from homeassistant.util import dt as dt_util
 import probatio as vol
 
@@ -149,6 +150,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 vol.Optional("car"): cv.string,
             }
         ),
+    )
+    service.async_register_platform_entity_service(
+        hass, DOMAIN, "clear_target", entity_domain="number", func="async_clear", schema=None
     )
     register(
         DOMAIN,

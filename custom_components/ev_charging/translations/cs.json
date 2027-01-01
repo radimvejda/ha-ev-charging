@@ -124,13 +124,74 @@
                 "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje. Podle polohy se pozná i situace „Doma“."
               }
             }
-          }
+          },
+          "submit": "Pokračovat"
         },
-        "reconfigure": {
-          "title": "Upravit",
+        "states": {
+          "title": "Význam stavů",
+          "description": "Každému stavu vyber jeden význam.{values}",
+          "sections": {
+            "both": {
+              "name": "Kabel a nabíjení: {both_name}",
+              "description": "Aktuální stav: {both_state}. Vyber, co který stav znamená. Nabíjení a dokončeno znamenají i připojený kabel.",
+              "data": {
+                "both_add": "další stav",
+                "both_other": "Ostatní stavy"
+              },
+              "data_description": {
+                "both_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
+                "both_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
+              }
+            },
+            "plugged_in": {
+              "name": "Kabel: {plugged_in_name}",
+              "description": "Aktuální stav: {plugged_in_state}. Vyber, co který stav říká o kabelu.",
+              "data": {
+                "plugged_in_add": "další stav",
+                "plugged_in_other": "Ostatní stavy"
+              },
+              "data_description": {
+                "plugged_in_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
+                "plugged_in_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
+              }
+            },
+            "charging": {
+              "name": "Nabíjení: {charging_name}",
+              "description": "Aktuální stav: {charging_state}. Vyber, při kterém stavu nabíjení probíhá.",
+              "data": {
+                "charging_add": "další stav"
+              },
+              "data_description": {
+                "charging_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam."
+              }
+            },
+            "fault": {
+              "name": "Chyba: {fault_name}",
+              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu. Chyby z ostatních entit se nepoužijí.",
+              "data": {
+                "fault_add": "další stav",
+                "fault_other": "Ostatní stavy"
+              },
+              "data_description": {
+                "fault_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
+                "fault_other": "Co znamenají stavy, které tu nejsou uvedené, například kód chyby, který se ještě neobjevil."
+              }
+            }
+          },
+          "data": {
+            "after": "Po odeslání"
+          },
+          "data_description": {
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
+        },
+        "device": {
+          "title": "Vozidlo a jeho entity",
           "description": "Povinný je jen název. Funkce, pro které chybí entita, se vynechají. Na výkon a energii do baterie stačí výkon, nebo čítač energie. Druhá hodnota se dopočítá.",
           "data": {
-            "name": "Název"
+            "name": "Název",
+            "after": "Po odeslání"
           },
           "sections": {
             "battery": {
@@ -232,59 +293,94 @@
                 "tracker": "{tracker_value}Nepovinné. Vozidlo mimo zónu nabíječky se automaticky nepřiřadí. Bez polohy se nic nekontroluje. Podle polohy se pozná i situace „Doma“."
               }
             }
+          },
+          "data_description": {
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
+        },
+        "menu": {
+          "title": "Vozidlo",
+          "description": "**{name}**. Změny se uloží až volbou Uložit.",
+          "menu_options": {
+            "device": "Vozidlo a jeho entity",
+            "states": "Význam stavů",
+            "automatic": "Automatické nabíjení",
+            "save": "Uložit"
+          },
+          "menu_option_descriptions": {
+            "automatic": "{modes}"
           }
         },
-        "states": {
-          "title": "Význam stavů",
-          "description": "Každému stavu vyber jeden význam.{values}",
-          "sections": {
-            "both": {
-              "name": "Kabel a nabíjení: {both_name}",
-              "description": "Aktuální stav: {both_state}. Vyber, co který stav znamená. Nabíjení a dokončeno znamenají i připojený kabel.",
-              "data": {
-                "both_add": "další stav",
-                "both_other": "Ostatní stavy"
-              },
-              "data_description": {
-                "both_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
-                "both_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
-              }
-            },
-            "plugged_in": {
-              "name": "Kabel: {plugged_in_name}",
-              "description": "Aktuální stav: {plugged_in_state}. Vyber, co který stav říká o kabelu.",
-              "data": {
-                "plugged_in_add": "další stav",
-                "plugged_in_other": "Ostatní stavy"
-              },
-              "data_description": {
-                "plugged_in_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
-                "plugged_in_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
-              }
-            },
-            "charging": {
-              "name": "Nabíjení: {charging_name}",
-              "description": "Aktuální stav: {charging_state}. Vyber, při kterém stavu nabíjení probíhá.",
-              "data": {
-                "charging_add": "další stav"
-              },
-              "data_description": {
-                "charging_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam."
-              }
-            },
-            "fault": {
-              "name": "Chyba: {fault_name}",
-              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu. Chyby z ostatních entit se nepoužijí.",
-              "data": {
-                "fault_add": "další stav",
-                "fault_other": "Ostatní stavy"
-              },
-              "data_description": {
-                "fault_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
-                "fault_other": "Co znamenají stavy, které tu nejsou uvedené, například kód chyby, který se ještě neobjevil."
-              }
-            }
+        "automatic": {
+          "title": "Automatické nabíjení",
+          "description": "Režim upravíš kliknutím. Když jich platí víc naráz, nabíjí se na nejvyšší cíl.",
+          "menu_options": {
+            "mode_0": "{name_0}",
+            "mode_1": "{name_1}",
+            "mode_2": "{name_2}",
+            "mode_3": "{name_3}",
+            "mode_4": "{name_4}",
+            "mode_5": "{name_5}",
+            "mode_6": "{name_6}",
+            "mode_7": "{name_7}",
+            "mode_8": "{name_8}",
+            "mode_9": "{name_9}",
+            "add_interval": "+ Přidat časový režim",
+            "add_continuous": "+ Přidat průběžný režim",
+            "menu": "← Zpět"
+          },
+          "menu_option_descriptions": {
+            "mode_0": "{text_0}",
+            "mode_1": "{text_1}",
+            "mode_2": "{text_2}",
+            "mode_3": "{text_3}",
+            "mode_4": "{text_4}",
+            "mode_5": "{text_5}",
+            "mode_6": "{text_6}",
+            "mode_7": "{text_7}",
+            "mode_8": "{text_8}",
+            "mode_9": "{text_9}"
           }
+        },
+        "interval": {
+          "title": "Časový režim",
+          "data": {
+            "name": "Název",
+            "days": "Dny",
+            "target": "Cílové SOC",
+            "reserve": "Rezerva proti cyklování",
+            "after": "Po odeslání",
+            "start": "Od",
+            "end": "Do",
+            "at_end": "Když interval skončí dřív než nabíjení"
+          },
+          "data_description": {
+            "start": "Zkusí se na začátku, po připojení kabelu a pak každou hodinu.",
+            "end": "Dřívější čas než Od znamená následující den.",
+            "days": "Den, kdy interval začíná. Nevyplněno = každý den.",
+            "target": "Hodnota, na kterou se auto nabije. Když se cíl mění, vyber entitu, třeba některý ze svých cílů nabití, jinak zadej číslo. Dokud entita nemá hodnotu, režim nespíná.",
+            "reserve": "0 = nabíjí se vždy, když je SOC pod cílem.",
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
+        },
+        "continuous": {
+          "title": "Průběžný režim",
+          "data": {
+            "name": "Název",
+            "days": "Dny",
+            "target": "Cílové SOC",
+            "reserve": "Rezerva proti cyklování",
+            "after": "Po odeslání"
+          },
+          "data_description": {
+            "days": "Nevyplněno = každý den.",
+            "target": "Hodnota, na kterou se auto nabije. Když se cíl mění, vyber entitu, třeba některý ze svých cílů nabití, jinak zadej číslo. Dokud entita nemá hodnotu, režim nespíná.",
+            "reserve": "Nabíjení se spustí pod hodnotou cíl − rezerva. Příklad: cíl 30 % a rezerva 5 % drží SOC mezi 25 a 30 %.",
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
         }
       },
       "error": {
@@ -302,7 +398,11 @@
         "activity_required": "Aby šlo poznat, jestli se vozidlo používá, vyplň „Detekce jízdy a používání“ v části „Kabel, nabíjení a používání“.",
         "location_required": "Aby šlo poznat, že je vozidlo doma, vyplň „Poloha“ v části „Další nastavení“.",
         "interval_required": "Každý řádek potřebuje interval: buď číslo, nebo entitu, ne obojí.",
-        "interval_entity_value": "Entita s intervalem nemá platnou hodnotu. Musí to být číslo v jednotce času nebo bez jednotky, nebo čas bez data."
+        "interval_entity_value": "Entita s intervalem nemá platnou hodnotu. Musí to být číslo v jednotce času nebo bez jednotky, nebo čas bez data.",
+        "mode_interval_empty": "Interval musí končit v jiný čas, než začíná.",
+        "mode_target_required": "Vyber entitu s cílem, nebo zadej hodnotu.",
+        "mode_target_entity": "Entita s cílem musí být číslo od 0 do 100.",
+        "mode_reserve_high": "Rezerva musí být menší než cíl."
       }
     },
     "charger": {
@@ -413,13 +513,84 @@
                 "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
               }
             }
-          }
+          },
+          "submit": "Pokračovat"
         },
-        "reconfigure": {
-          "title": "Upravit",
+        "states": {
+          "title": "Význam stavů",
+          "description": "Každému stavu vyber jeden význam.{values}",
+          "sections": {
+            "both": {
+              "name": "Kabel a nabíjení: {both_name}",
+              "description": "Aktuální stav: {both_state}. Vyber, co který stav znamená. Nabíjení a dokončeno znamenají i připojený kabel.",
+              "data": {
+                "both_add": "další stav",
+                "both_other": "Ostatní stavy"
+              },
+              "data_description": {
+                "both_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
+                "both_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
+              }
+            },
+            "connection": {
+              "name": "Kabel: {connection_name}",
+              "description": "Aktuální stav: {connection_state}. Vyber, co který stav říká o kabelu.",
+              "data": {
+                "connection_add": "další stav",
+                "connection_other": "Ostatní stavy"
+              },
+              "data_description": {
+                "connection_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
+                "connection_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
+              }
+            },
+            "state": {
+              "name": "Nabíjení: {state_name}",
+              "description": "Aktuální stav: {state_state}. Vyber, při kterém stavu nabíjení probíhá.",
+              "data": {
+                "state_add": "další stav"
+              },
+              "data_description": {
+                "state_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam."
+              }
+            },
+            "fault": {
+              "name": "Chyba: {fault_name}",
+              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu. Chyby z ostatních entit se nepoužijí.",
+              "data": {
+                "fault_add": "další stav",
+                "fault_other": "Ostatní stavy"
+              },
+              "data_description": {
+                "fault_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
+                "fault_other": "Co znamenají stavy, které tu nejsou uvedené, například kód chyby, který se ještě neobjevil."
+              }
+            },
+            "phases": {
+              "name": "Fáze: {phases_name}",
+              "description": "Aktuální stav: {phases_state}. Vyber, co který stav znamená. Stav, ze kterého počet fází nepoznáš, například automatický režim, nech bez významu.",
+              "data": {
+                "phases_add": "další stav"
+              },
+              "data_description": {
+                "phases_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam."
+              }
+            }
+          },
+          "data": {
+            "after": "Po odeslání"
+          },
+          "data_description": {
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
+        },
+        "device": {
+          "title": "Nabíječka a její entity",
           "description": "Vyber, co nabíječka poskytuje. Potřeba je alespoň spínač, detekce nabíjení, výkon nebo proud. Na výkon a energii stačí jedna hodnota: okamžitý výkon, celkové kWh, nebo kWh za relaci. Ostatní se dopočítá.",
           "data": {
-            "name": "Název"
+            "name": "Název",
+            "after": "Po odeslání"
           },
           "sections": {
             "control": {
@@ -516,68 +687,19 @@
                 "response_seconds": "Za jak dlouho se změna nejpozději objeví v Home Assistantu. Při párování platí delší z odezev vozidla a nabíječky."
               }
             }
-          }
+          },
+          "data_description": {
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
         },
-        "states": {
-          "title": "Význam stavů",
-          "description": "Každému stavu vyber jeden význam.{values}",
-          "sections": {
-            "both": {
-              "name": "Kabel a nabíjení: {both_name}",
-              "description": "Aktuální stav: {both_state}. Vyber, co který stav znamená. Nabíjení a dokončeno znamenají i připojený kabel.",
-              "data": {
-                "both_add": "další stav",
-                "both_other": "Ostatní stavy"
-              },
-              "data_description": {
-                "both_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
-                "both_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
-              }
-            },
-            "connection": {
-              "name": "Kabel: {connection_name}",
-              "description": "Aktuální stav: {connection_state}. Vyber, co který stav říká o kabelu.",
-              "data": {
-                "connection_add": "další stav",
-                "connection_other": "Ostatní stavy"
-              },
-              "data_description": {
-                "connection_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
-                "connection_other": "Co znamenají stavy, které tu nejsou uvedené. „Nic neříká“ zachová poslední známý stav kabelu, takže přechodný stav neukončí relaci."
-              }
-            },
-            "state": {
-              "name": "Nabíjení: {state_name}",
-              "description": "Aktuální stav: {state_state}. Vyber, při kterém stavu nabíjení probíhá.",
-              "data": {
-                "state_add": "další stav"
-              },
-              "data_description": {
-                "state_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam."
-              }
-            },
-            "fault": {
-              "name": "Chyba: {fault_name}",
-              "description": "Aktuální stav: {fault_state}. Vyber stavy, které znamenají chybu. Chyby z ostatních entit se nepoužijí.",
-              "data": {
-                "fault_add": "další stav",
-                "fault_other": "Ostatní stavy"
-              },
-              "data_description": {
-                "fault_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam.",
-                "fault_other": "Co znamenají stavy, které tu nejsou uvedené, například kód chyby, který se ještě neobjevil."
-              }
-            },
-            "phases": {
-              "name": "Fáze: {phases_name}",
-              "description": "Aktuální stav: {phases_state}. Vyber, co který stav znamená. Stav, ze kterého počet fází nepoznáš, například automatický režim, nech bez významu.",
-              "data": {
-                "phases_add": "další stav"
-              },
-              "data_description": {
-                "phases_add": "Napiš hodnotu, kterou entita někdy hlásí a v seznamu chybí. Po odeslání se tu objeví a vybereš její význam."
-              }
-            }
+        "menu": {
+          "title": "Nabíječka",
+          "description": "**{name}**. Změny se uloží až volbou Uložit.",
+          "menu_options": {
+            "device": "Nabíječka a její entity",
+            "states": "Význam stavů",
+            "save": "Uložit"
           }
         }
       },
@@ -600,6 +722,124 @@
         "user": "Hosta vytváří integrace podle hlavního nastavení"
       },
       "step": {}
+    },
+    "targets": {
+      "entry_type": "Cíle pro automatické nabíjení",
+      "initiate_flow": {
+        "user": "Přidat cíl nabití",
+        "reconfigure": "Upravit"
+      },
+      "abort": {
+        "target_added": "Cíl je přidaný do bloku Cíle nabití.",
+        "too_many_targets": "Cílů může být nejvýš 20."
+      },
+      "error": {
+        "name_required": "Zadej název.",
+        "name_exists": "Tento název už existuje.",
+        "points_required": "Přidej aspoň jeden den.",
+        "point_not_in_month": "Některý den v daném měsíci není.",
+        "point_twice": "Stejný den je v seznamu dvakrát.",
+        "target_used": "Tento cíl používá režim u vozidla. Nejdřív tam vyber jiný."
+      },
+      "step": {
+        "user": {
+          "title": "Přidat cíl nabití",
+          "description": "Cíl pak můžeš použít v režimech automatického nabíjení kteréhokoli vozidla.",
+          "menu_options": {
+            "fixed": "Pevná hodnota",
+            "year": "Podle dne v roce"
+          },
+          "menu_option_descriptions": {
+            "fixed": "Měníš ji sám nebo automatizací",
+            "year": "Mezi zadanými dny se plynule mění"
+          }
+        },
+        "menu": {
+          "title": "Cíle nabití",
+          "description": "Změny se uloží až volbou Uložit.",
+          "menu_options": {
+            "target_0": "{name_0}",
+            "target_1": "{name_1}",
+            "target_2": "{name_2}",
+            "target_3": "{name_3}",
+            "target_4": "{name_4}",
+            "target_5": "{name_5}",
+            "target_6": "{name_6}",
+            "target_7": "{name_7}",
+            "target_8": "{name_8}",
+            "target_9": "{name_9}",
+            "target_10": "{name_10}",
+            "target_11": "{name_11}",
+            "target_12": "{name_12}",
+            "target_13": "{name_13}",
+            "target_14": "{name_14}",
+            "target_15": "{name_15}",
+            "target_16": "{name_16}",
+            "target_17": "{name_17}",
+            "target_18": "{name_18}",
+            "target_19": "{name_19}",
+            "fixed": "+ Přidat pevnou hodnotu",
+            "year": "+ Přidat cíl podle dne v roce",
+            "save": "Uložit"
+          },
+          "menu_option_descriptions": {
+            "target_0": "{text_0}",
+            "target_1": "{text_1}",
+            "target_2": "{text_2}",
+            "target_3": "{text_3}",
+            "target_4": "{text_4}",
+            "target_5": "{text_5}",
+            "target_6": "{text_6}",
+            "target_7": "{text_7}",
+            "target_8": "{text_8}",
+            "target_9": "{text_9}",
+            "target_10": "{text_10}",
+            "target_11": "{text_11}",
+            "target_12": "{text_12}",
+            "target_13": "{text_13}",
+            "target_14": "{text_14}",
+            "target_15": "{text_15}",
+            "target_16": "{text_16}",
+            "target_17": "{text_17}",
+            "target_18": "{text_18}",
+            "target_19": "{text_19}"
+          }
+        },
+        "fixed": {
+          "title": "Pevná hodnota",
+          "data": {
+            "name": "Název",
+            "value": "Cílové SOC",
+            "after": "Po odeslání"
+          },
+          "data_description": {
+            "value": "Nevyplněno = bez cíle, režimy s ním nespínají. Později jde hodnotu měnit v entitě, i automatizací.",
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
+        },
+        "year": {
+          "title": "Cíl podle dne v roce",
+          "description": "Přidej dny, u kterých znáš cíl. Mezi nimi se hodnota plynule dopočítá, i přes přelom roku. Jeden den znamená stejný cíl po celý rok.",
+          "data": {
+            "name": "Název",
+            "points": "Dny a cíle",
+            "after": "Po odeslání"
+          },
+          "data_description": {
+            "after": "Formulář má jen jedno tlačítko, proto se cesta zpět volí tady."
+          },
+          "submit": "Pokračovat"
+        },
+        "preview": {
+          "title": "Náhled cíle během roku",
+          "description": "{chart}\n\nDnes platí **{today} %**. Hodnoty v % v polovině měsíců:\n\n{table}",
+          "menu_options": {
+            "keep": "Použít",
+            "year": "← Zpět k úpravě"
+          }
+        }
+      }
     }
   },
   "options": {
@@ -759,6 +999,60 @@
           "description": "Jen pro situaci „Vlastní entita“. Situace platí, dokud je entita zapnutá."
         }
       }
+    },
+    "days": {
+      "options": {
+        "mon": "Pondělí",
+        "tue": "Úterý",
+        "wed": "Středa",
+        "thu": "Čtvrtek",
+        "fri": "Pátek",
+        "sat": "Sobota",
+        "sun": "Neděle"
+      }
+    },
+    "at_end": {
+      "options": {
+        "finish": "Dokončit nabíjení do cíle",
+        "stop": "Zastavit nabíjení"
+      }
+    },
+    "after": {
+      "options": {
+        "continue": "Pokračovat se změnami",
+        "back": "← Zpět beze změn",
+        "delete": "Smazat"
+      }
+    },
+    "month": {
+      "options": {
+        "1": "leden",
+        "2": "únor",
+        "3": "březen",
+        "4": "duben",
+        "5": "květen",
+        "6": "červen",
+        "7": "červenec",
+        "8": "srpen",
+        "9": "září",
+        "10": "říjen",
+        "11": "listopad",
+        "12": "prosinec"
+      }
+    },
+    "points": {
+      "fields": {
+        "day": {
+          "name": "Den",
+          "overview_label": "{value}."
+        },
+        "month": {
+          "name": "Měsíc"
+        },
+        "value": {
+          "name": "Cílové SOC"
+        }
+      }
     }
   },
   "entity": {
@@ -796,6 +1090,9 @@
       },
       "session_current": {
         "name": "Požadovaný proud"
+      },
+      "goal": {
+        "name": "Cílové SOC"
       }
     },
     "select": {
@@ -830,6 +1127,9 @@
     "switch": {
       "charging_allowed": {
         "name": "Nabíjení povoleno"
+      },
+      "automatic_charging": {
+        "name": "Automatické nabíjení"
       }
     },
     "sensor": {
@@ -943,6 +1243,33 @@
       },
       "session_charger": {
         "name": "Nabíječka"
+      },
+      "automatic_status": {
+        "name": "Stav automatického nabíjení",
+        "state": {
+          "off": "Vypnuto",
+          "charging": "Nabíjí",
+          "other_session": "Běží jiná relace",
+          "asking": "Zjišťuje stav vozidla",
+          "target_met": "Cíl splněn",
+          "no_target": "Bez cíle",
+          "waiting_time": "Čeká na svůj čas",
+          "waiting_cable": "Čeká na kabel",
+          "waiting_retry": "Čeká na další pokus",
+          "stopped": "Zastaveno ručně",
+          "ended": "Nabíjení skončilo předčasně",
+          "car_unknown": "Auto na nabíječce není rozpoznané",
+          "charger_unavailable": "Nabíječka není dostupná",
+          "fault": "Porucha"
+        },
+        "state_attributes": {
+          "modes": {
+            "name": "Režimy, které teď platí"
+          },
+          "next_attempt": {
+            "name": "Další pokus"
+          }
+        }
       }
     }
   },
@@ -1125,6 +1452,10 @@
           "description": "Souhrn vždy zahrnuje všechna odpovídající nabíjení."
         }
       }
+    },
+    "clear_target": {
+      "name": "Vymazat cíl nabití",
+      "description": "Nechá cíl automatického nabíjení bez hodnoty, takže režimy s ním nespínají. Cíl podle dne v roce dostane hodnotu zpátky o půlnoci."
     }
   },
   "common": {
@@ -1174,7 +1505,27 @@
     "start_recognizing": "Na {charger} začalo nabíjení. Vozidlo zatím není rozpoznané, bez přiřazení se nabíjení zastaví.",
     "refused": "Na {charger} bylo znovu spuštěno nabíjení. Vozidlo není známé a host není povolený, proto se hned zastavuje.",
     "fault_held": "Podrží se, dokud ji nezrušíš, neodpojíš kabel nebo zařízení nezmizí a nevrátí se.",
-    "fault_past": "Chyba odezněla po výpadku a návratu zařízení."
+    "fault_past": "Chyba odezněla po výpadku a návratu zařízení.",
+    "day_mon": "po",
+    "day_tue": "út",
+    "day_wed": "st",
+    "day_thu": "čt",
+    "day_fri": "pá",
+    "day_sat": "so",
+    "day_sun": "ne",
+    "every_day": "každý den",
+    "mode_continuous": "Průběžný",
+    "mode_reserve": "Rezerva {value} %",
+    "mode_target": "cíl {target}",
+    "mode_target_now": "{name}, teď {value} %",
+    "mode_target_none": "{name}, teď bez hodnoty",
+    "mode_name_interval": "Noční",
+    "mode_name_continuous": "Minimum",
+    "goals": "Cíle nabití",
+    "goal_none": "bez hodnoty",
+    "goal_fixed": "Pevná hodnota, {value}",
+    "goal_year": "Podle dne v roce, dnes {value}",
+    "reason_interval_end": "Skončil interval automatického nabíjení."
   },
   "device": {
     "guest": {

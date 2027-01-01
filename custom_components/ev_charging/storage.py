@@ -70,6 +70,11 @@ class SessionStore:
         self.past_faults: dict[str, list[str]] = {}
         # When charging of a guest was stopped because guests are forbidden, by charger
         self.refused: dict[str, str] = {}
+        # Automatic charging: attempts and waiting modes by car, cars that have it turned off
+        self.automatic: dict[str, dict[str, Any]] = {}
+        self.automatic_off: set[str] = set()
+        # Values of targets that replace the ones from settings
+        self.goals: dict[str, dict[str, Any]] = {}
         self.history: list[dict[str, Any]] = []
         self.totals: dict[str, dict[str, float]] = {}
         # Notifications that are now visible, by tag.
@@ -129,7 +134,9 @@ class SessionStore:
         self.refused = _items(data, "refused", str)
         self.car_stop = _items(data, "car_stop", str)
         self.notified = _items(data, "notified", dict)
-        for name in ("phase_restore", "paused", "owned", "stopping"):
+        self.automatic = _items(data, "automatic", dict)
+        self.goals = _items(data, "goals", dict)
+        for name in ("phase_restore", "paused", "owned", "stopping", "automatic_off"):
             setattr(self, name, {key for key in _part(data, name, list) if isinstance(key, str)})
 
     def _read_history(self, data: dict[str, Any]) -> None:
@@ -175,6 +182,8 @@ class SessionStore:
         self.car_stop = {k: v for k, v in self.car_stop.items() if k in chargers}
         self.past_faults = {k: v for k, v in self.past_faults.items() if k in chargers | cars}
         self.held_faults = {k: v for k, v in self.held_faults.items() if k in chargers | cars}
+        self.automatic = {k: v for k, v in self.automatic.items() if k in cars}
+        self.automatic_off &= cars
         self.paused &= chargers
         self.owned &= chargers
         self.stopping &= chargers
@@ -279,6 +288,9 @@ class SessionStore:
             "held_faults": self.held_faults,
             "past_faults": self.past_faults,
             "notified": self.notified,
+            "automatic": self.automatic,
+            "automatic_off": sorted(self.automatic_off),
+            "goals": self.goals,
         }
 
     @callback

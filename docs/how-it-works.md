@@ -115,6 +115,49 @@ Without the buttons of the car, everything goes through the charger. If the char
 
 A start from the integration waits at most 5 s for fresh data from the car before it turns the charger on. Data that come later are not lost: the state of charge at the start is corrected by the first fresh value within 5 minutes and 0.5 kWh.
 
+## Automatic charging
+
+A car with a state of charge can have up to 10 modes that start charging by themselves. Choose **Change** at the car, then **Automatic charging**. There are two kinds:
+
+- **Interval**, such as 00:00 to 06:00 from Monday to Friday. An end earlier than the start means the next day; the chosen days are those when the interval begins.
+- **Continuous**, which applies all the time, or all day on the chosen days. It keeps the smallest state of charge.
+
+| Field | Meaning |
+|---|---|
+| Target | a value, or any entity with a number from 0 to 100, for example a [charging target](#charging-targets). While the entity has no value, the mode does not charge |
+| Reserve | charging starts only below the target less the reserve, and then goes up to the target. With a target of 30 % and a reserve of 5 % it starts below 25 %. It prevents many small top-ups |
+| When the interval ends earlier than charging | finish charging up to the target, or stop it |
+
+**When charging starts.** In an interval it is tried at the beginning, when the cable is connected, and then every hour. A continuous mode tries it once the state of charge falls below its limit. When more modes apply, the highest of their targets is used, and a mode that begins to apply during such charging joins it.
+
+**Old data of the car do not matter.** When the last data are older than 30 minutes, the car is asked for fresh ones and given its longest response time, at most 5 minutes. For a continuous mode, data that a connected car sent in the last 6 hours are enough, so that the car is not woken up all the time. When the car does not answer, charging starts anyway if its charger says that the cable is connected, or if it cannot tell. The state of charge and the location that come later correct it. If the car never sends anything, the end can be only estimated from the last known state of charge, and without one it is up to the car.
+
+**Which charger.** The one that the car is matched with. Otherwise the only possible one, when the car is the only configured one or reports a connected cable itself. When it is not clear, nothing starts and the status says so. A guest is never charged automatically.
+
+**When it does not start again:**
+
+| What happened | Tried again |
+|---|---|
+| charging did not begin, or ended with a fault | in an hour |
+| you stopped charging or turned the charger off | in the next interval; for a continuous mode after the cable is disconnected and connected |
+| the car ended charging by itself below the target | after the cable is disconnected and connected, or in the next interval |
+| the target of an interval was reached | in the next interval |
+
+When you change the target of a session, or when charging was started in another way, automatic charging leaves it alone. Charging that has not begun by the end of its interval is ended.
+
+The car has the switch **Automatic charging**. Turning it off lets charging in progress finish; turning it on also forgets why modes were waiting. The sensor **Automatic charging status** says what the car waits for. Its attributes are the modes with their present targets and the time of the next attempt.
+
+Do not let another automation start charging of the same car at the same time. When you replace one, turn it off before you save the modes.
+
+### Charging targets
+
+**Add charging target** on the page of the integration creates a `number` entity that modes of any car can use:
+
+- **Fixed value**, from 5 to 100 %, which you or an automation change. It can be left empty, then it has no value.
+- **By the day of the year.** Enter a few days with their values, for example 15 January 70 % and 15 April 40 %. The values between them are on a straight line, also over the end of the year. One day means the same value all year. A chart shows the result before it is saved. A value set by hand lasts until midnight.
+
+The action `ev_charging.clear_target` leaves a target without a value, which turns off its modes. Charging in progress keeps the last valid target.
+
 ## Missing data
 
 When the state of charge disappears during charging, its last value is shown and used in estimates for three intervals between requests for data from the car (15 minutes by default), at least for 10 minutes. When the car is not asked, it is 30 minutes. The last power is used for 15 minutes, or for 5 when the whole charger is not available. These values never start or stop charging and are not added to the measured energy.

@@ -206,7 +206,7 @@ def test_every_field_is_converted():
     session = from_stored(Session, grouped)
     stored = to_stored(session)
     # Fields added since then
-    del stored["estimate"], stored["energy"]["comparison"]
+    del stored["estimate"], stored["energy"]["comparison"], stored["automatic"], stored["automatic_target"]
     del stored["battery"]["seen_soc"], stored["battery"]["seen_at"]
     for side in ("provided", "useful"):
         del stored["energy"][side]["previous_change"]

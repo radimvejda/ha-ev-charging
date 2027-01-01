@@ -2,6 +2,8 @@
 
 For a car, only the name is required. A charger needs at least one of these: a switch, charging detection, power or current.
 
+When you change a car that has been set up, a menu opens first: **Car and its entities**, **Meaning of states**, **Automatic charging** and **Save**. Nothing is stored until **Save**; closing the window drops all changes. Home Assistant gives a form only one button, so the way back is a choice at its end, **After submitting**. Values that you have filled in are kept when you return from the next step.
+
 The forms are divided into collapsible sections. The basic ones are open; when something is wrong on saving, its section opens with a message.
 
 Below each selected entity the form shows its current value, so you can see that it is the right one. The form cannot refresh a value when you select another entity; the new one is shown in the next step, or when you open **Change** again. For a button it shows when it was last pressed; the next step leaves buttons out.
@@ -29,6 +31,8 @@ Below each selected entity the form shows its current value, so you can see that
 | Highest charging power | optional, recommended; limits the charger, see [limits of the car](how-it-works.md#limits-of-the-car) | 11 kW |
 | Highest charging current | optional, recommended; per phase, limits the charger | 16 A |
 | Suspend charging when phases change | see [external control](automation.md#interface-for-external-control) | on |
+
+Modes of automatic charging are described in [Automatic charging](how-it-works.md#automatic-charging). They need the state of charge.
 
 ## Charger
 
@@ -98,7 +102,7 @@ A state that says nothing means "unknown", not "disconnected". It does not end a
 
 | Missing | Consequence |
 |---|---|
-| state of charge of the car | a target in percent cannot be used, a target in kWh remains |
+| state of charge of the car | a target in percent and automatic charging cannot be used, a target in kWh remains |
 | battery capacity | no estimated end; energy to the battery only from the counter or power of the car |
 | both cable and charging state of the car | you select the car by hand; it is assigned automatically only when it is the only one and guests are forbidden |
 | cable detection of the charger | the car is recognized only once it charges |
